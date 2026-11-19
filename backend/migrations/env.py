@@ -4,10 +4,11 @@ from sqlalchemy import create_engine, pool
 from samo.core.config import Settings
 from samo.modules.guests.models import GuestSession
 from samo.modules.places.models import Place
+from samo.modules.stays.models import StayListing
 
 database_url = Settings().database_url
-target_metadata = [GuestSession.metadata]
-assert Place.metadata is GuestSession.metadata
+target_metadata = GuestSession.metadata
+assert Place.metadata is StayListing.metadata is target_metadata
 
 
 def include_name(name, type_, _parent_names):

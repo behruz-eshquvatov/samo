@@ -11,6 +11,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from psycopg.types.json import Jsonb
 
 from samo.core.config import Settings
 from samo.main import create_app
@@ -31,6 +32,7 @@ def database_url():
     with psycopg.connect(dsn) as connection:
         assert connection.execute("SELECT to_regclass('guest_sessions')").fetchone() == (None,)
         assert connection.execute("SELECT to_regclass('places')").fetchone() == (None,)
+        assert connection.execute("SELECT to_regclass('stay_listings')").fetchone() == (None,)
         assert connection.execute("SELECT to_regclass('alembic_version')").fetchone() == (None,)
 
     with pytest.MonkeyPatch.context() as patch:
@@ -321,3 +323,98 @@ def test_demo_transport_search_and_option_detail(database_url):
             "/api/v1/transport/search", params={**params, "mode": "bus"}, headers=headers
         )
         assert bus.json()["items"] == []
+
+
+def test_stays_lists_filters_and_localizes_directory(client):
+    tashkent, samarkand = client.get("/api/v1/destinations").json()["items"]
+    assert tashkent["coverage"]["accommodation"] and samarkand["coverage"]["accommodation"]
+    endpoint = "/api/v1/stays"
+    params = {"destination_id": samarkand["id"], "limit": 1}
+    assert client.get(endpoint, params=params).status_code == 401
+    headers = bearer(client.post("/api/v1/guest-sessions").json())
+    response = client.get(endpoint, params=params, headers=headers)
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    page = response.json()
+    second = client.get(
+        endpoint, params={**params, "cursor": page["next_cursor"]}, headers=headers
+    ).json()
+    assert {item["name"] for item in page["items"] + second["items"]} == {
+        "Hilton Samarkand Regency",
+        "Jahongir Guest House",
+    }
+    assert second["next_cursor"] is None
+    cross_city = {"destination_id": tashkent["id"], "cursor": page["next_cursor"]}
+    assert client.get(endpoint, params=cross_city, headers=headers).status_code == 400
+
+    hostel = client.get(
+        endpoint,
+        params={
+            "destination_id": tashkent["id"],
+            "kind": "hostel",
+            "amenities": ["wifi", "shared_kitchen"],
+            "check_in": "2027-02-01",
+            "check_out": "2027-02-03",
+        },
+        headers=headers,
+    ).json()
+    assert hostel["nights"] == 2
+    assert hostel["warnings"] == ["room_availability_unknown"]
+    assert [item["name"] for item in hostel["items"]] == ["BeShic Hostel"]
+    stay = hostel["items"][0]
+    assert stay["availability"] == "unknown"
+    assert stay["nightly_estimate"] is None
+    stay_url = f"{endpoint}/{stay['stay_id']}"
+    assert client.get(stay_url).status_code == 401
+    detail = client.get(stay_url, params={"language": "uz"}, headers=headers).json()
+    assert detail["language"] == "uz"
+    assert "oshxonaga" in detail["description"]
+    assert detail["sources"][0]["url"] == stay["website_url"]
+    assert client.get(f"{endpoint}/{uuid4()}", headers=headers).status_code == 404
+
+
+def test_stay_budget_validation_and_estimates(client, database_url):
+    city = client.get("/api/v1/destinations").json()["items"][0]
+    headers = bearer(client.post("/api/v1/guest-sessions").json())
+    endpoint = "/api/v1/stays"
+    base = {"destination_id": city["id"], "kind": "hostel"}
+    budget = {**base, "nights": 2, "max_total_price": "400000", "currency": "UZS"}
+    assert client.get(endpoint, params=budget, headers=headers).json()["items"] == []
+    for invalid in (
+        {**base, "check_in": "2027-02-01"},
+        {**base, "check_in": "2027-02-02", "check_out": "2027-02-01"},
+        {**base, "check_in": "2027-02-01", "check_out": "2027-02-02", "nights": 2},
+        {**base, "max_total_price": "400000", "currency": "UZS"},
+    ):
+        assert client.get(endpoint, params=invalid, headers=headers).status_code == 422
+
+    stay = client.get(endpoint, params=base, headers=headers).json()["items"][0]
+    dsn = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+    with psycopg.connect(dsn, autocommit=True) as db:
+        source = Jsonb(
+            {
+                "name": "Test estimate",
+                "url": "https://example.com/test-rate",
+                "checked_on": "2027-02-01",
+            }
+        )
+        db.execute(
+            "UPDATE stay_listings SET nightly_amount=200000, currency='UZS', price_source=%s "
+            "WHERE id=%s",
+            [source, stay["stay_id"]],
+        )
+        try:
+            matching = client.get(endpoint, params=budget, headers=headers).json()["items"]
+            assert [item["stay_id"] for item in matching] == [stay["stay_id"]]
+            assert matching[0]["nightly_estimate"]["price"] == {
+                "amount": "200000.00",
+                "currency": "UZS",
+            }
+            for excluded in ({**budget, "nights": 3}, {**budget, "currency": "USD"}):
+                assert client.get(endpoint, params=excluded, headers=headers).json()["items"] == []
+        finally:
+            db.execute(
+                "UPDATE stay_listings SET nightly_amount=NULL, currency=NULL, price_source=NULL "
+                "WHERE id=%s",
+                [stay["stay_id"]],
+            )

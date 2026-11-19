@@ -1,6 +1,6 @@
 # Samo backend
 
-The FastAPI backend provides anonymous guest onboarding and place discovery in Tashkent and Samarkand, with Uzbek, Russian, and English catalog labels. Swagger UI shows the current API at `/docs`.
+The FastAPI backend provides anonymous guest onboarding, place discovery, transport search, and accommodation listings in Tashkent and Samarkand. Swagger UI shows the current API at `/docs`.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ Copy-Item .env.example .env
 .venv/Scripts/python.exe -m uvicorn samo.main:app --loop asyncio:SelectorEventLoop --no-access-log --reload
 ```
 
-On macOS or Linux, use `cp` and `.venv/bin/python`. Set `SAMO_DATABASE_URL` in `.env` if your database connection differs from the example. If the migration role lacks permission to enable PostGIS, have a database administrator run `CREATE EXTENSION IF NOT EXISTS postgis` in the Samo database before migrating. `GET /health/live` checks the process, and `GET /health/ready` checks access to the migrated guest and place tables. The explicit event loop supports Psycopg on Windows. [Psycopg async documentation](https://www.psycopg.org/psycopg3/docs/advanced/async.html)
+On macOS or Linux, use `cp` and `.venv/bin/python`. Set `SAMO_DATABASE_URL` in `.env` if your database connection differs from the example. If the migration role lacks permission to enable PostGIS, have a database administrator run `CREATE EXTENSION IF NOT EXISTS postgis` in the Samo database before migrating. `GET /health/live` checks the process, and `GET /health/ready` checks access to the migrated guest, place, and stay tables. The explicit event loop supports Psycopg on Windows. [Psycopg async documentation](https://www.psycopg.org/psycopg3/docs/advanced/async.html)
 
 ## Guest flow
 
@@ -49,6 +49,13 @@ For list endpoints, pass `limit` and use the returned `next_cursor` unchanged wi
 - `GET /api/v1/routes/directions` requires a guest token and `origin_lat`, `origin_lon`, `destination_lat`, `destination_lon` and optional `mode=walking` or `mode=driving`. It returns GeoJSON geometry, meters and seconds from OSRM. Configure `SAMO_OSRM_WALKING_URL` and/or `SAMO_OSRM_DRIVING_URL` with trusted base URLs for services built with the corresponding profiles. Unconfigured modes return 503. [OSRM route API](https://project-osrm.org/docs/v5.24.0/api/#route-service)
 
 Only send a guest's current location after they agree to share it. Route coordinates are sent to the configured OSRM service and are not stored by Samo. Keep coordinate-bearing URLs out of proxy, HTTP client and routing-provider logs.
+
+## Accommodation
+
+- `GET /api/v1/stays` requires a guest token and a `destination_id`. Filter by `kind` (`hotel`, `hostel`, or `guesthouse`) or repeat `amenities` to require several amenities. Send `nights` or both `check_in` and `check_out` to include a stay period. If you send both forms, they must agree. The checkout day does not count as a night. Use `limit` and `next_cursor` for pagination.
+- `GET /api/v1/stays/{stay_id}?language=uz` requires a guest token and returns a localized description, address, coordinates where sourced, official website, amenities, and source links with review dates.
+
+The directory reports room availability as unknown. A total budget filter requires `max_total_price`, `currency`, and a stay period. It matches listings with a published estimate in the requested currency. Samo multiplies the nightly estimate by the number of nights. Seed listings have no estimates, so a budget-filtered search is currently empty.
 
 ## Verify
 
