@@ -10,7 +10,8 @@ from samo.core.db import create_database_engine
 from samo.modules.planning.generator import generate_options
 from samo.modules.planning.queue import claim_next, finish_claim
 from samo.modules.planning.schemas import PlanInput
-from samo.modules.transport.rail import TransportProvider, UzbekistanRailwayDirectory
+from samo.modules.transport.intercity import IntercityDirectory
+from samo.modules.transport.rail import TransportProvider
 from samo.modules.trips.replan_generator import generate_replan
 from samo.modules.trips.replan_schemas import ReplanJobInput
 
@@ -52,7 +53,7 @@ async def run_worker(settings: Settings, *, once: bool) -> None:
     engine = create_database_engine(settings.database_url)
     try:
         sessions = async_sessionmaker(engine, expire_on_commit=False)
-        transport = UzbekistanRailwayDirectory.from_settings(settings)
+        transport = IntercityDirectory(settings)
         if once:
             await process_next_plan(sessions, transport)
             return

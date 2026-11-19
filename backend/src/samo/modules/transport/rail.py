@@ -8,6 +8,7 @@ from samo.modules.transport.schemas import (
     Corridor,
     OperatorLink,
     TransportLeg,
+    TransportMode,
     TransportOption,
     TransportResults,
     TransportSearch,
@@ -33,26 +34,30 @@ class TransportProvider(Protocol):
     async def get_option(self, option_id: UUID) -> TransportOption | None: ...
 
 
-class UzbekistanRailwayDirectory:
+class ScheduledTransportDirectory:
     def __init__(
         self,
         *,
         demo_enabled: bool,
         timetable: Timetable | None = None,
         weekly: WeeklyTimetable | None = None,
+        mode: TransportMode = "train",
+        operator: OperatorLink = RAILWAY,
     ) -> None:
         self.demo_enabled = demo_enabled
         self.timetable = timetable
         self.weekly = weekly
-        self.published = timetable.options() if timetable is not None else {}
-
-    @classmethod
-    def from_settings(cls, settings: Settings) -> "UzbekistanRailwayDirectory":
-        return cls(
-            demo_enabled=settings.transport_demo_enabled,
-            timetable=load_timetable(settings.rail_timetable_path),
-            weekly=load_weekly_timetable(settings.rail_weekly_timetable_path),
-        )
+        self.mode = mode
+        self.operator = operator
+        self.published = timetable.options(mode=mode) if timetable is not None else {}
+        self.sourced_directions = {
+            (row.origin_id, row.destination_id)
+            for rows in (
+                timetable.departures if timetable else [],
+                weekly.services if weekly else [],
+            )
+            for row in rows
+        }
 
     def corridors(self) -> list[Corridor]:
         status = "operator_link"
@@ -65,26 +70,34 @@ class UzbekistanRailwayDirectory:
         return [
             Corridor(
                 destination_ids=RAIL_CITIES,
-                mode="train",
+                mode=self.mode,
                 data_status=status,
-                operator_link=RAILWAY,
+                operator_link=self.operator,
             )
         ]
 
     async def search(self, query: TransportSearch) -> TransportResults:
-        if query.mode not in {None, "train"} or (query.origin_id, query.destination_id) not in (
+        direction = (query.origin_id, query.destination_id)
+        if query.mode not in {None, self.mode} or direction not in (
             RAIL_CITIES,
             RAIL_CITIES[::-1],
         ):
             return TransportResults(
                 status="unavailable", items=[], warnings=["transport_mode_or_corridor_unsupported"]
             )
+        if self.mode != "train" and direction not in self.sourced_directions:
+            return TransportResults(
+                status="unavailable",
+                items=[],
+                warnings=["timetable_direction_unverified"],
+                operator_links=[self.operator],
+            )
         options = None
         if self.timetable is not None and self.timetable.covers(query.date):
             options = self.published.values()
             warning = "published_schedule_check_operator_for_changes"
         elif self.weekly is not None and self.weekly.covers(query.date):
-            options = self.weekly.options_on(query.date)
+            options = self.weekly.options_on(query.date, mode=self.mode)
             warning = "recurring_schedule_check_operator_for_date"
         if options is not None:
             items = [
@@ -95,7 +108,7 @@ class UzbekistanRailwayDirectory:
             return TransportResults(
                 status="ok" if items else "no_results",
                 items=items[: query.limit],
-                operator_links=[RAILWAY],
+                operator_links=[self.operator],
                 warnings=[warning],
             )
         if self.timetable is not None or self.weekly is not None:
@@ -103,14 +116,14 @@ class UzbekistanRailwayDirectory:
                 status="unavailable",
                 items=[],
                 warnings=["timetable_outside_reviewed_dates"],
-                operator_links=[RAILWAY],
+                operator_links=[self.operator],
             )
         if not self.demo_enabled:
             return TransportResults(
                 status="unavailable",
                 items=[],
                 warnings=["live_timetable_unavailable"],
-                operator_links=[RAILWAY],
+                operator_links=[self.operator],
             )
 
         today = datetime.now(TASHKENT_TIME).date()
@@ -119,7 +132,7 @@ class UzbekistanRailwayDirectory:
                 status="no_results",
                 items=[],
                 warnings=["outside_demo_date_range"],
-                operator_links=[RAILWAY],
+                operator_links=[self.operator],
             )
         items = [
             option
@@ -130,7 +143,7 @@ class UzbekistanRailwayDirectory:
             status="illustrative",
             items=items[: query.limit],
             warnings=["illustrative_timetable"],
-            operator_links=[RAILWAY],
+            operator_links=[self.operator],
         )
 
     async def get_option(self, option_id: UUID) -> TransportOption | None:
@@ -150,7 +163,7 @@ class UzbekistanRailwayDirectory:
                 return next(
                     (
                         option
-                        for option in self.weekly.options_on(travel_date)
+                        for option in self.weekly.options_on(travel_date, mode=self.mode)
                         if option.option_id == option_id
                     ),
                     None,
@@ -161,6 +174,16 @@ class UzbekistanRailwayDirectory:
             today = datetime.now(TASHKENT_TIME).date()
             return demo_options(today).get(option_id)
         return None
+
+
+class UzbekistanRailwayDirectory(ScheduledTransportDirectory):
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "UzbekistanRailwayDirectory":
+        return cls(
+            demo_enabled=settings.transport_demo_enabled,
+            timetable=load_timetable(settings.rail_timetable_path),
+            weekly=load_weekly_timetable(settings.rail_weekly_timetable_path),
+        )
 
 
 @lru_cache(maxsize=1)

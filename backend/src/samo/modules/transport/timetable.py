@@ -7,14 +7,14 @@ from zoneinfo import ZoneInfo
 from pydantic import AnyHttpUrl, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from samo.modules.platform.catalog import DESTINATIONS
-from samo.modules.transport.schemas import TransportLeg, TransportOption
+from samo.modules.transport.schemas import TransportLeg, TransportMode, TransportOption
 
 LOCAL_TIME = ZoneInfo("Asia/Tashkent")
 CITY_IDS = {destination.slug: destination.id for destination in DESTINATIONS}
 RAIL_CITIES = (CITY_IDS["tashkent"], CITY_IDS["samarkand"])
 
 
-class RailService(BaseModel):
+class ScheduledService(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     service_number: str = Field(min_length=1, max_length=32)
@@ -28,9 +28,10 @@ class RailService(BaseModel):
         return self
 
 
-class Departure(RailService):
+class Departure(ScheduledService):
     departure_at: AwareDatetime
     arrival_at: AwareDatetime
+    source_url: AnyHttpUrl | None = None
 
     @model_validator(mode="after")
     def validate_times(self) -> Self:
@@ -42,7 +43,7 @@ class Departure(RailService):
         return self
 
 
-class WeeklyService(RailService):
+class WeeklyService(ScheduledService):
     weekdays: set[Annotated[int, Field(ge=1, le=7)]] = Field(min_length=1)
     departure_time: time
     duration_minutes: int = Field(ge=1, le=48 * 60)
@@ -98,12 +99,15 @@ class ScheduleWindow(BaseModel):
             and (self.valid_through is None or travel_date <= self.valid_through)
         )
 
-    def option(self, departure: Departure, *, recurring: bool = False) -> TransportOption:
+    def option(
+        self, departure: Departure, *, mode: TransportMode, recurring: bool = False
+    ) -> TransportOption:
         starts = departure.departure_at.astimezone(LOCAL_TIME)
         ends = departure.arrival_at.astimezone(LOCAL_TIME)
+        namespace = "rail" if mode == "train" else mode
         option_id = uuid5(
             NAMESPACE_URL,
-            f"samo/rail/{departure.origin_id}/{departure.service_number}/{starts.isoformat()}",
+            f"samo/{namespace}/{departure.origin_id}/{departure.service_number}/{starts.isoformat()}",
         )
         if recurring:
             # Include the service date so a lookup can regenerate the option without a cache.
@@ -120,7 +124,7 @@ class ScheduleWindow(BaseModel):
             )
         return TransportOption(
             option_id=option_id,
-            mode="train",
+            mode=mode,
             service_name=departure.service_number,
             service_date=starts.date(),
             legs=[
@@ -133,7 +137,7 @@ class ScheduleWindow(BaseModel):
             ],
             duration_minutes=max(1, int((ends - starts).total_seconds() // 60)),
             source=self.source,
-            source_url=str(self.source_url),
+            source_url=str(departure.source_url or self.source_url),
             schedule_checked_on=self.checked_on,
             data_status="recurring_schedule" if recurring else "published_schedule",
         )
@@ -156,9 +160,10 @@ class Timetable(ScheduleWindow):
             seen.add(key)
         return self
 
-    def options(self) -> dict[UUID, TransportOption]:
+    def options(self, *, mode: TransportMode = "train") -> dict[UUID, TransportOption]:
         options = (
-            self.option(row) for row in sorted(self.departures, key=lambda row: row.departure_at)
+            self.option(row, mode=mode)
+            for row in sorted(self.departures, key=lambda row: row.departure_at)
         )
         return {option.option_id: option for option in options}
 
@@ -177,7 +182,9 @@ class WeeklyTimetable(ScheduleWindow):
             weekdays.update(service.weekdays)
         return self
 
-    def options_on(self, travel_date: date) -> list[TransportOption]:
+    def options_on(
+        self, travel_date: date, *, mode: TransportMode = "train"
+    ) -> list[TransportOption]:
         weekday = travel_date.isoweekday()
         options = []
         for service in sorted(self.services, key=lambda row: row.departure_time):
@@ -188,7 +195,7 @@ class WeeklyTimetable(ScheduleWindow):
             except OverflowError:
                 # The arrival falls beyond the maximum representable date.
                 continue
-            options.append(self.option(departure, recurring=True))
+            options.append(self.option(departure, mode=mode, recurring=True))
         return options
 
 

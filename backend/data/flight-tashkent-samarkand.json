@@ -1,0 +1,297 @@
+{
+  "source": "FlyTeam flight timetable (OAG data)",
+  "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/11",
+  "checked_on": "2026-11-19",
+  "valid_from": "2026-11-23",
+  "valid_through": "2026-12-13",
+  "departures": [
+    {
+      "service_number": "UH303",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-11-24T10:20:00+05:00",
+      "arrival_at": "2026-11-24T11:20:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "UH304",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-11-24T12:00:00+05:00",
+      "arrival_at": "2026-11-24T13:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "HY44",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-11-25T08:15:00+05:00",
+      "arrival_at": "2026-11-25T09:05:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "HY43",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-11-25T19:10:00+05:00",
+      "arrival_at": "2026-11-25T20:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "HY44",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-11-26T08:15:00+05:00",
+      "arrival_at": "2026-11-26T09:05:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "UH303",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-11-26T10:20:00+05:00",
+      "arrival_at": "2026-11-26T11:20:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "UH304",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-11-26T12:00:00+05:00",
+      "arrival_at": "2026-11-26T13:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "HY43",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-11-26T19:10:00+05:00",
+      "arrival_at": "2026-11-26T20:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "HY44",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-11-28T08:15:00+05:00",
+      "arrival_at": "2026-11-28T09:05:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "UH303",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-11-28T10:20:00+05:00",
+      "arrival_at": "2026-11-28T11:20:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "UH304",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-11-28T12:00:00+05:00",
+      "arrival_at": "2026-11-28T13:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "HY43",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-11-29T19:10:00+05:00",
+      "arrival_at": "2026-11-29T20:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/11"
+    },
+    {
+      "service_number": "UH303",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-01T10:20:00+05:00",
+      "arrival_at": "2026-12-01T11:20:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH304",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-01T12:00:00+05:00",
+      "arrival_at": "2026-12-01T13:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY44",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-02T08:15:00+05:00",
+      "arrival_at": "2026-12-02T09:05:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY43",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-02T19:10:00+05:00",
+      "arrival_at": "2026-12-02T20:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY44",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-03T08:15:00+05:00",
+      "arrival_at": "2026-12-03T09:05:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH303",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-03T10:20:00+05:00",
+      "arrival_at": "2026-12-03T11:20:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH304",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-03T12:00:00+05:00",
+      "arrival_at": "2026-12-03T13:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY43",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-03T19:10:00+05:00",
+      "arrival_at": "2026-12-03T20:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY44",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-05T08:15:00+05:00",
+      "arrival_at": "2026-12-05T09:05:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH303",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-05T10:20:00+05:00",
+      "arrival_at": "2026-12-05T11:20:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH304",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-05T12:00:00+05:00",
+      "arrival_at": "2026-12-05T13:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY43",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-06T19:10:00+05:00",
+      "arrival_at": "2026-12-06T20:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH303",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-08T10:20:00+05:00",
+      "arrival_at": "2026-12-08T11:20:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH304",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-08T12:00:00+05:00",
+      "arrival_at": "2026-12-08T13:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY44",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-09T08:15:00+05:00",
+      "arrival_at": "2026-12-09T09:05:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY43",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-09T19:10:00+05:00",
+      "arrival_at": "2026-12-09T20:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY44",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-10T08:15:00+05:00",
+      "arrival_at": "2026-12-10T09:05:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH303",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-10T10:20:00+05:00",
+      "arrival_at": "2026-12-10T11:20:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH304",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-10T12:00:00+05:00",
+      "arrival_at": "2026-12-10T13:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY43",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-10T19:10:00+05:00",
+      "arrival_at": "2026-12-10T20:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY44",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-12T08:15:00+05:00",
+      "arrival_at": "2026-12-12T09:05:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH303",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-12T10:20:00+05:00",
+      "arrival_at": "2026-12-12T11:20:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "UH304",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "departure_at": "2026-12-12T12:00:00+05:00",
+      "arrival_at": "2026-12-12T13:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/skd_tas/flight_schedule/2026/12"
+    },
+    {
+      "service_number": "HY43",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "departure_at": "2026-12-13T19:10:00+05:00",
+      "arrival_at": "2026-12-13T20:00:00+05:00",
+      "source_url": "https://flyteam.jp/en/airline_route/tas_skd/flight_schedule/2026/12"
+    }
+  ]
+}

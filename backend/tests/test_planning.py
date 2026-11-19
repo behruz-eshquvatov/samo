@@ -74,11 +74,7 @@ def test_plan_lifecycle_is_idempotent_and_private(client, tmp_path):
         [sys.executable, "-m", "samo.modules.planning.worker", "--once"],
         cwd=tmp_path,
         env={
-            **{
-                key: value
-                for key, value in os.environ.items()
-                if key.upper() != "SAMO_RAIL_TIMETABLE_PATH"
-            },
+            **os.environ,
             "SAMO_TRANSPORT_DEMO_ENABLED": "false",
         },
         check=True,

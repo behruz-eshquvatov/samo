@@ -12,6 +12,20 @@ from samo.core.config import Settings
 from samo.main import create_app
 
 
+@pytest.fixture(scope="session", autouse=True)
+def isolate_local_settings():
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(Settings.model_config, "env_file", None)
+        for name in (
+            "SAMO_RAIL_TIMETABLE_PATH",
+            "SAMO_RAIL_WEEKLY_TIMETABLE_PATH",
+            "SAMO_BUS_WEEKLY_TIMETABLE_PATH",
+            "SAMO_FLIGHT_TIMETABLE_PATH",
+        ):
+            patch.delenv(name, raising=False)
+        yield
+
+
 def create_client(settings=None):
     return TestClient(
         create_app(settings), backend_options={"loop_factory": asyncio.SelectorEventLoop}

@@ -14,6 +14,100 @@ from samo.modules.transport.schemas import TransportSearch
 from samo.modules.transport.timetable import RAIL_CITIES, Timetable, WeeklyService, WeeklyTimetable
 
 
+def test_intercity_search_and_planner_use_configured_modes(database_url, api_client, tmp_path):
+    today = datetime.now(LOCAL_TIME).date()
+    day = today + timedelta(days=2)
+    tashkent, samarkand = map(str, RAIL_CITIES)
+    source = {"source": "Test operator", "source_url": "https://example.com/schedule"}
+    service = {"service_number": "TEST-1", "origin_id": tashkent, "destination_id": samarkand}
+    bus = tmp_path / "bus.json"
+    bus.write_text(
+        json.dumps(
+            {
+                **source,
+                "checked_on": today.isoformat(),
+                "services": [
+                    {
+                        **service,
+                        "weekdays": [day.isoweekday()],
+                        "departure_time": "07:00",
+                        "duration_minutes": 270,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    flight = tmp_path / "flight.json"
+    flight.write_text(
+        json.dumps(
+            {
+                **source,
+                "checked_on": today.isoformat(),
+                "valid_from": day.isoformat(),
+                "valid_through": day.isoformat(),
+                "departures": [
+                    {
+                        **service,
+                        "departure_at": f"{day}T07:00:00+05:00",
+                        "arrival_at": f"{day}T07:50:00+05:00",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    settings = Settings(
+        database_url=database_url,
+        bus_weekly_timetable_path=bus,
+        flight_timetable_path=flight,
+        rail_timetable_path=None,
+        rail_weekly_timetable_path=None,
+        transport_demo_enabled=False,
+    )
+    with api_client(settings) as client:
+        guest = client.post("/api/v1/guest-sessions").json()
+        headers = {"Authorization": f"Bearer {guest['access_token']}"}
+        params = {"origin_id": tashkent, "destination_id": samarkand, "date": str(day)}
+
+        def search(**filters):
+            return client.get(
+                "/api/v1/transport/search", headers=headers, params={**params, **filters}
+            ).json()
+
+        result = search()
+        by_mode = {item["mode"]: item for item in result["items"]}
+        assert result["status"] == "ok" and set(by_mode) == {"bus", "flight"}
+        assert by_mode["bus"]["option_id"] != by_mode["flight"]["option_id"]
+        for mode, item in by_mode.items():
+            assert search(mode=mode)["items"] == [item]
+            assert item["fare"] is None and item["availability"] == "unknown"
+            detail = client.get(f"/api/v1/transport/options/{item['option_id']}", headers=headers)
+            assert detail.json() == item
+        assert search(mode="flight", date=str(day + timedelta(days=1)))["status"] == "unavailable"
+        reverse = search(mode="bus", origin_id=samarkand, destination_id=tashkent)
+        assert reverse["warnings"] == ["timetable_direction_unverified"]
+
+        payload = {
+            "start_date": str(day - timedelta(days=1)),
+            "end_date": str(day),
+            "start_city_id": tashkent,
+            "preferred_city_ids": [samarkand],
+            "budget": {"amount": "400.00", "currency": "USD"},
+            "constraints": {"excluded_transport_modes": ["bus", "train"]},
+            "option_count": 1,
+        }
+        queued = client.post(
+            "/api/v1/plan-requests", json=payload, headers={**headers, "Idempotency-Key": "flight"}
+        )
+        assert queued.status_code == 202
+        with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+            runner.run(run_worker(settings, once=True))
+        options = client.get(f"{queued.headers['Location']}/options", headers=headers).json()
+        transfer = options["items"][0]["days"][1]["arrival_transfer"]["option"]
+        assert transfer["option_id"] == by_mode["flight"]["option_id"]
+
+
 def test_weekly_train_schedule_respects_weekday_overnight_and_dated_override():
     today = datetime.now(LOCAL_TIME).date()
     travel_day = today + timedelta(days=1)
