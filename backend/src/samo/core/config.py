@@ -1,6 +1,6 @@
 from typing import Self
 
-from pydantic import Field, model_validator
+from pydantic import AnyHttpUrl, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +11,19 @@ class Settings(BaseSettings):
     access_token_ttl_seconds: int = Field(default=900, ge=1)
     guest_session_ttl_seconds: int = Field(default=2_592_000, ge=1)
     docs_enabled: bool = True
+    transport_demo_enabled: bool = False
+    osrm_walking_url: AnyHttpUrl | None = None
+    osrm_driving_url: AnyHttpUrl | None = None
+
+    @field_validator("osrm_walking_url", "osrm_driving_url")
+    @classmethod
+    def validate_osrm_base(cls, value: AnyHttpUrl | None) -> AnyHttpUrl | None:
+        if value is not None and any(
+            part is not None
+            for part in (value.username, value.password, value.query, value.fragment)
+        ):
+            raise ValueError("OSRM base URLs cannot contain credentials, a query, or a fragment")
+        return value
 
     @model_validator(mode="after")
     def validate_lifetimes(self) -> Self:

@@ -1,8 +1,10 @@
 import asyncio
 import os
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import psycopg
 import pytest
@@ -49,7 +51,13 @@ def database_url():
 
 @pytest.fixture
 def client(database_url):
-    with create_client(Settings(database_url=database_url)) as api:
+    settings = Settings(
+        database_url=database_url,
+        transport_demo_enabled=False,
+        osrm_walking_url=None,
+        osrm_driving_url=None,
+    )
+    with create_client(settings) as api:
         yield api
 
 
@@ -236,3 +244,80 @@ def test_nearby_requires_consent_and_orders_by_distance(client):
     assert [item["name"] for item in second["items"]] == ["Hazrati Imam Complex"]
     assert 1000 < second["items"][0]["distance_m"] < 2000
     assert second["next_cursor"] is None
+
+
+def test_transport_uses_operator_link_without_a_timetable(client):
+    cities = client.get("/api/v1/destinations").json()["items"]
+    modes = client.get("/api/v1/transport/modes").json()
+    assert modes["corridors"][0]["data_status"] == "operator_link"
+    assert modes["directions_modes"] == []
+    route = {
+        "origin_id": cities[0]["id"],
+        "destination_id": cities[1]["id"],
+        "date": "2027-01-10",
+        "mode": "train",
+    }
+    assert client.get("/api/v1/transport/search", params=route).status_code == 401
+    headers = bearer(client.post("/api/v1/guest-sessions").json())
+    search = client.get("/api/v1/transport/search", params=route, headers=headers)
+    assert search.status_code == 200
+    assert search.json()["status"] == "unavailable"
+    assert search.json()["items"] == []
+    assert search.json()["operator_links"][0]["url"] == "https://eticket.railway.uz/en/"
+    missing = client.get(f"/api/v1/transport/options/{uuid4()}", headers=headers)
+    assert missing.status_code == 404
+    directions = client.get(
+        "/api/v1/routes/directions",
+        params={
+            "origin_lat": 41.32677,
+            "origin_lon": 69.23506,
+            "destination_lat": 41.3375,
+            "destination_lon": 69.2411,
+        },
+        headers=headers,
+    )
+    assert directions.status_code == 503
+    assert directions.headers["Cache-Control"] == "no-store"
+    assert directions.json()["code"] == "routing_unavailable"
+
+
+def test_demo_transport_search_and_option_detail(database_url):
+    settings = Settings(database_url=database_url, transport_demo_enabled=True)
+    with create_client(settings) as demo:
+        cities = demo.get("/api/v1/destinations").json()["items"]
+        headers = bearer(demo.post("/api/v1/guest-sessions").json())
+        tomorrow = datetime.now(ZoneInfo("Asia/Tashkent")).date() + timedelta(days=1)
+        params = {
+            "origin_id": cities[1]["id"],
+            "destination_id": cities[0]["id"],
+            "date": tomorrow.isoformat(),
+            "mode": "train",
+            "limit": 1,
+        }
+        search = demo.get("/api/v1/transport/search", params=params, headers=headers)
+        assert search.status_code == 200
+        result = search.json()
+        assert result["status"] == "illustrative"
+        assert len(result["items"]) == 1
+        option = result["items"][0]
+        assert option["availability"] == "unknown"
+        assert option["fare"] is None
+        leg = option["legs"][0]
+        assert leg["origin_id"] == cities[1]["id"]
+        departure = datetime.fromisoformat(leg["departure_at"])
+        arrival = datetime.fromisoformat(leg["arrival_at"])
+        assert departure.date() == tomorrow
+        assert departure.utcoffset() == timedelta(hours=5)
+        assert arrival - departure == timedelta(minutes=option["duration_minutes"])
+        detail = demo.get(f"/api/v1/transport/options/{option['option_id']}", headers=headers)
+        assert detail.json() == option
+
+        same_city = {**params, "destination_id": cities[1]["id"]}
+        assert (
+            demo.get("/api/v1/transport/search", params=same_city, headers=headers).status_code
+            == 422
+        )
+        bus = demo.get(
+            "/api/v1/transport/search", params={**params, "mode": "bus"}, headers=headers
+        )
+        assert bus.json()["items"] == []

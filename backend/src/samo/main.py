@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Literal
 
+import httpx
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -16,6 +17,9 @@ from samo.modules.guests.router import router as guests_router
 from samo.modules.places.models import Place
 from samo.modules.places.router import router as places_router
 from samo.modules.platform.router import router as platform_router
+from samo.modules.transport.directions import OSRMDirections
+from samo.modules.transport.rail import UzbekistanRailwayDirectory
+from samo.modules.transport.router import router as transport_router
 
 
 class Health(BaseModel):
@@ -34,8 +38,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             connect_args={"connect_timeout": 3},
         )
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
+        app.state.transport_provider = UzbekistanRailwayDirectory(
+            demo_enabled=settings.transport_demo_enabled
+        )
         try:
-            yield
+            async with httpx.AsyncClient(timeout=5, trust_env=False) as routing_http:
+                app.state.directions_provider = OSRMDirections(routing_http, settings)
+                yield
         finally:
             await engine.dispose()
 
@@ -54,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(platform_router)
     api.include_router(guests_router)
     api.include_router(places_router)
+    api.include_router(transport_router)
     app.include_router(api)
 
     @app.get("/health/live", tags=["operations"])

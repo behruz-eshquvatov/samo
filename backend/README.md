@@ -41,6 +41,15 @@ The local defaults are a 15-minute access credential and a fixed 30-day session.
 
 For list endpoints, pass `limit` and use the returned `next_cursor` unchanged with the same filters and search position. For nearby requests, the backend uses coordinates only to run the search and marks responses `no-store`. Keep query strings out of ingress access logs and tracing, and use Uvicorn’s `--no-access-log` as shown above.
 
+## Transport and directions
+
+- `GET /api/v1/transport/modes` is public and reports the rail corridor and enabled routing modes.
+- `GET /api/v1/transport/search` requires a guest token plus `origin_id`, `destination_id` and an ISO `date`. The optional `mode=train` restricts the search to rail. For Tashkent–Samarkand, the default response links to the operator and reports that timetable data is unavailable. [Uzbekistan Railways](https://eticket.railway.uz/en/)
+- `GET /api/v1/transport/options/{option_id}` returns a previously listed option for an authenticated guest. Set `SAMO_TRANSPORT_DEMO_ENABLED=true` for local development to enable illustrative rail options in either direction for the current day and the next 29 days in Uzbekistan. Example times have no live fare or availability.
+- `GET /api/v1/routes/directions` requires a guest token and `origin_lat`, `origin_lon`, `destination_lat`, `destination_lon` and optional `mode=walking` or `mode=driving`. It returns GeoJSON geometry, meters and seconds from OSRM. Configure `SAMO_OSRM_WALKING_URL` and/or `SAMO_OSRM_DRIVING_URL` with trusted base URLs for services built with the corresponding profiles. Unconfigured modes return 503. [OSRM route API](https://project-osrm.org/docs/v5.24.0/api/#route-service)
+
+Only send a guest's current location after they agree to share it. Route coordinates are sent to the configured OSRM service and are not stored by Samo. Keep coordinate-bearing URLs out of proxy, HTTP client and routing-provider logs.
+
 ## Verify
 
 Run `python -m ruff check .` and `python -m pytest` using the project virtual environment. Set `SAMO_TEST_DATABASE_URL` to an empty, dedicated PostgreSQL/PostGIS database to run the integration tests. They migrate the database and roll back the application schema after the suite.

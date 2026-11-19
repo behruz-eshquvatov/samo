@@ -11,14 +11,16 @@ dependencies = [
     "alembic>=1.14,<2",
     "fastapi>=0.115,<1",
     "geoalchemy2>=0.17,<1",
+    "httpx>=0.28,<1",
     "psycopg[binary]>=3.2,<4",
     "pydantic-settings>=2.8,<3",
     "sqlalchemy>=2.0,<2.1",
+    "tzdata",
     "uvicorn>=0.36,<1",
 ]
 
 [project.optional-dependencies]
-dev = ["httpx>=0.28,<1", "pytest>=8,<10", "ruff>=0.11,<1"]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
