@@ -43,6 +43,7 @@ class TripListQuery(BaseModel):
 
 class TripSummary(BaseModel):
     trip_id: UUID
+    title: str | None = None
     version: int
     start_date: date
     end_date: date
@@ -54,6 +55,20 @@ class TripSummary(BaseModel):
 class TripList(BaseModel):
     items: list[TripSummary]
     next_cursor: UUID | None
+
+
+class TripMetadataPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    expected_trip_version: int = Field(strict=True, ge=1)
+    title: str | None = Field(default=None, min_length=1, max_length=100, pattern=r"^[^\x00\r\n]+$")
+    note: str | None = Field(default=None, min_length=1, max_length=1000, pattern=r"^[^\x00]+$")
+
+    @model_validator(mode="after")
+    def require_metadata(self) -> Self:
+        if not self.model_fields_set.intersection({"title", "note"}):
+            raise ValueError("Provide a title or note to update.")
+        return self
 
 
 class TripStopView(BaseModel):
@@ -188,6 +203,7 @@ class ExpenseList(BaseModel):
 
 
 class TripDetail(TripTimeline):
+    note: str | None = None
     plan_request_id: UUID
     option_id: UUID
     plan_input: PlanInput

@@ -55,6 +55,45 @@ def save_payload(plan, index=0):
     }
 
 
+def test_trip_metadata_updates_without_replanning(client, database_url):
+    owner = guest_credentials(client)
+    plan = completed_plan(client, owner, database_url)
+    saved = client.post(
+        TRIPS, json=save_payload(plan), headers={**owner, "Idempotency-Key": "metadata"}
+    )
+    assert saved.status_code == 201
+    original = saved.json()
+    assert original["title"] is None and original["note"] is None
+    path = saved.headers["Location"]
+    patch = {
+        "expected_trip_version": original["version"],
+        "title": "  Samarqand  ",
+        "note": "Meet outside the museum.\nBring water.",
+    }
+    assert client.patch(path, json=patch, headers=guest_credentials(client)).status_code == 404
+    assert client.patch(path, json={"expected_trip_version": 1}, headers=owner).status_code == 422
+    assert client.patch(path, json={**patch, "title": " "}, headers=owner).status_code == 422
+
+    changed = client.patch(path, json=patch, headers=owner)
+    assert changed.status_code == 200 and changed.headers["Cache-Control"] == "no-store"
+    trip = changed.json()
+    assert trip["title"] == "Samarqand" and trip["note"] == patch["note"]
+    assert trip["version"] == original["version"] + 1
+    assert trip["days"] == original["days"] and trip["plan_input"] == original["plan_input"]
+    assert client.get(path, headers=owner).json() == trip
+    summary = client.get(TRIPS, headers=owner).json()["items"][0]
+    assert summary["title"] == trip["title"] and "note" not in summary
+    assert client.patch(path, json=patch, headers=owner).json()["code"] == "trip_version_conflict"
+    patch["expected_trip_version"] = trip["version"]
+    assert client.patch(path, json=patch, headers=owner).json() == trip
+
+    cleared = client.patch(
+        path, json={"expected_trip_version": trip["version"], "note": None}, headers=owner
+    ).json()
+    assert cleared["note"] is None and cleared["title"] == trip["title"]
+    assert cleared["version"] == trip["version"] + 1
+
+
 def test_save_trip_concurrently_and_read_owner_timeline(client, database_url):
     owner = guest_credentials(client)
     plan = completed_plan(client, owner, database_url)

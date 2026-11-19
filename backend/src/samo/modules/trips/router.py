@@ -31,6 +31,7 @@ from samo.modules.trips.schemas import (
     TripDetail,
     TripList,
     TripListQuery,
+    TripMetadataPatch,
     TripTimeline,
 )
 
@@ -61,6 +62,13 @@ async def list_trips(
 @router.get("/{trip_id}", responses=problem_responses(401, 404))
 async def get_trip(trip_id: UUID, db: Database, guest: AuthenticatedGuest) -> TripDetail:
     return service.details(await service.get_trip(db, guest.id, trip_id))
+
+
+@router.patch("/{trip_id}", responses=problem_responses(401, 404, 409))
+async def patch_trip_metadata(
+    trip_id: UUID, payload: TripMetadataPatch, db: Database, guest: AuthenticatedGuest
+) -> TripDetail:
+    return await service.update_trip_metadata(db, guest.id, trip_id, payload)
 
 
 @router.get("/{trip_id}/timeline", responses=problem_responses(401, 404))

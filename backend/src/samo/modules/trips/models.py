@@ -37,6 +37,8 @@ class Trip(Base):
     idempotency_key: Mapped[str] = mapped_column(String(128))
     request_fingerprint: Mapped[str] = mapped_column(String(64))
     plan_input: Mapped[dict] = mapped_column(JSONB)
+    title: Mapped[str | None] = mapped_column(String(100))
+    note: Mapped[str | None] = mapped_column(String(1000))
     version: Mapped[int]
     start_date: Mapped[date]
     end_date: Mapped[date]

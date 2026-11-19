@@ -108,6 +108,8 @@ Requests default to a 24-hour lifetime (`SAMO_PLAN_REQUEST_TTL_SECONDS`). Their 
 
 Saved trips keep their day and stop identifiers after the preview expires. Lodging, transport, and cost warnings stay attached to the saved itinerary. Deleting the guest session also deletes its trips.
 
+`PATCH /api/v1/trips/{trip_id}` updates a trip's title or private note. For example, send `{"expected_trip_version":1,"title":"Samarkand weekend","note":"Meet outside the museum."}`. Omit a field to keep its value or send `null` to clear it. The title appears in the trip list and the note appears in trip details. Changes increment the trip version and leave the saved itinerary in place.
+
 `GET /api/v1/trips/{trip_id}/briefing` returns one day of the owning guest's saved itinerary, the first remaining planned stop, source review dates, and warnings for that day. Pass an ISO `date` to choose a day. The default is today in `Asia/Tashkent` during the trip or the first day before it starts. For a completed trip, pass a saved trip date. The briefing checks planned stops against the latest hours in the local catalog and keeps saved visit times and transfers visible. Transport and accommodation details come from the saved itinerary.
 
 To update a stop, send `PATCH /api/v1/trips/{trip_id}/stops/{stop_id}` with the guest token, `status` (`planned`, `completed`, or `skipped`), and `expected_trip_version` from the itinerary. Each status change advances the trip version and records when the change happened. Sending the current status with the current version leaves the version as-is. A 409 means the trip changed and the client should reload before retrying.

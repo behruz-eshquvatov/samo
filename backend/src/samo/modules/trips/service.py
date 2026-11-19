@@ -26,6 +26,7 @@ from samo.modules.trips.schemas import (
     TripDetail,
     TripList,
     TripListQuery,
+    TripMetadataPatch,
     TripStopView,
     TripSummary,
     TripTimeline,
@@ -40,6 +41,7 @@ LOAD_TRIP = (
 def summarize(trip: Trip) -> TripSummary:
     return TripSummary(
         trip_id=trip.id,
+        title=trip.title,
         version=trip.version,
         start_date=trip.start_date,
         end_date=trip.end_date,
@@ -83,6 +85,7 @@ def timeline(trip: Trip) -> TripTimeline:
 def details(trip: Trip) -> TripDetail:
     return TripDetail(
         **timeline(trip).model_dump(),
+        note=trip.note,
         plan_request_id=trip.plan_request_id,
         option_id=trip.option_id,
         plan_input=trip.plan_input,
@@ -141,6 +144,22 @@ def mark_updated(trip: Trip) -> datetime:
     trip.updated_at = now
     trip.version += 1
     return now
+
+
+async def update_trip_metadata(
+    db: AsyncSession, guest_id: UUID, trip_id: UUID, payload: TripMetadataPatch
+) -> TripDetail:
+    trip = await get_trip_for_update(db, guest_id, trip_id)
+    check_version(trip, payload.expected_trip_version)
+    title = payload.title if "title" in payload.model_fields_set else trip.title
+    note = payload.note if "note" in payload.model_fields_set else trip.note
+    if (trip.title, trip.note) != (title, note):
+        trip.title = title
+        trip.note = note
+        mark_updated(trip)
+    response = details(await get_trip(db, guest_id, trip_id))
+    await db.commit()
+    return response
 
 
 async def update_stop_progress(

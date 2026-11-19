@@ -82,7 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await db.execute(select(SavedPlace.place_id).limit(0))
             await db.execute(select(StayListing.id).limit(0))
             await db.execute(select(PlanRequest.kind).limit(0))
-            await db.execute(select(Trip.id).limit(0))
+            await db.execute(select(Trip.id, Trip.title, Trip.note).limit(0))
             await db.execute(select(TripStop.status, TripStop.scheduled_visit).limit(0))
             await db.execute(select(TripBudget.trip_id).limit(0))
             await db.execute(select(TripReplanApplication.replan_id).limit(0))
