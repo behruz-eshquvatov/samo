@@ -1,0 +1,54 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+
+from samo.core.errors import ApiError, problem_responses
+from samo.modules.platform.catalog import DESTINATIONS, DESTINATIONS_BY_ID
+from samo.modules.platform.schemas import (
+    Destination,
+    DestinationList,
+    Language,
+    Languages,
+    PublicConfig,
+)
+
+router = APIRouter(tags=["platform"])
+
+
+@router.get("/config")
+async def get_config() -> PublicConfig:
+    return PublicConfig(
+        minimum_app_versions={"ios": None, "android": None},
+        features={"guest_onboarding": True, "trip_planning": False},
+    )
+
+
+@router.get("/languages")
+async def get_languages() -> Languages:
+    return Languages(
+        supported=[
+            Language(code="uz", name="Oʻzbekcha"),
+            Language(code="ru", name="Русский"),
+            Language(code="en", name="English"),
+        ]
+    )
+
+
+@router.get("/destinations", responses=problem_responses(400))
+async def list_destinations(
+    limit: int = Query(default=20, ge=1, le=100), cursor: UUID | None = None
+) -> DestinationList:
+    if cursor is not None and cursor not in DESTINATIONS_BY_ID:
+        raise ApiError(400, "invalid_cursor", "The destination cursor is invalid.")
+
+    remaining = [item for item in DESTINATIONS if cursor is None or item.id > cursor]
+    page = remaining[:limit]
+    return DestinationList(items=page, next_cursor=page[-1].id if len(remaining) > limit else None)
+
+
+@router.get("/destinations/{destination_id}", responses=problem_responses(404))
+async def get_destination(destination_id: UUID) -> Destination:
+    destination = DESTINATIONS_BY_ID.get(destination_id)
+    if destination is None:
+        raise ApiError(404, "destination_not_found", "The destination was not found.")
+    return destination
