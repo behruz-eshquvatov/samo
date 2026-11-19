@@ -53,7 +53,7 @@ Only send a guest's current location after they agree to share it. Route coordin
 
 ### Schedule data for planning
 
-The example environment loads `data/rail-tashkent-samarkand.json` when the API and worker run from `backend/`. It contains a selection of published Afrosiyob services in both directions for November 23–29, 2026. The source reports checking the railway booking site for that week. The included service times were cross-checked against 12Go. Check the railway booking page for current fares, seats, and schedule changes. [Dated timetable](https://atlasandroute.com/blog/uzbekistan-train-timetable) · [Afrosiyob timetable on 12Go](https://12go.asia/en/operator/afrosiyob)
+The example environment loads `data/rail-tashkent-samarkand.json` when the API and worker run from `backend/`. It contains 121 departures in both directions for November 23–29, 2026, including Afrosiyob, Jaloliddin Manguberdi, Sharq, Nasaf, and a night train. The source reports checking the railway booking site for that week. Service times and weekday rules were cross-checked against published corridor timetables. Check the railway booking page for current fares, seats, and schedule changes. [Dated timetable](https://atlasandroute.com/blog/uzbekistan-train-timetable) · [Corridor timetable](https://alluzbekistan.com/en/masofalar/toshkent-samarqand)
 
 Set `SAMO_RAIL_TIMETABLE_PATH` in both environments to use an updated JSON timetable. The file has `source`, `source_url`, `checked_on`, optional `valid_from` (defaults to `checked_on`), `valid_through`, and a `departures` array. Each departure has `service_number`, `origin_id`, `destination_id`, `departure_at` and `arrival_at`. Use destination UUIDs from the API and ISO timestamps with the Uzbekistan local offset.
 

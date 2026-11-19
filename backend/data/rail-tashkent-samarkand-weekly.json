@@ -51,6 +51,126 @@
       "weekdays": [1, 2, 3, 4, 5, 6, 7],
       "departure_time": "18:15",
       "duration_minutes": 135
+    },
+    {
+      "service_number": "764F",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "weekdays": [1, 2, 3, 4, 5, 6],
+      "departure_time": "06:33",
+      "duration_minutes": 133
+    },
+    {
+      "service_number": "774F",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "weekdays": [7],
+      "departure_time": "06:33",
+      "duration_minutes": 133
+    },
+    {
+      "service_number": "752Ж",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "weekdays": [1, 2, 3, 4, 5, 6, 7],
+      "departure_time": "07:00",
+      "duration_minutes": 133
+    },
+    {
+      "service_number": "710F",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "weekdays": [1, 2, 3, 4, 5, 6, 7],
+      "departure_time": "08:37",
+      "duration_minutes": 189
+    },
+    {
+      "service_number": "716F",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "weekdays": [1, 2, 3, 4, 5, 6, 7],
+      "departure_time": "08:58",
+      "duration_minutes": 193
+    },
+    {
+      "service_number": "754Ж",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "weekdays": [4, 6],
+      "departure_time": "11:20",
+      "duration_minutes": 133
+    },
+    {
+      "service_number": "712F",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "weekdays": [1, 2, 3, 4, 5, 6, 7],
+      "departure_time": "20:32",
+      "duration_minutes": 189
+    },
+    {
+      "service_number": "129F",
+      "origin_id": "11111111-1111-4111-8111-111111111111",
+      "destination_id": "22222222-2222-4222-8222-222222222222",
+      "weekdays": [1, 2, 3, 5, 7],
+      "departure_time": "23:43",
+      "duration_minutes": 227
+    },
+    {
+      "service_number": "751М",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "weekdays": [1, 2, 3, 4, 5, 6, 7],
+      "departure_time": "13:01",
+      "duration_minutes": 141
+    },
+    {
+      "service_number": "753М",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "weekdays": [5, 7],
+      "departure_time": "17:16",
+      "duration_minutes": 140
+    },
+    {
+      "service_number": "767F",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "weekdays": [1, 2, 3, 4, 5, 6, 7],
+      "departure_time": "17:40",
+      "duration_minutes": 152
+    },
+    {
+      "service_number": "763F",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "weekdays": [1, 2, 3, 4, 5, 6],
+      "departure_time": "18:49",
+      "duration_minutes": 135
+    },
+    {
+      "service_number": "773F",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "weekdays": [7],
+      "departure_time": "18:49",
+      "duration_minutes": 135
+    },
+    {
+      "service_number": "709F",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "weekdays": [1, 2, 3, 4, 5, 6, 7],
+      "departure_time": "19:23",
+      "duration_minutes": 223
+    },
+    {
+      "service_number": "715F",
+      "origin_id": "22222222-2222-4222-8222-222222222222",
+      "destination_id": "11111111-1111-4111-8111-111111111111",
+      "weekdays": [1, 2, 3, 4, 5, 6, 7],
+      "departure_time": "20:24",
+      "duration_minutes": 210
     }
   ]
 }
