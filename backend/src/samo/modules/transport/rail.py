@@ -3,6 +3,7 @@ from functools import lru_cache
 from typing import Protocol
 from uuid import NAMESPACE_URL, UUID, uuid5
 
+from samo.core.config import Settings
 from samo.modules.transport.schemas import (
     Corridor,
     OperatorLink,
@@ -12,7 +13,12 @@ from samo.modules.transport.schemas import (
     TransportSearch,
 )
 from samo.modules.transport.timetable import LOCAL_TIME as TASHKENT_TIME
-from samo.modules.transport.timetable import RAIL_CITIES, Timetable
+from samo.modules.transport.timetable import (
+    RAIL_CITIES,
+    Timetable,
+    load_timetable,
+    load_weekly_timetable,
+)
 
 DEMO_DAYS = 30
 RAILWAY = OperatorLink(operator="Uzbekistan Railways", url="https://eticket.railway.uz/en/")
@@ -27,16 +33,34 @@ class TransportProvider(Protocol):
 
 
 class UzbekistanRailwayDirectory:
-    def __init__(self, *, demo_enabled: bool, timetable: Timetable | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        demo_enabled: bool,
+        timetable: Timetable | None = None,
+        weekly: Timetable | None = None,
+    ) -> None:
         self.demo_enabled = demo_enabled
         self.timetable = timetable
+        self.weekly = weekly
         self.published = timetable.options() if timetable is not None else {}
+        self.recurring = weekly.options(recurring=True) if weekly is not None else {}
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> "UzbekistanRailwayDirectory":
+        return cls(
+            demo_enabled=settings.transport_demo_enabled,
+            timetable=load_timetable(settings.rail_timetable_path),
+            weekly=load_weekly_timetable(settings.rail_weekly_timetable_path),
+        )
 
     def corridors(self) -> list[Corridor]:
         status = "operator_link"
         if self.timetable is not None and self.timetable.is_current():
             status = "published_schedule"
-        elif self.timetable is None and self.demo_enabled:
+        elif self.weekly is not None and self.weekly.is_current():
+            status = "recurring_schedule"
+        elif self.timetable is None and self.weekly is None and self.demo_enabled:
             status = "illustrative"
         return [
             Corridor(
@@ -55,24 +79,29 @@ class UzbekistanRailwayDirectory:
             return TransportResults(
                 status="unavailable", items=[], warnings=["transport_mode_or_corridor_unsupported"]
             )
-        if self.timetable is not None:
-            if not self.timetable.covers(query.date):
-                return TransportResults(
-                    status="unavailable",
-                    items=[],
-                    warnings=["timetable_outside_reviewed_dates"],
-                    operator_links=[RAILWAY],
-                )
+        for schedule, options, warning in (
+            (self.timetable, self.published, "published_schedule_check_operator_for_changes"),
+            (self.weekly, self.recurring, "recurring_schedule_check_operator_for_date"),
+        ):
+            if schedule is None or not schedule.covers(query.date):
+                continue
             items = [
                 option
-                for option in self.published.values()
+                for option in options.values()
                 if option.service_date == query.date and option.legs[0].origin_id == query.origin_id
             ]
             return TransportResults(
                 status="ok" if items else "no_results",
                 items=items[: query.limit],
                 operator_links=[RAILWAY],
-                warnings=["published_schedule_check_operator_for_changes"],
+                warnings=[warning],
+            )
+        if self.timetable is not None or self.weekly is not None:
+            return TransportResults(
+                status="unavailable",
+                items=[],
+                warnings=["timetable_outside_reviewed_dates"],
+                operator_links=[RAILWAY],
             )
         if not self.demo_enabled:
             return TransportResults(
@@ -107,6 +136,15 @@ class UzbekistanRailwayDirectory:
             option = self.published.get(option_id)
             if option is not None and self.timetable.covers(option.service_date):
                 return option
+        if self.weekly is not None:
+            option = self.recurring.get(option_id)
+            if (
+                option is not None
+                and self.weekly.covers(option.service_date)
+                and (self.timetable is None or not self.timetable.covers(option.service_date))
+            ):
+                return option
+        if self.timetable is not None or self.weekly is not None:
             return None
         if self.demo_enabled:
             today = datetime.now(TASHKENT_TIME).date()

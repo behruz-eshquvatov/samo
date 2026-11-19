@@ -165,7 +165,7 @@ def assign_visits(
     earliest = datetime.combine(day, time(9), LOCAL_TIME)
     transfer_confirmed = arrival is None
     if arrival is not None and arrival.option is not None:
-        if arrival.option.data_status == "published_schedule":
+        if arrival.option.data_status != "illustrative":
             earliest = max(earliest, arrival.option.legs[-1].arrival_at + ARRIVAL_BUFFER)
             transfer_confirmed = True
     today = datetime.now(LOCAL_TIME).date()
@@ -261,6 +261,8 @@ def estimate_budget(
                 warnings.append("intercity_transport_unverified")
             elif option.data_status == "illustrative":
                 warnings.append("illustrative_intercity_transport")
+            elif option.data_status == "recurring_schedule":
+                warnings.append("recurring_schedule_check_operator_for_date")
             else:
                 warnings.append("published_transfer_availability_unverified")
             if (

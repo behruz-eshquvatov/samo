@@ -234,7 +234,7 @@ async def save_trip(
     days = []
     for day in option.days:
         transfer = day.arrival_transfer.option if day.arrival_transfer else None
-        if transfer is not None and transfer.data_status == "published_schedule":
+        if transfer is not None and transfer.data_status != "illustrative":
             current = await transport.get_option(transfer.option_id)
             if (
                 current is None

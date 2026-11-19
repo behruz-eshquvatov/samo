@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     docs_enabled: bool = True
     transport_demo_enabled: bool = False
     rail_timetable_path: Path | None = None
+    rail_weekly_timetable_path: Path | None = None
     osrm_walking_url: AnyHttpUrl | None = None
     osrm_driving_url: AnyHttpUrl | None = None
     plan_request_ttl_seconds: int = Field(default=86_400, ge=60, le=604_800)
