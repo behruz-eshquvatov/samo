@@ -1,6 +1,6 @@
 # Samo backend
 
-The FastAPI backend provides anonymous guest onboarding, place discovery, transport search, and accommodation listings in Tashkent and Samarkand. Swagger UI shows the current API at `/docs`.
+The FastAPI backend provides anonymous guest onboarding, place discovery, transport search, accommodation listings, and draft itineraries for Tashkent and Samarkand. Swagger UI shows the current API at `/docs`.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ Copy-Item .env.example .env
 .venv/Scripts/python.exe -m uvicorn samo.main:app --loop asyncio:SelectorEventLoop --no-access-log --reload
 ```
 
-On macOS or Linux, use `cp` and `.venv/bin/python`. Set `SAMO_DATABASE_URL` in `.env` if your database connection differs from the example. If the migration role lacks permission to enable PostGIS, have a database administrator run `CREATE EXTENSION IF NOT EXISTS postgis` in the Samo database before migrating. `GET /health/live` checks the process, and `GET /health/ready` checks access to the migrated guest, place, and stay tables. The explicit event loop supports Psycopg on Windows. [Psycopg async documentation](https://www.psycopg.org/psycopg3/docs/advanced/async.html)
+On macOS or Linux, use `cp` and `.venv/bin/python`. Set `SAMO_DATABASE_URL` in `.env` if your database connection differs from the example. If the migration role lacks permission to enable PostGIS, have a database administrator run `CREATE EXTENSION IF NOT EXISTS postgis` in the Samo database before migrating. `GET /health/live` checks the API process, and `GET /health/ready` checks access to the migrated application tables. The explicit event loop supports Psycopg on Windows. [Psycopg async documentation](https://www.psycopg.org/psycopg3/docs/advanced/async.html)
 
 ## Guest flow
 
@@ -56,6 +56,22 @@ Only send a guest's current location after they agree to share it. Route coordin
 - `GET /api/v1/stays/{stay_id}?language=uz` requires a guest token and returns a localized description, address, coordinates where sourced, official website, amenities, and source links with review dates.
 
 The directory reports room availability as unknown. A total budget filter requires `max_total_price`, `currency`, and a stay period. It matches listings with a published estimate in the requested currency. Samo multiplies the nightly estimate by the number of nights. Seed listings have no estimates, so a budget-filtered search is currently empty.
+
+## Trip plan previews
+
+After migrating the database, start the worker from `backend/` in a separate terminal using the same `.env` as the API.
+
+```powershell
+.venv/Scripts/python.exe -m samo.modules.planning.worker
+```
+
+The worker claims requests from PostgreSQL, retries temporary failures up to three attempts, and can recover expired leases after a worker restart. Pass `--once` to process one available request and exit. [PostgreSQL row locking](https://www.postgresql.org/docs/16/sql-select.html#SQL-FOR-UPDATE-SHARE)
+
+1. Use a guest token and a unique `Idempotency-Key` header to send `POST /api/v1/plan-requests`. Provide `start_date`, `end_date`, `start_city_id`, and a `budget` with decimal `amount` and ISO `currency`. Add `preferred_city_ids`, `must_visit_place_ids`, `constraints`, or `option_count` as needed. Reuse the key when retrying the same request. Dates are inclusive and a trip can span up to 30 days.
+2. Poll the returned `poll_url` at the suggested interval. Once its status is `completed`, call `GET /api/v1/plan-requests/{request_id}/options` with the same guest identity.
+3. Read the warnings alongside the day-by-day activities, overnight candidates, any intercity options, and the budget breakdown. The planner returns up to three distinct previews. Catalog-only previews require verification of routes, hours, fares, prices, and availability. The preview does not reserve tickets or rooms.
+
+Requests default to a 24-hour lifetime (`SAMO_PLAN_REQUEST_TTL_SECONDS`). Their options become inaccessible at expiry. The guest deletion route also deletes plan requests and their snapshots.
 
 ## Verify
 

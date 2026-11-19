@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     transport_demo_enabled: bool = False
     osrm_walking_url: AnyHttpUrl | None = None
     osrm_driving_url: AnyHttpUrl | None = None
+    plan_request_ttl_seconds: int = Field(default=86_400, ge=60, le=604_800)
 
     @field_validator("osrm_walking_url", "osrm_driving_url")
     @classmethod

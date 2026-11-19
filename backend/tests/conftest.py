@@ -1,0 +1,62 @@
+import asyncio
+import os
+from pathlib import Path
+
+import psycopg
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+
+from samo.core.config import Settings
+from samo.main import create_app
+
+
+def create_client(settings=None):
+    return TestClient(
+        create_app(settings), backend_options={"loop_factory": asyncio.SelectorEventLoop}
+    )
+
+
+@pytest.fixture(scope="session")
+def api_client():
+    return create_client
+
+
+@pytest.fixture(scope="session")
+def database_url():
+    url = os.environ.get("SAMO_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Set SAMO_TEST_DATABASE_URL to a dedicated PostgreSQL/PostGIS test database.")
+    dsn = url.replace("postgresql+psycopg://", "postgresql://", 1)
+    tables = ("guest_sessions", "places", "stay_listings", "plan_requests", "alembic_version")
+    with psycopg.connect(dsn) as connection:
+        for table in tables:
+            assert connection.execute("SELECT to_regclass(%s)", (table,)).fetchone() == (None,)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("SAMO_DATABASE_URL", url)
+        config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        with create_client(Settings(database_url=url)) as client:
+            assert client.get("/health/live").status_code == 200
+            assert client.get("/health/ready").status_code == 503
+        command.upgrade(config, "head")
+        try:
+            command.check(config)
+            yield url
+        finally:
+            command.downgrade(config, "base")
+            with psycopg.connect(dsn) as connection:
+                connection.execute("DROP TABLE alembic_version")
+
+
+@pytest.fixture
+def client(database_url):
+    settings = Settings(
+        database_url=database_url,
+        transport_demo_enabled=False,
+        osrm_walking_url=None,
+        osrm_driving_url=None,
+    )
+    with create_client(settings) as api:
+        yield api

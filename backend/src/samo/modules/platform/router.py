@@ -23,6 +23,7 @@ async def get_config() -> PublicConfig:
             "guest_onboarding": True,
             "place_catalog": True,
             "stay_catalog": True,
+            "plan_requests": True,
             "trip_planning": False,
         },
     )

@@ -1,74 +1,20 @@
-import asyncio
-import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import psycopg
-import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 
 from samo.core.config import Settings
-from samo.main import create_app
-
-
-def create_client(settings=None):
-    return TestClient(
-        create_app(settings), backend_options={"loop_factory": asyncio.SelectorEventLoop}
-    )
-
-
-@pytest.fixture(scope="module")
-def database_url():
-    url = os.environ.get("SAMO_TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("Set SAMO_TEST_DATABASE_URL to a dedicated PostgreSQL/PostGIS test database.")
-    dsn = url.replace("postgresql+psycopg://", "postgresql://", 1)
-    with psycopg.connect(dsn) as connection:
-        assert connection.execute("SELECT to_regclass('guest_sessions')").fetchone() == (None,)
-        assert connection.execute("SELECT to_regclass('places')").fetchone() == (None,)
-        assert connection.execute("SELECT to_regclass('stay_listings')").fetchone() == (None,)
-        assert connection.execute("SELECT to_regclass('alembic_version')").fetchone() == (None,)
-
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("SAMO_DATABASE_URL", url)
-        config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
-        with create_client(Settings(database_url=url)) as client:
-            assert client.get("/health/live").status_code == 200
-            assert client.get("/health/ready").status_code == 503
-        command.upgrade(config, "head")
-        try:
-            command.check(config)
-            yield url
-        finally:
-            command.downgrade(config, "base")
-            with psycopg.connect(dsn) as connection:
-                connection.execute("DROP TABLE alembic_version")
-
-
-@pytest.fixture
-def client(database_url):
-    settings = Settings(
-        database_url=database_url,
-        transport_demo_enabled=False,
-        osrm_walking_url=None,
-        osrm_driving_url=None,
-    )
-    with create_client(settings) as api:
-        yield api
 
 
 def bearer(credentials):
     return {"Authorization": f"Bearer {credentials['access_token']}"}
 
 
-def test_platform_and_openapi():
-    with create_client() as api:
+def test_platform_and_openapi(api_client):
+    with api_client() as api:
         assert api.get("/health/live").json() == {"status": "ok"}
         assert api.get("/api/v1/config").json()["features"]["trip_planning"] is False
         languages = api.get("/api/v1/languages").json()
@@ -283,9 +229,9 @@ def test_transport_uses_operator_link_without_a_timetable(client):
     assert directions.json()["code"] == "routing_unavailable"
 
 
-def test_demo_transport_search_and_option_detail(database_url):
+def test_demo_transport_search_and_option_detail(database_url, api_client):
     settings = Settings(database_url=database_url, transport_demo_enabled=True)
-    with create_client(settings) as demo:
+    with api_client(settings) as demo:
         cities = demo.get("/api/v1/destinations").json()["items"]
         headers = bearer(demo.post("/api/v1/guest-sessions").json())
         tomorrow = datetime.now(ZoneInfo("Asia/Tashkent")).date() + timedelta(days=1)

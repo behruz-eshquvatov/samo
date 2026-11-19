@@ -7,15 +7,17 @@ from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from samo.core.config import Settings
-from samo.core.db import Database
+from samo.core.db import Database, create_database_engine
 from samo.core.errors import ApiError, install_error_handlers, problem_responses
 from samo.modules.guests.models import GuestSession
 from samo.modules.guests.router import router as guests_router
 from samo.modules.places.models import Place
 from samo.modules.places.router import router as places_router
+from samo.modules.planning.models import PlanRequest
+from samo.modules.planning.router import router as planning_router
 from samo.modules.platform.router import router as platform_router
 from samo.modules.stays.models import StayListing
 from samo.modules.stays.router import router as stays_router
@@ -33,12 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        engine = create_async_engine(
-            settings.database_url,
-            pool_pre_ping=True,
-            hide_parameters=True,
-            connect_args={"connect_timeout": 3},
-        )
+        engine = create_database_engine(settings.database_url)
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.transport_provider = UzbekistanRailwayDirectory(
             demo_enabled=settings.transport_demo_enabled
@@ -67,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(places_router)
     api.include_router(transport_router)
     api.include_router(stays_router)
+    api.include_router(planning_router)
     app.include_router(api)
 
     @app.get("/health/live", tags=["operations"])
@@ -79,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await db.execute(select(GuestSession.id).limit(0))
             await db.execute(select(Place.id).limit(0))
             await db.execute(select(StayListing.id).limit(0))
+            await db.execute(select(PlanRequest.id).limit(0))
         except SQLAlchemyError:
             raise ApiError(503, "database_unavailable", "The database is unavailable.") from None
         return Health()

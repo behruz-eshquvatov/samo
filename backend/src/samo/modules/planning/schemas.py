@@ -1,0 +1,104 @@
+from datetime import date
+from typing import Annotated, Literal, Self
+from uuid import UUID
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+from samo.modules.guests.schemas import Money
+from samo.modules.places.schemas import PlaceSummary
+from samo.modules.stays.schemas import StaySummary
+from samo.modules.transport.schemas import TransportMode, TransportOption
+
+PlaceCategoryCode = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
+PlanStatus = Literal["queued", "running", "completed", "failed", "expired"]
+
+
+class PlanConstraints(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    excluded_transport_modes: list[TransportMode] = Field(default_factory=list, max_length=4)
+    excluded_place_categories: list[PlaceCategoryCode] = Field(default_factory=list, max_length=20)
+    max_daily_walking_m: int | None = Field(default=None, ge=0, le=100_000)
+    lodging_price_ceiling: Money | None = None
+    pace: Literal["relaxed", "moderate", "fast"] = "moderate"
+
+
+class PlanInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start_date: date
+    end_date: date
+    start_city_id: UUID
+    preferred_city_ids: list[UUID] = Field(default_factory=list, max_length=4)
+    must_visit_place_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    budget: Money
+    constraints: PlanConstraints = Field(default_factory=PlanConstraints)
+    option_count: int = Field(default=3, ge=1, le=3)
+
+    @property
+    def days(self) -> int:
+        return (self.end_date - self.start_date).days + 1
+
+    @property
+    def city_ids(self) -> list[UUID]:
+        return [self.start_city_id, *self.preferred_city_ids]
+
+    @model_validator(mode="after")
+    def validate_trip(self) -> Self:
+        if not 1 <= self.days <= 30:
+            raise ValueError("Choose a trip of 1 to 30 calendar days.")
+        if len(set(self.city_ids)) != len(self.city_ids):
+            raise ValueError("Each city may appear only once.")
+        if self.days < len(self.city_ids):
+            raise ValueError("Allow at least one day for each city.")
+        if len(set(self.must_visit_place_ids)) != len(self.must_visit_place_ids):
+            raise ValueError("Each required place may appear only once.")
+        return self
+
+
+class PlanProgress(BaseModel):
+    request_id: UUID
+    status: PlanStatus
+    poll_url: str
+    poll_after_ms: int | None
+    created_at: AwareDatetime
+    expires_at: AwareDatetime
+    error_code: str | None
+
+
+class PlanTransfer(BaseModel):
+    origin_id: UUID
+    destination_id: UUID
+    option: TransportOption | None
+
+
+class PlanDay(BaseModel):
+    date: date
+    destination_id: UUID
+    activities: list[PlaceSummary]
+    overnight_stay: StaySummary | None
+    arrival_transfer: PlanTransfer | None
+
+
+class BudgetEstimate(BaseModel):
+    requested: Money
+    estimated_subtotal: Money | None
+    unknown_lodging_nights: int
+    unknown_intercity_legs: int
+    unknown_activity_costs: int
+
+
+class PlanOption(BaseModel):
+    option_id: UUID
+    preview_token: str
+    feasibility_status: Literal["needs_verification"] = "needs_verification"
+    generated_at: AwareDatetime
+    days: list[PlanDay]
+    budget: BudgetEstimate
+    warnings: list[str]
+
+
+class PlanOptions(BaseModel):
+    request_id: UUID
+    items: list[PlanOption]
+    warnings: list[str]

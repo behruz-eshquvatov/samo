@@ -1,0 +1,80 @@
+import argparse
+import asyncio
+import logging
+
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from samo.core.config import Settings
+from samo.core.db import create_database_engine
+from samo.modules.planning.generator import generate_options
+from samo.modules.planning.queue import claim_next, finish_claim
+from samo.modules.planning.schemas import PlanInput
+from samo.modules.transport.rail import TransportProvider, UzbekistanRailwayDirectory
+
+logger = logging.getLogger(__name__)
+
+
+async def process_next_plan(
+    sessions: async_sessionmaker[AsyncSession], transport: TransportProvider
+) -> bool:
+    async with sessions.begin() as db:
+        claim = await claim_next(db)
+    if claim is None:
+        return False
+
+    try:
+        async with asyncio.timeout(45), sessions() as db:
+            plan = PlanInput.model_validate(claim.payload)
+            result = await generate_options(db, transport, claim.request_id, plan)
+    except Exception as error:
+        # Validation/provider exceptions may carry the guest's itinerary.
+        logger.warning(
+            "Plan request %s failed on attempt %s (%s)",
+            claim.request_id,
+            claim.attempt,
+            type(error).__name__,
+        )
+        result = None
+
+    async with sessions.begin() as db:
+        await finish_claim(db, claim, result)
+    return True
+
+
+async def run_worker(settings: Settings, *, once: bool) -> None:
+    engine = create_database_engine(settings.database_url)
+    try:
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        transport = UzbekistanRailwayDirectory(demo_enabled=settings.transport_demo_enabled)
+        if once:
+            await process_next_plan(sessions, transport)
+            return
+
+        while True:
+            try:
+                if await process_next_plan(sessions, transport):
+                    continue
+            except SQLAlchemyError as error:
+                logger.warning("Planning queue unavailable (%s)", type(error).__name__)
+            await asyncio.sleep(1)
+    finally:
+        await engine.dispose()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Process pending Samo plan requests.")
+    parser.add_argument(
+        "--once", action="store_true", help="Process one available request and exit."
+    )
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
+    try:
+        with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+            runner.run(run_worker(Settings(), once=args.once))
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
