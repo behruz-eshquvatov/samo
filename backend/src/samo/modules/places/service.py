@@ -27,6 +27,7 @@ PLACE_CATEGORIES = (
         names={"en": "Landmark", "uz": "Diqqatga sazovor joy", "ru": "Достопримечательность"},
     ),
     PlaceCategory(code="market", names={"en": "Market", "uz": "Bozor", "ru": "Базар"}),
+    PlaceCategory(code="museum", names={"en": "Museum", "uz": "Muzey", "ru": "Музей"}),
     PlaceCategory(
         code="religious_site",
         names={"en": "Religious site", "uz": "Ziyoratgoh", "ru": "Религиозный объект"},
@@ -63,6 +64,9 @@ def summarize(place: Place, lat: float, lon: float, language: LanguageCode) -> P
             else None
         ),
         price_range=price,
+        opening_hours=OpeningHours.model_validate(place.opening_hours)
+        if place.opening_hours
+        else None,
         dishes={code: Source.model_validate(source) for code, source in place.dishes.items()},
     )
 
@@ -102,7 +106,4 @@ async def place_details(db: AsyncSession, place_id: UUID, language: LanguageCode
         **summarize(place, lat, lon, language).model_dump(),
         description=place.descriptions.get(language, place.descriptions["en"]),
         identity_source=Source.model_validate(place.identity_source),
-        opening_hours=OpeningHours.model_validate(place.opening_hours)
-        if place.opening_hours
-        else None,
     )

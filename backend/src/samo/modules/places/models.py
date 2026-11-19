@@ -14,7 +14,7 @@ class Place(Base):
     __tablename__ = "places"
     __table_args__ = (
         CheckConstraint(
-            "category IN ('market', 'religious_site', 'restaurant', 'landmark')",
+            "category IN ('market', 'religious_site', 'restaurant', 'landmark', 'museum')",
             name="ck_places_category",
         ),
         CheckConstraint(

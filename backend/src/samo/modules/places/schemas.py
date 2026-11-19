@@ -1,13 +1,13 @@
 from datetime import date, time
 from decimal import Decimal
-from typing import Generic, Literal, Self, TypeVar
+from typing import Annotated, Generic, Literal, Self, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from samo.modules.platform.schemas import LanguageCode
 
-CategoryCode = Literal["market", "religious_site", "restaurant", "landmark"]
+CategoryCode = Literal["market", "religious_site", "restaurant", "landmark", "museum"]
 
 
 class PlaceCategory(BaseModel):
@@ -65,6 +65,39 @@ class PriceRange(BaseModel):
     source: Source
 
 
+Weekday = Annotated[int, Field(ge=1, le=7)]
+
+
+class OpeningHours(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    opens_at: time
+    closes_at: time
+    timezone: Literal["Asia/Tashkent"] = "Asia/Tashkent"
+    source: Source
+    open_weekdays: list[Weekday] | None = Field(default=None, max_length=7)
+    valid_through: date | None = None
+    closed_dates: list[date] = Field(default_factory=list, max_length=366)
+    closing_overrides: dict[Weekday, time] = Field(default_factory=dict)
+    entry_note: str | None = Field(default=None, max_length=240)
+
+    @model_validator(mode="after")
+    def validate_schedule(self) -> Self:
+        if self.opens_at.tzinfo is not None or self.closes_at.tzinfo is not None:
+            raise ValueError("Opening and closing times must use local wall time.")
+        if self.closes_at <= self.opens_at:
+            raise ValueError("Closing time must follow opening time on the same day.")
+        if any(
+            value.tzinfo is not None or value <= self.opens_at
+            for value in self.closing_overrides.values()
+        ):
+            raise ValueError("Alternate closing times must follow opening time in local time.")
+        if self.open_weekdays is not None or self.closed_dates:
+            if self.valid_through is None or self.valid_through < self.source.checked_on:
+                raise ValueError("Dated hours need a valid-through date on or after review.")
+        return self
+
+
 class PlaceSummary(BaseModel):
     place_id: UUID
     destination_id: UUID
@@ -75,6 +108,7 @@ class PlaceSummary(BaseModel):
     wheelchair_accessible: bool | None
     accessibility_source: Source | None
     price_range: PriceRange | None
+    opening_hours: OpeningHours | None = None
     dishes: dict[str, Source]
     is_partner: Literal[False] = False
     is_sponsored: Literal[False] = False
@@ -84,17 +118,9 @@ class NearbyPlace(PlaceSummary):
     distance_m: float
 
 
-class OpeningHours(BaseModel):
-    opens_at: time
-    closes_at: time
-    timezone: Literal["Asia/Tashkent"] = "Asia/Tashkent"
-    source: Source
-
-
 class PlaceDetail(PlaceSummary):
     description: str
     identity_source: Source
-    opening_hours: OpeningHours | None
 
 
 T = TypeVar("T", bound=PlaceSummary)

@@ -13,6 +13,7 @@ from samo.modules.planning.schemas import (
     PlanInput,
     PlanTransfer,
     PreviewToken,
+    ScheduledVisit,
 )
 from samo.modules.stays.schemas import StaySummary
 
@@ -61,6 +62,7 @@ class TripStopView(BaseModel):
     place: PlaceSummary
     status: StopStatus
     status_changed_at: AwareDatetime | None
+    scheduled_visit: ScheduledVisit | None = None
 
 
 class StopProgressPatch(BaseModel):

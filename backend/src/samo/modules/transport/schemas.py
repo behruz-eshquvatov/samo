@@ -32,7 +32,7 @@ class OperatorLink(BaseModel):
 class Corridor(BaseModel):
     destination_ids: tuple[UUID, UUID]
     mode: TransportMode
-    data_status: Literal["operator_link", "illustrative"]
+    data_status: Literal["operator_link", "illustrative", "published_schedule"]
     operator_link: OperatorLink
 
 
@@ -57,6 +57,8 @@ class TransportOption(BaseModel):
     legs: list[TransportLeg] = Field(min_length=1)
     duration_minutes: int = Field(ge=1)
     source: str
+    source_url: str | None = None
+    schedule_checked_on: date | None = None
     data_status: Literal["illustrative", "published_schedule"]
     fare: Money | None = None
     availability: Literal["unknown"] = "unknown"

@@ -7,6 +7,7 @@ from samo.core.db import Database
 from samo.core.errors import problem_responses
 from samo.core.headers import IdempotencyKey
 from samo.modules.guests.router import AuthenticatedGuest
+from samo.modules.transport.router import Intercity
 from samo.modules.trips import replan, service
 from samo.modules.trips.budget import summarize_budget
 from samo.modules.trips.replan_schemas import (
@@ -37,8 +38,9 @@ async def create_trip(
     response: Response,
     db: Database,
     guest: AuthenticatedGuest,
+    transport: Intercity,
 ) -> TripDetail:
-    trip = await service.save_trip(db, guest.id, key, payload)
+    trip = await service.save_trip(db, guest.id, key, payload, transport)
     response.headers["Location"] = f"/api/v1/trips/{trip.trip_id}"
     return trip
 

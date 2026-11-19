@@ -9,7 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from samo.core.errors import ApiError
+from samo.modules.places.hours import availability_on, fits_published_hours
+from samo.modules.places.service import place_details
 from samo.modules.planning import service as planning
+from samo.modules.transport.rail import TransportProvider
 from samo.modules.trips.budget import CENT, read_settings, summarize_budget
 from samo.modules.trips.models import Trip, TripBudget, TripDay, TripStop
 from samo.modules.trips.schemas import (
@@ -52,6 +55,7 @@ def stop_view(stop: TripStop) -> TripStopView:
         position=stop.position,
         place=stop.place,
         status=stop.status,
+        scheduled_visit=stop.scheduled_visit,
         status_changed_at=stop.status_changed_at.astimezone(UTC)
         if stop.status_changed_at is not None
         else None,
@@ -186,7 +190,9 @@ async def update_budget(
     return response
 
 
-async def save_trip(db: AsyncSession, guest_id: UUID, key: str, payload: TripCreate) -> TripDetail:
+async def save_trip(
+    db: AsyncSession, guest_id: UUID, key: str, payload: TripCreate, transport: TransportProvider
+) -> TripDetail:
     accepted = sorted(set(payload.accepted_warnings))
     normalized = payload.model_dump(mode="json")
     normalized["accepted_warnings"] = accepted
@@ -225,29 +231,54 @@ async def save_trip(db: AsyncSession, guest_id: UUID, key: str, payload: TripCre
     if already_saved is not None:
         raise ApiError(409, "plan_option_already_saved", "This option is already saved as a trip.")
 
-    days = [
-        TripDay(
-            id=uuid4(),
-            local_date=day.date,
-            destination_id=day.destination_id,
-            overnight_stay=day.overnight_stay.model_dump(mode="json")
-            if day.overnight_stay
-            else None,
-            arrival_transfer=day.arrival_transfer.model_dump(mode="json")
-            if day.arrival_transfer
-            else None,
-            stops=[
-                TripStop(
-                    id=uuid4(),
-                    position=position,
-                    place=place.model_dump(mode="json"),
-                    status="planned",
+    days = []
+    for day in option.days:
+        transfer = day.arrival_transfer.option if day.arrival_transfer else None
+        if transfer is not None and transfer.data_status == "published_schedule":
+            current = await transport.get_option(transfer.option_id)
+            if (
+                current is None
+                or current.legs != transfer.legs
+                or transfer.legs[0].departure_at <= datetime.now(UTC)
+            ):
+                raise ApiError(
+                    409, "plan_timetable_changed", "Transport changed. Request a new plan."
                 )
-                for position, place in enumerate(day.activities, start=1)
-            ],
+        for visit in day.scheduled_visits:
+            if visit.starts_at <= datetime.now(UTC):
+                raise ApiError(
+                    409, "plan_visit_time_passed", "A visit time passed. Request a new plan."
+                )
+            place = await place_details(db, visit.place_id, "en")
+            hours = availability_on(place.opening_hours, day.date)
+            if not fits_published_hours(hours, visit.starts_at, visit.ends_at):
+                raise ApiError(
+                    409, "plan_hours_changed", "Opening hours changed. Request a new plan."
+                )
+        visits = {visit.place_id: visit.model_dump(mode="json") for visit in day.scheduled_visits}
+        days.append(
+            TripDay(
+                id=uuid4(),
+                local_date=day.date,
+                destination_id=day.destination_id,
+                overnight_stay=day.overnight_stay.model_dump(mode="json")
+                if day.overnight_stay
+                else None,
+                arrival_transfer=day.arrival_transfer.model_dump(mode="json")
+                if day.arrival_transfer
+                else None,
+                stops=[
+                    TripStop(
+                        id=uuid4(),
+                        position=position,
+                        place=place.model_dump(mode="json"),
+                        status="planned",
+                        scheduled_visit=visits.get(place.place_id),
+                    )
+                    for position, place in enumerate(day.activities, start=1)
+                ],
+            )
         )
-        for day in option.days
-    ]
     now = datetime.now(UTC)
     trip = Trip(
         id=uuid4(),

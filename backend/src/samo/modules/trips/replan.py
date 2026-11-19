@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from samo.core.errors import ApiError
 from samo.modules.guests.models import GuestSession
+from samo.modules.places.hours import availability_on, fits_published_hours
+from samo.modules.places.service import place_details
 from samo.modules.planning import service as jobs
 from samo.modules.planning.models import PlanRequest
 from samo.modules.trips.models import Trip, TripDay, TripReplanApplication, TripStop
@@ -38,6 +40,18 @@ def applied_response(row: TripReplanApplication) -> AppliedReplan:
     )
 
 
+def visit_time_passed(preview: ReplanPreview) -> bool:
+    now = datetime.now(UZBEKISTAN_TIME)
+    return any(
+        change.date < now.date()
+        or (
+            change.proposed.scheduled_visit is not None
+            and change.proposed.scheduled_visit.starts_at <= now
+        )
+        for change in preview.changes
+    )
+
+
 def progress(
     job: PlanRequest, trip: Trip, applied: TripReplanApplication | None = None
 ) -> ReplanProgress:
@@ -49,8 +63,7 @@ def progress(
             applied.preview if applied is not None else job.result
         )
     stale = trip.version != request.base_trip_version
-    today = datetime.now(UZBEKISTAN_TIME).date()
-    past = any(change.date < today for change in preview.changes)
+    past = visit_time_passed(preview)
     warnings = list(preview.warnings)
     if state == "completed" and stale:
         warnings.append("trip_version_changed")
@@ -162,7 +175,7 @@ async def apply_replan(
     preview = ReplanPreview.model_validate(job.result)
     if not preview.changes:
         raise ApiError(409, "replan_has_no_changes", "This replan has no replacements to apply.")
-    if any(change.date < datetime.now(UZBEKISTAN_TIME).date() for change in preview.changes):
+    if visit_time_passed(preview):
         raise ApiError(
             409, "replan_date_passed", "A replacement date has passed. Request a new replan."
         )
@@ -180,6 +193,15 @@ async def apply_replan(
         stop = stops.get(change.previous.stop_id)
         if stop is None or stop.day_id != change.day_id or stop_view(stop) != change.previous:
             raise ApiError(409, "replan_stops_changed", "The stops changed. Request a new replan.")
+        place = await place_details(db, change.proposed.place.place_id, "en")
+        hours = availability_on(place.opening_hours, change.date)
+        visit = change.proposed.scheduled_visit
+        if hours.status == "published_closed" or (
+            visit is not None and not fits_published_hours(hours, visit.starts_at, visit.ends_at)
+        ):
+            raise ApiError(
+                409, "replan_hours_changed", "Opening hours changed. Request a new replan."
+            )
         await db.delete(stop)
     # Free the original positions before inserting the replacement rows in the same transaction.
     await db.flush()
@@ -190,6 +212,9 @@ async def apply_replan(
             position=change.proposed.position,
             place=change.proposed.place.model_dump(mode="json"),
             status="planned",
+            scheduled_visit=change.proposed.scheduled_visit.model_dump(mode="json")
+            if change.proposed.scheduled_visit
+            else None,
         )
         for change in preview.changes
     )

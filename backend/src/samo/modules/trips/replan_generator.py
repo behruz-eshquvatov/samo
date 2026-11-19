@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from samo.modules.places.hours import availability_on, fits_published_hours
 from samo.modules.places.schemas import PlaceFilters, PlaceSummary
 from samo.modules.places.service import browse_places
 from samo.modules.planning.schemas import PlanInput
@@ -30,7 +31,8 @@ async def generate_replan(
     used_places = {UUID(stop.place["place_id"]) for day in trip.days for stop in day.stops}
     required = set(plan.must_visit_place_ids)
     locked = set(request.locked_item_ids)
-    today = datetime.now(UZBEKISTAN_TIME).date()
+    now = datetime.now(UZBEKISTAN_TIME)
+    today = now.date()
     changes = []
     unhandled = []
     catalog: dict[UUID, list[PlaceSummary]] = {}
@@ -55,14 +57,29 @@ async def generate_replan(
                     for place in page.items
                     if place.category not in plan.constraints.excluded_place_categories
                 ]
-            replacement = next(
-                (
-                    place
-                    for place in catalog[day.destination_id]
-                    if place.place_id not in used_places
-                ),
-                None,
-            )
+            replacement = None
+            visit = None
+            for place in catalog[day.destination_id]:
+                if place.place_id in used_places:
+                    continue
+                hours = availability_on(place.opening_hours, day.local_date)
+                if hours.status == "published_closed":
+                    continue
+                if original.scheduled_visit is not None:
+                    existing = original.scheduled_visit
+                    if existing.starts_at <= now or not fits_published_hours(
+                        hours, existing.starts_at, existing.ends_at
+                    ):
+                        continue
+                    visit = existing.model_copy(
+                        update={
+                            "place_id": place.place_id,
+                            "hours_source": hours.source,
+                            "entry_note": hours.entry_note,
+                        }
+                    )
+                replacement = place
+                break
             if replacement is None:
                 unhandled.append(stop.id)
                 continue
@@ -78,6 +95,7 @@ async def generate_replan(
                         place=replacement,
                         status="planned",
                         status_changed_at=None,
+                        scheduled_visit=visit,
                     ),
                 )
             )

@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from samo.modules.guests.schemas import Money
-from samo.modules.places.schemas import PlaceSummary
+from samo.modules.places.schemas import PlaceSummary, Source
 from samo.modules.stays.schemas import StaySummary
 from samo.modules.transport.schemas import TransportMode, TransportOption
 
@@ -74,12 +74,21 @@ class PlanTransfer(BaseModel):
     option: TransportOption | None
 
 
+class ScheduledVisit(BaseModel):
+    place_id: UUID
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+    hours_source: Source
+    entry_note: str | None = None
+
+
 class PlanDay(BaseModel):
     date: date
     destination_id: UUID
     activities: list[PlaceSummary]
     overnight_stay: StaySummary | None
     arrival_transfer: PlanTransfer | None
+    scheduled_visits: list[ScheduledVisit] = Field(default_factory=list)
 
 
 class BudgetEstimate(BaseModel):

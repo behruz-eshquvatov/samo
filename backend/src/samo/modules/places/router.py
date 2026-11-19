@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from samo.core.db import Database
 from samo.core.errors import problem_responses
 from samo.modules.guests.router import AuthenticatedGuest
 from samo.modules.places import service
+from samo.modules.places.hours import VisitAvailability, availability_on
 from samo.modules.places.schemas import (
     NearbyFilters,
     NearbyPlace,
@@ -19,6 +21,12 @@ from samo.modules.places.schemas import (
 from samo.modules.platform.schemas import LanguageCode
 
 router = APIRouter(tags=["places"])
+
+
+@router.get("/places/{place_id}/hours", responses=problem_responses(404))
+async def get_hours(place_id: UUID, date: date, db: Database) -> VisitAvailability:
+    place = await service.place_details(db, place_id, "en")
+    return availability_on(place.opening_hours, date)
 
 
 @router.get("/place-categories")

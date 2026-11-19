@@ -18,7 +18,9 @@ def guest_credentials(client):
 
 
 def run_one(database_url):
-    settings = Settings(database_url=database_url, transport_demo_enabled=False)
+    settings = Settings(
+        database_url=database_url, transport_demo_enabled=False, rail_timetable_path=None
+    )
     with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
         runner.run(run_worker(settings, once=True))
 

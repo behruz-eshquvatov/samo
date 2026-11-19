@@ -37,6 +37,7 @@ The local defaults are a 15-minute access credential and a fixed 30-day session.
 - `GET /api/v1/place-categories` lists the localized category taxonomy.
 - `GET /api/v1/places` browses the seeded catalog. Optional filters are `destination_id`, `category`, `dish` (for example, `plov`), `wheelchair_accessible`, and `max_price` with `currency`. The price filter matches recorded price ranges whose upper bound fits the budget. Accessibility refers to the reported entrance.
 - `GET /api/v1/places/{place_id}?language=uz` returns a localized description and published hours where available. Source records carry a review date. Published hours and dish listings can change. Seed prices are unknown.
+- `GET /api/v1/places/{place_id}/hours?date=2026-12-01` reports published open or closed hours for a date, or `unknown` if reviewed data does not cover it. A venue-hours snapshot can include weekdays, closure dates, extended hours and entry requirements.
 - `GET /api/v1/places/nearby?lat=41.32677&lon=69.23506&radius_m=2000&consent_location=true` requires a guest access token. It applies the same browse filters and ranks matches by straight-line distance, with a maximum radius of 20 km.
 
 For list endpoints, pass `limit` and use the returned `next_cursor` unchanged with the same filters and search position. For nearby requests, the backend uses coordinates only to run the search and marks responses `no-store`. Keep query strings out of ingress access logs and tracing, and use Uvicorn’s `--no-access-log` as shown above.
@@ -49,6 +50,14 @@ For list endpoints, pass `limit` and use the returned `next_cursor` unchanged wi
 - `GET /api/v1/routes/directions` requires a guest token and `origin_lat`, `origin_lon`, `destination_lat`, `destination_lon` and optional `mode=walking` or `mode=driving`. It returns GeoJSON geometry, meters and seconds from OSRM. Configure `SAMO_OSRM_WALKING_URL` and/or `SAMO_OSRM_DRIVING_URL` with trusted base URLs for services built with the corresponding profiles. Unconfigured modes return 503. [OSRM route API](https://project-osrm.org/docs/v5.24.0/api/#route-service)
 
 Only send a guest's current location after they agree to share it. Route coordinates are sent to the configured OSRM service and are not stored by Samo. Keep coordinate-bearing URLs out of proxy, HTTP client and routing-provider logs.
+
+### Schedule data for planning
+
+Set `SAMO_RAIL_TIMETABLE_PATH` in the API and worker environments to load a reviewed JSON timetable. The file has `source`, `source_url`, `checked_on`, `valid_through` and a `departures` array. Each departure has `service_number`, `origin_id`, `destination_id`, `departure_at` and `arrival_at`. Use destination UUIDs from the API and ISO timestamps with the Uzbekistan local offset. Reload both processes after updating the file. Feed dates outside reviewed coverage return no published options. Schedules do not indicate seat inventory or fare.
+
+To refresh catalog hours, run `python -m samo.modules.places.import_hours hours.json` from `backend/`. Supply an array with `place_id` and `opening_hours` per record. The opening-hours object uses `opens_at`, `closes_at`, ISO `open_weekdays` (Monday is 1), `closed_dates`, optional `closing_overrides` and `entry_note`, `valid_through`, and `source` with `name`, `url`, `checked_on` and status `published_hours` or `verified`. The importer updates all supplied records in one transaction.
+
+The planner omits known closures and can shift the day of a two-city transfer to an available departure. It schedules up to one timed visit per day inside published hours and allows one hour after a published train arrival. Visits without sufficient timing data remain untimed. Saved trips retain timed visits, and a replan can replace a timed visit only with a venue published open for the same slot. Local travel times, venue entry and train availability still need verification.
 
 ## Accommodation
 

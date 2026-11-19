@@ -123,6 +123,7 @@ def test_place_catalog_filters_and_detail(client):
     assert {item["code"] for item in categories.json()} == {
         "landmark",
         "market",
+        "museum",
         "religious_site",
         "restaurant",
     }
@@ -131,7 +132,7 @@ def test_place_catalog_filters_and_detail(client):
     params = {"destination_id": samarkand["id"], "limit": 2}
     first = client.get("/api/v1/places", params=params).json()
     second = client.get("/api/v1/places", params={**params, "cursor": first["next_cursor"]}).json()
-    assert len({item["place_id"] for item in first["items"] + second["items"]}) == 3
+    assert len({item["place_id"] for item in first["items"] + second["items"]}) == 4
     assert second["next_cursor"] is None
     assert (
         client.get("/api/v1/places", params={**params, "cursor": str(uuid4())}).status_code == 400
@@ -230,7 +231,9 @@ def test_transport_uses_operator_link_without_a_timetable(client):
 
 
 def test_demo_transport_search_and_option_detail(database_url, api_client):
-    settings = Settings(database_url=database_url, transport_demo_enabled=True)
+    settings = Settings(
+        database_url=database_url, transport_demo_enabled=True, rail_timetable_path=None
+    )
     with api_client(settings) as demo:
         cities = demo.get("/api/v1/destinations").json()["items"]
         headers = bearer(demo.post("/api/v1/guest-sessions").json())

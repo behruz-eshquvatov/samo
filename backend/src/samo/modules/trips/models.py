@@ -109,6 +109,7 @@ class TripStop(Base):
     day_id: Mapped[UUID] = mapped_column(ForeignKey(TripDay.__table__.c.id, ondelete="CASCADE"))
     position: Mapped[int]
     place: Mapped[dict] = mapped_column(JSONB)
+    scheduled_visit: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     status: Mapped[str] = mapped_column(String(12), server_default="planned")
     status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

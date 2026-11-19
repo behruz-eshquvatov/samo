@@ -66,6 +66,7 @@ def client(database_url):
     settings = Settings(
         database_url=database_url,
         transport_demo_enabled=False,
+        rail_timetable_path=None,
         osrm_walking_url=None,
         osrm_driving_url=None,
     )

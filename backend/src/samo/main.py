@@ -24,6 +24,7 @@ from samo.modules.stays.router import router as stays_router
 from samo.modules.transport.directions import OSRMDirections
 from samo.modules.transport.rail import UzbekistanRailwayDirectory
 from samo.modules.transport.router import router as transport_router
+from samo.modules.transport.timetable import load_timetable
 from samo.modules.trips.models import Trip, TripBudget, TripReplanApplication, TripStop
 from samo.modules.trips.router import router as trips_router
 
@@ -40,7 +41,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_database_engine(settings.database_url)
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.transport_provider = UzbekistanRailwayDirectory(
-            demo_enabled=settings.transport_demo_enabled
+            demo_enabled=settings.transport_demo_enabled,
+            timetable=load_timetable(settings.rail_timetable_path),
         )
         try:
             async with httpx.AsyncClient(timeout=5, trust_env=False) as routing_http:
@@ -82,7 +84,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await db.execute(select(StayListing.id).limit(0))
             await db.execute(select(PlanRequest.kind).limit(0))
             await db.execute(select(Trip.id).limit(0))
-            await db.execute(select(TripStop.status, TripStop.status_changed_at).limit(0))
+            await db.execute(select(TripStop.status, TripStop.scheduled_visit).limit(0))
             await db.execute(select(TripBudget.trip_id).limit(0))
             await db.execute(select(TripReplanApplication.replan_id).limit(0))
         except SQLAlchemyError:

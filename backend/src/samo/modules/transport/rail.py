@@ -2,9 +2,7 @@ from datetime import date, datetime, time, timedelta
 from functools import lru_cache
 from typing import Protocol
 from uuid import NAMESPACE_URL, UUID, uuid5
-from zoneinfo import ZoneInfo
 
-from samo.modules.platform.catalog import DESTINATIONS
 from samo.modules.transport.schemas import (
     Corridor,
     OperatorLink,
@@ -13,10 +11,9 @@ from samo.modules.transport.schemas import (
     TransportResults,
     TransportSearch,
 )
+from samo.modules.transport.timetable import LOCAL_TIME as TASHKENT_TIME
+from samo.modules.transport.timetable import RAIL_CITIES, Timetable
 
-DESTINATION_IDS = {destination.slug: destination.id for destination in DESTINATIONS}
-RAIL_CITIES = (DESTINATION_IDS["tashkent"], DESTINATION_IDS["samarkand"])
-TASHKENT_TIME = ZoneInfo("Asia/Tashkent")
 DEMO_DAYS = 30
 RAILWAY = OperatorLink(operator="Uzbekistan Railways", url="https://eticket.railway.uz/en/")
 
@@ -30,15 +27,23 @@ class TransportProvider(Protocol):
 
 
 class UzbekistanRailwayDirectory:
-    def __init__(self, *, demo_enabled: bool) -> None:
+    def __init__(self, *, demo_enabled: bool, timetable: Timetable | None = None) -> None:
         self.demo_enabled = demo_enabled
+        self.timetable = timetable
+        self.published = timetable.options() if timetable is not None else {}
 
     def corridors(self) -> list[Corridor]:
+        today = datetime.now(TASHKENT_TIME).date()
+        status = "operator_link"
+        if self.timetable is not None and self.timetable.covers(today):
+            status = "published_schedule"
+        elif self.timetable is None and self.demo_enabled:
+            status = "illustrative"
         return [
             Corridor(
                 destination_ids=RAIL_CITIES,
                 mode="train",
-                data_status="illustrative" if self.demo_enabled else "operator_link",
+                data_status=status,
                 operator_link=RAILWAY,
             )
         ]
@@ -50,6 +55,25 @@ class UzbekistanRailwayDirectory:
         ):
             return TransportResults(
                 status="unavailable", items=[], warnings=["transport_mode_or_corridor_unsupported"]
+            )
+        if self.timetable is not None:
+            if not self.timetable.covers(query.date):
+                return TransportResults(
+                    status="unavailable",
+                    items=[],
+                    warnings=["timetable_outside_reviewed_dates"],
+                    operator_links=[RAILWAY],
+                )
+            items = [
+                option
+                for option in self.published.values()
+                if option.service_date == query.date and option.legs[0].origin_id == query.origin_id
+            ]
+            return TransportResults(
+                status="ok" if items else "no_results",
+                items=items[: query.limit],
+                operator_links=[RAILWAY],
+                warnings=["published_schedule_check_operator_for_changes"],
             )
         if not self.demo_enabled:
             return TransportResults(
@@ -80,6 +104,11 @@ class UzbekistanRailwayDirectory:
         )
 
     async def get_option(self, option_id: UUID) -> TransportOption | None:
+        if self.timetable is not None:
+            option = self.published.get(option_id)
+            if option is not None and self.timetable.covers(option.service_date):
+                return option
+            return None
         if self.demo_enabled:
             today = datetime.now(TASHKENT_TIME).date()
             return demo_options(today).get(option_id)

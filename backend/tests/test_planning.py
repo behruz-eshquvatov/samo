@@ -35,12 +35,14 @@ def plan_payload(client):
 
 
 def run_one(database_url):
-    settings = Settings(database_url=database_url, transport_demo_enabled=False)
+    settings = Settings(
+        database_url=database_url, transport_demo_enabled=False, rail_timetable_path=None
+    )
     with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
         runner.run(worker.run_worker(settings, once=True))
 
 
-def test_plan_lifecycle_is_idempotent_and_private(client):
+def test_plan_lifecycle_is_idempotent_and_private(client, tmp_path):
     payload = plan_payload(client)
     required = client.get(
         "/api/v1/places",
@@ -70,7 +72,15 @@ def test_plan_lifecycle_is_idempotent_and_private(client):
 
     subprocess.run(
         [sys.executable, "-m", "samo.modules.planning.worker", "--once"],
-        env={**os.environ, "SAMO_TRANSPORT_DEMO_ENABLED": "false"},
+        cwd=tmp_path,
+        env={
+            **{
+                key: value
+                for key, value in os.environ.items()
+                if key.upper() != "SAMO_RAIL_TIMETABLE_PATH"
+            },
+            "SAMO_TRANSPORT_DEMO_ENABLED": "false",
+        },
         check=True,
         timeout=20,
     )

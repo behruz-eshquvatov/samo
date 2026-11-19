@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Self
 
 from pydantic import AnyHttpUrl, Field, field_validator, model_validator
@@ -12,6 +13,7 @@ class Settings(BaseSettings):
     guest_session_ttl_seconds: int = Field(default=2_592_000, ge=1)
     docs_enabled: bool = True
     transport_demo_enabled: bool = False
+    rail_timetable_path: Path | None = None
     osrm_walking_url: AnyHttpUrl | None = None
     osrm_driving_url: AnyHttpUrl | None = None
     plan_request_ttl_seconds: int = Field(default=86_400, ge=60, le=604_800)
