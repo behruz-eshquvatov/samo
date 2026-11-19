@@ -90,7 +90,9 @@ def install_error_handlers(app: FastAPI) -> None:
         )
         response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
-        if request.url.path.startswith(("/api/v1/guest-sessions", "/api/v1/onboarding")):
+        if request.url.path.startswith(
+            ("/api/v1/guest-sessions", "/api/v1/onboarding", "/api/v1/places/nearby")
+        ):
             response.headers["Cache-Control"] = "no-store"
         return response
 

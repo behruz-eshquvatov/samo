@@ -19,7 +19,7 @@ router = APIRouter(tags=["platform"])
 async def get_config() -> PublicConfig:
     return PublicConfig(
         minimum_app_versions={"ios": None, "android": None},
-        features={"guest_onboarding": True, "trip_planning": False},
+        features={"guest_onboarding": True, "place_catalog": True, "trip_planning": False},
     )
 
 

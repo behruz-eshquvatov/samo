@@ -24,10 +24,11 @@ def create_client(settings=None):
 def database_url():
     url = os.environ.get("SAMO_TEST_DATABASE_URL")
     if not url:
-        pytest.skip("Set SAMO_TEST_DATABASE_URL to a dedicated PostgreSQL test database.")
+        pytest.skip("Set SAMO_TEST_DATABASE_URL to a dedicated PostgreSQL/PostGIS test database.")
     dsn = url.replace("postgresql+psycopg://", "postgresql://", 1)
     with psycopg.connect(dsn) as connection:
         assert connection.execute("SELECT to_regclass('guest_sessions')").fetchone() == (None,)
+        assert connection.execute("SELECT to_regclass('places')").fetchone() == (None,)
         assert connection.execute("SELECT to_regclass('alembic_version')").fetchone() == (None,)
 
     with pytest.MonkeyPatch.context() as patch:
@@ -158,3 +159,80 @@ def test_expired_access_can_refresh_but_expired_session_cannot(client, database_
         ).status_code
         == 401
     )
+
+
+def test_place_catalog_filters_and_detail(client):
+    categories = client.get("/api/v1/place-categories")
+    assert categories.status_code == 200
+    assert {item["code"] for item in categories.json()} == {
+        "landmark",
+        "market",
+        "religious_site",
+        "restaurant",
+    }
+    tashkent, samarkand = client.get("/api/v1/destinations").json()["items"]
+    assert tashkent["coverage"]["places"] and samarkand["coverage"]["places"]
+    params = {"destination_id": samarkand["id"], "limit": 2}
+    first = client.get("/api/v1/places", params=params).json()
+    second = client.get("/api/v1/places", params={**params, "cursor": first["next_cursor"]}).json()
+    assert len({item["place_id"] for item in first["items"] + second["items"]}) == 3
+    assert second["next_cursor"] is None
+    assert (
+        client.get("/api/v1/places", params={**params, "cursor": str(uuid4())}).status_code == 400
+    )
+
+    market = client.get(
+        "/api/v1/places",
+        params={"destination_id": tashkent["id"], "category": "market", "language": "uz"},
+    ).json()["items"][0]
+    assert market["name"] == "Chorsu bozori"
+    assert market["price_range"] is None
+    detail = client.get(f"/api/v1/places/{market['place_id']}")
+    assert detail.status_code == 200
+    assert detail.json()["opening_hours"]["source"]["data_status"] == "published_hours"
+    assert client.get(f"/api/v1/places/{uuid4()}").status_code == 404
+
+    plov = client.get("/api/v1/places", params={"dish": "plov"}).json()["items"]
+    assert [item["name"] for item in plov] == ["Besh Qozon"]
+    assert plov[0]["dishes"]["plov"]["url"].startswith("https://visit.tashkent.uz/")
+    accessible = client.get("/api/v1/places", params={"wheelchair_accessible": True}).json()[
+        "items"
+    ]
+    assert [item["name"] for item in accessible] == ["Registan Square"]
+    assert accessible[0]["accessibility_source"]["url"]
+    assert client.get("/api/v1/places", params={"max_price": 30000}).status_code == 422
+    budget = client.get("/api/v1/places", params={"max_price": 30000, "currency": "UZS"})
+    assert budget.status_code == 200
+    assert budget.json()["items"] == []
+
+
+def test_nearby_requires_consent_and_orders_by_distance(client):
+    endpoint = "/api/v1/places/nearby"
+    position = {"lat": 41.32677, "lon": 69.23506, "radius_m": 2000}
+    opt_in = {**position, "consent_location": "true"}
+    assert client.get(endpoint, params=opt_in).status_code == 401
+    credentials = client.post("/api/v1/guest-sessions").json()
+    headers = bearer(credentials)
+    assert client.get(endpoint, params=position, headers=headers).status_code == 422
+    assert client.get(endpoint, params={**opt_in, "lat": 91}, headers=headers).status_code == 422
+    assert (
+        client.get(endpoint, params={**opt_in, "radius_m": 20001}, headers=headers).status_code
+        == 422
+    )
+
+    first_response = client.get(endpoint, params={**opt_in, "limit": 1}, headers=headers)
+    assert first_response.status_code == 200
+    assert first_response.headers["Cache-Control"] == "no-store"
+    first = first_response.json()
+    assert first["items"][0]["name"] == "Chorsu Bazaar"
+    assert first["items"][0]["distance_m"] == 0
+    assert first["next_cursor"] is not None
+
+    second_response = client.get(
+        endpoint, params={**opt_in, "cursor": first["next_cursor"]}, headers=headers
+    )
+    assert second_response.status_code == 200
+    second = second_response.json()
+    assert [item["name"] for item in second["items"]] == ["Hazrati Imam Complex"]
+    assert 1000 < second["items"][0]["distance_m"] < 2000
+    assert second["next_cursor"] is None
