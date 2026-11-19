@@ -8,9 +8,12 @@ from samo.core.errors import problem_responses
 from samo.core.headers import IdempotencyKey
 from samo.modules.guests.router import AuthenticatedGuest
 from samo.modules.trips import service
+from samo.modules.trips.budget import summarize_budget
 from samo.modules.trips.schemas import (
     StopProgressPatch,
     StopProgressResult,
+    TripBudgetSummary,
+    TripBudgetUpdate,
     TripCreate,
     TripDetail,
     TripList,
@@ -60,3 +63,15 @@ async def update_stop(
     guest: AuthenticatedGuest,
 ) -> StopProgressResult:
     return await service.update_stop_progress(db, guest.id, trip_id, stop_id, payload)
+
+
+@router.get("/{trip_id}/budget", responses=problem_responses(401, 404))
+async def get_budget(trip_id: UUID, db: Database, guest: AuthenticatedGuest) -> TripBudgetSummary:
+    return summarize_budget(await service.get_trip(db, guest.id, trip_id))
+
+
+@router.put("/{trip_id}/budget", responses=problem_responses(401, 404, 409))
+async def put_budget(
+    trip_id: UUID, payload: TripBudgetUpdate, db: Database, guest: AuthenticatedGuest
+) -> TripBudgetSummary:
+    return await service.update_budget(db, guest.id, trip_id, payload)

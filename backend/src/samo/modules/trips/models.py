@@ -1,7 +1,16 @@
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -43,6 +52,25 @@ class Trip(Base):
         passive_deletes=True,
         lazy="raise",
     )
+    budget_settings: Mapped["TripBudget"] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, single_parent=True, lazy="raise"
+    )
+
+
+class TripBudget(Base):
+    __tablename__ = "trip_budgets"
+    __table_args__ = (
+        CheckConstraint("amount >= 0", name="ck_trip_budgets_amount"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_trip_budgets_currency"),
+        CheckConstraint("jsonb_typeof(category_caps) = 'object'", name="ck_trip_budgets_caps"),
+    )
+
+    trip_id: Mapped[UUID] = mapped_column(
+        ForeignKey(Trip.__table__.c.id, ondelete="CASCADE"), primary_key=True
+    )
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    currency: Mapped[str] = mapped_column(String(3))
+    category_caps: Mapped[dict[str, str]] = mapped_column(JSONB)
 
 
 class TripDay(Base):

@@ -1,9 +1,11 @@
 from datetime import date
-from typing import Annotated, Literal
+from decimal import Decimal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from samo.modules.guests.schemas import Money
 from samo.modules.places.schemas import PlaceSummary
 from samo.modules.planning.schemas import (
     BudgetEstimate,
@@ -16,6 +18,10 @@ from samo.modules.stays.schemas import StaySummary
 
 WarningCode = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,79}$")]
 StopStatus = Literal["planned", "completed", "skipped"]
+BudgetCategory = Literal[
+    "lodging", "intercity_transport", "local_transport", "food", "activities", "other"
+]
+CapAmount = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
 
 
 class TripCreate(BaseModel):
@@ -84,10 +90,49 @@ class TripTimeline(TripSummary):
     days: list[TripDayView]
 
 
+class TripBudgetSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    limit: Money
+    category_caps: dict[BudgetCategory, CapAmount] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_caps(self) -> Self:
+        if any(cap > self.limit.amount for cap in self.category_caps.values()):
+            raise ValueError("Each category cap must be at most the trip budget.")
+        return self
+
+
+class TripBudgetUpdate(TripBudgetSettings):
+    expected_trip_version: int = Field(strict=True, ge=1)
+
+
+class CurrencyTotal(BaseModel):
+    amount: Decimal
+    currency: str
+
+
+class BudgetCategoryEstimate(BaseModel):
+    category: BudgetCategory
+    estimated_totals: list[CurrencyTotal]
+    unknown_cost_count: int | None
+
+
+class TripBudgetSummary(TripBudgetSettings):
+    trip_id: UUID
+    version: int
+    updated_at: AwareDatetime
+    estimated_totals: list[CurrencyTotal]
+    categories: list[BudgetCategoryEstimate]
+    actual_totals: list[CurrencyTotal] | None
+    warnings: list[str]
+
+
 class TripDetail(TripTimeline):
     plan_request_id: UUID
     option_id: UUID
     plan_input: PlanInput
     budget: BudgetEstimate
+    budget_settings: TripBudgetSettings
     warnings: list[str]
     accepted_warnings: list[str]

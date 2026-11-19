@@ -35,6 +35,7 @@ def database_url():
         "stay_listings",
         "plan_requests",
         "trips",
+        "trip_budgets",
         "trip_days",
         "trip_stops",
         "alembic_version",

@@ -83,6 +83,13 @@ Saved trips keep their day and stop identifiers after the preview expires. Lodgi
 
 To update a stop, send `PATCH /api/v1/trips/{trip_id}/stops/{stop_id}` with the guest token, `status` (`planned`, `completed`, or `skipped`), and `expected_trip_version` from the itinerary. Each status change advances the trip version and records when the change happened. Sending the current status with the current version leaves the version as-is. A 409 means the trip changed and the client should reload before retrying.
 
+## Trip budgets
+
+- `GET /api/v1/trips/{trip_id}/budget` returns the current limit, category caps, and saved itinerary estimates by category and original currency. Counts identify unpriced nights, intercity transfers, and activities. `actual_totals` is null until expense tracking is available.
+- `PUT /api/v1/trips/{trip_id}/budget` replaces the limit and optional caps. Send your trip's `expected_trip_version`, a `limit` such as `{"amount":"600.00","currency":"USD"}`, and caps such as `{"lodging":"300.00","food":"150.00"}` in `category_caps`. Caps share the limit's currency. Omitting the caps clears them.
+
+The budget starts at the amount requested when planning. Changing the limit leaves the saved estimates in their source currencies. Each budget change increments the trip version. A request to change a stale version returns 409.
+
 ## Verify
 
 Run `python -m ruff check .` and `python -m pytest` using the project virtual environment. Set `SAMO_TEST_DATABASE_URL` to an empty, dedicated PostgreSQL/PostGIS database to run the integration tests. They migrate the database and roll back the application schema after the suite.
