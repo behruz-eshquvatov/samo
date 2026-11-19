@@ -17,14 +17,13 @@ from samo.modules.transport.timetable import RAIL_CITIES, Timetable, WeeklyServi
 def test_weekly_train_schedule_respects_weekday_overnight_and_dated_override():
     today = datetime.now(LOCAL_TIME).date()
     travel_day = today + timedelta(days=1)
-    second_travel_day = travel_day + timedelta(days=7)
-    expiry = second_travel_day + timedelta(days=1)
+    second_travel_day = travel_day + timedelta(weeks=52)
+    arrival_day = second_travel_day + timedelta(days=1)
     origin, destination = RAIL_CITIES
     window = {
         "source": "Test railway",
         "source_url": "https://example.com/trains",
         "checked_on": today,
-        "valid_through": expiry,
     }
     weekly = WeeklyTimetable(
         **window,
@@ -38,10 +37,8 @@ def test_weekly_train_schedule_respects_weekday_overnight_and_dated_override():
                 duration_minutes=384,
             ),
         ],
-    ).expand()
-    dated = Timetable(
-        **{**window, "valid_through": travel_day}, valid_from=travel_day, departures=[]
     )
+    dated = Timetable(**window, valid_through=travel_day, valid_from=travel_day, departures=[])
     provider = UzbekistanRailwayDirectory(demo_enabled=False, timetable=dated, weekly=weekly)
 
     async def check_schedule():
@@ -55,11 +52,11 @@ def test_weekly_train_schedule_respects_weekday_overnight_and_dated_override():
         result = await search(second_travel_day)
         (option,) = result.items
         assert option.data_status == "recurring_schedule"
-        assert option.legs[0].arrival_at == datetime.combine(expiry, time(2, 37), LOCAL_TIME)
+        assert option.legs[0].arrival_at == datetime.combine(arrival_day, time(2, 37), LOCAL_TIME)
         assert await provider.get_option(option.option_id) == option
-        overridden = next(iter(weekly.options(recurring=True)))
-        assert await provider.get_option(overridden) is None
-        assert (await search(expiry + timedelta(days=1))).status == "unavailable"
+        (overridden,) = weekly.options_on(travel_day)
+        assert await provider.get_option(overridden.option_id) is None
+        assert (await search(today - timedelta(days=1))).status == "unavailable"
 
     asyncio.run(check_schedule())
 

@@ -71,7 +71,7 @@ class ScheduleWindow(BaseModel):
     source_url: AnyHttpUrl
     checked_on: date
     valid_from: date | None = None
-    valid_through: date
+    valid_through: date | None = None
 
     @property
     def first_service_date(self) -> date:
@@ -79,18 +79,68 @@ class ScheduleWindow(BaseModel):
 
     @model_validator(mode="after")
     def validate_validity(self) -> Self:
-        if not self.checked_on <= self.first_service_date <= self.valid_through:
-            raise ValueError("The coverage must start between the review and expiry dates.")
+        if self.first_service_date < self.checked_on or (
+            self.valid_through is not None and self.first_service_date > self.valid_through
+        ):
+            raise ValueError("Coverage must start on or after review and before any expiry.")
         return self
 
     def is_current(self) -> bool:
-        return self.checked_on <= datetime.now(LOCAL_TIME).date() <= self.valid_through
+        today = datetime.now(LOCAL_TIME).date()
+        return self.checked_on <= today and (
+            self.valid_through is None or today <= self.valid_through
+        )
 
     def covers(self, travel_date: date) -> bool:
-        return self.is_current() and self.first_service_date <= travel_date <= self.valid_through
+        return (
+            self.is_current()
+            and self.first_service_date <= travel_date
+            and (self.valid_through is None or travel_date <= self.valid_through)
+        )
+
+    def option(self, departure: Departure, *, recurring: bool = False) -> TransportOption:
+        starts = departure.departure_at.astimezone(LOCAL_TIME)
+        ends = departure.arrival_at.astimezone(LOCAL_TIME)
+        option_id = uuid5(
+            NAMESPACE_URL,
+            f"samo/rail/{departure.origin_id}/{departure.service_number}/{starts.isoformat()}",
+        )
+        if recurring:
+            # Include the service date so a lookup can regenerate the option without a cache.
+            _, middle, version, variant, clock, node = option_id.fields
+            option_id = UUID(
+                fields=(
+                    starts.date().toordinal(),
+                    middle,
+                    version & 0xFFF | 0x8000,
+                    variant,
+                    clock,
+                    node,
+                )
+            )
+        return TransportOption(
+            option_id=option_id,
+            mode="train",
+            service_name=departure.service_number,
+            service_date=starts.date(),
+            legs=[
+                TransportLeg(
+                    origin_id=departure.origin_id,
+                    destination_id=departure.destination_id,
+                    departure_at=starts,
+                    arrival_at=ends,
+                )
+            ],
+            duration_minutes=max(1, int((ends - starts).total_seconds() // 60)),
+            source=self.source,
+            source_url=str(self.source_url),
+            schedule_checked_on=self.checked_on,
+            data_status="recurring_schedule" if recurring else "published_schedule",
+        )
 
 
 class Timetable(ScheduleWindow):
+    valid_through: date
     departures: list[Departure] = Field(max_length=10_000)
 
     @model_validator(mode="after")
@@ -106,63 +156,45 @@ class Timetable(ScheduleWindow):
             seen.add(key)
         return self
 
-    def options(self, *, recurring: bool = False) -> dict[UUID, TransportOption]:
-        options = {}
-        for departure in sorted(self.departures, key=lambda row: row.departure_at):
-            starts = departure.departure_at.astimezone(LOCAL_TIME)
-            ends = departure.arrival_at.astimezone(LOCAL_TIME)
-            option_id = uuid5(
-                NAMESPACE_URL,
-                f"samo/rail/{departure.origin_id}/{departure.service_number}/{starts.isoformat()}",
-            )
-            options[option_id] = TransportOption(
-                option_id=option_id,
-                mode="train",
-                service_name=departure.service_number,
-                service_date=starts.date(),
-                legs=[
-                    TransportLeg(
-                        origin_id=departure.origin_id,
-                        destination_id=departure.destination_id,
-                        departure_at=starts,
-                        arrival_at=ends,
-                    )
-                ],
-                duration_minutes=max(1, int((ends - starts).total_seconds() // 60)),
-                source=self.source,
-                source_url=str(self.source_url),
-                schedule_checked_on=self.checked_on,
-                data_status="recurring_schedule" if recurring else "published_schedule",
-            )
-        return options
+    def options(self) -> dict[UUID, TransportOption]:
+        options = (
+            self.option(row) for row in sorted(self.departures, key=lambda row: row.departure_at)
+        )
+        return {option.option_id: option for option in options}
 
 
 class WeeklyTimetable(ScheduleWindow):
     services: list[WeeklyService] = Field(min_length=1, max_length=100)
 
-    def expand(self) -> Timetable:
-        window_days = (self.valid_through - self.first_service_date).days + 1
-        if window_days > 90:
-            raise ValueError("Review and renew weekly schedules within 90 days of coverage.")
-        dates = (self.first_service_date + timedelta(days=offset) for offset in range(window_days))
-        return Timetable(
-            source=self.source,
-            source_url=self.source_url,
-            checked_on=self.checked_on,
-            valid_from=self.valid_from,
-            valid_through=self.valid_through,
-            departures=[
-                service.departure_on(travel_date)
-                for travel_date in dates
-                for service in self.services
-                if travel_date.isoweekday() in service.weekdays
-            ],
-        )
+    @model_validator(mode="after")
+    def validate_services(self) -> Self:
+        seen: dict[tuple[str, UUID, time], set[int]] = {}
+        for service in self.services:
+            key = (service.service_number, service.origin_id, service.departure_time)
+            weekdays = seen.setdefault(key, set())
+            if weekdays & service.weekdays:
+                raise ValueError("The timetable contains overlapping weekly departures.")
+            weekdays.update(service.weekdays)
+        return self
+
+    def options_on(self, travel_date: date) -> list[TransportOption]:
+        weekday = travel_date.isoweekday()
+        options = []
+        for service in sorted(self.services, key=lambda row: row.departure_time):
+            if weekday not in service.weekdays:
+                continue
+            try:
+                departure = service.departure_on(travel_date)
+            except OverflowError:
+                # The arrival falls beyond the maximum representable date.
+                continue
+            options.append(self.option(departure, recurring=True))
+        return options
 
 
 def load_timetable(path: Path | None) -> Timetable | None:
     return Timetable.model_validate_json(path.read_bytes()) if path is not None else None
 
 
-def load_weekly_timetable(path: Path | None) -> Timetable | None:
-    return WeeklyTimetable.model_validate_json(path.read_bytes()).expand() if path else None
+def load_weekly_timetable(path: Path | None) -> WeeklyTimetable | None:
+    return WeeklyTimetable.model_validate_json(path.read_bytes()) if path is not None else None

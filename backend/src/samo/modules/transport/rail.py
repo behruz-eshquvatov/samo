@@ -16,6 +16,7 @@ from samo.modules.transport.timetable import LOCAL_TIME as TASHKENT_TIME
 from samo.modules.transport.timetable import (
     RAIL_CITIES,
     Timetable,
+    WeeklyTimetable,
     load_timetable,
     load_weekly_timetable,
 )
@@ -38,13 +39,12 @@ class UzbekistanRailwayDirectory:
         *,
         demo_enabled: bool,
         timetable: Timetable | None = None,
-        weekly: Timetable | None = None,
+        weekly: WeeklyTimetable | None = None,
     ) -> None:
         self.demo_enabled = demo_enabled
         self.timetable = timetable
         self.weekly = weekly
         self.published = timetable.options() if timetable is not None else {}
-        self.recurring = weekly.options(recurring=True) if weekly is not None else {}
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "UzbekistanRailwayDirectory":
@@ -79,15 +79,17 @@ class UzbekistanRailwayDirectory:
             return TransportResults(
                 status="unavailable", items=[], warnings=["transport_mode_or_corridor_unsupported"]
             )
-        for schedule, options, warning in (
-            (self.timetable, self.published, "published_schedule_check_operator_for_changes"),
-            (self.weekly, self.recurring, "recurring_schedule_check_operator_for_date"),
-        ):
-            if schedule is None or not schedule.covers(query.date):
-                continue
+        options = None
+        if self.timetable is not None and self.timetable.covers(query.date):
+            options = self.published.values()
+            warning = "published_schedule_check_operator_for_changes"
+        elif self.weekly is not None and self.weekly.covers(query.date):
+            options = self.weekly.options_on(query.date)
+            warning = "recurring_schedule_check_operator_for_date"
+        if options is not None:
             items = [
                 option
-                for option in options.values()
+                for option in options
                 if option.service_date == query.date and option.legs[0].origin_id == query.origin_id
             ]
             return TransportResults(
@@ -136,14 +138,23 @@ class UzbekistanRailwayDirectory:
             option = self.published.get(option_id)
             if option is not None and self.timetable.covers(option.service_date):
                 return option
-        if self.weekly is not None:
-            option = self.recurring.get(option_id)
-            if (
-                option is not None
-                and self.weekly.covers(option.service_date)
-                and (self.timetable is None or not self.timetable.covers(option.service_date))
+        if (
+            self.weekly is not None
+            and option_id.version == 8
+            and 1 <= option_id.time_low <= date.max.toordinal()
+        ):
+            travel_date = date.fromordinal(option_id.time_low)
+            if self.weekly.covers(travel_date) and (
+                self.timetable is None or not self.timetable.covers(travel_date)
             ):
-                return option
+                return next(
+                    (
+                        option
+                        for option in self.weekly.options_on(travel_date)
+                        if option.option_id == option_id
+                    ),
+                    None,
+                )
         if self.timetable is not None or self.weekly is not None:
             return None
         if self.demo_enabled:
