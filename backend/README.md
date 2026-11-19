@@ -2,6 +2,8 @@
 
 The FastAPI backend provides anonymous guest onboarding, place discovery, transport search, accommodation listings, and draft itineraries for Tashkent and Samarkand. Swagger UI shows the current API at `/docs`.
 
+See [External data to revisit](EXTERNAL_DATA.md) for postponed integrations and potential data partners.
+
 ## Run locally
 
 Use Python 3.11 or later and a PostgreSQL database with PostGIS available. This command starts PostgreSQL with PostGIS in Docker using local development credentials. [PostGIS Docker images](https://github.com/postgis/docker-postgis)
@@ -102,10 +104,19 @@ To update a stop, send `PATCH /api/v1/trips/{trip_id}/stops/{stop_id}` with the 
 
 ## Trip budgets
 
-- `GET /api/v1/trips/{trip_id}/budget` returns the current limit, category caps, and saved itinerary estimates by category and original currency. Counts identify unpriced nights, intercity transfers, and activities. `actual_totals` is null until expense tracking is available.
+- `GET /api/v1/trips/{trip_id}/budget` returns the limit, category caps, saved itinerary estimates, and recorded expense totals by category and original currency. Counts identify unpriced nights, intercity transfers, and activities. Actual totals are empty until expenses are recorded.
 - `PUT /api/v1/trips/{trip_id}/budget` replaces the limit and optional caps. Send your trip's `expected_trip_version`, a `limit` such as `{"amount":"600.00","currency":"USD"}`, and caps such as `{"lodging":"300.00","food":"150.00"}` in `category_caps`. Caps share the limit's currency. Omitting the caps clears them.
 
 The budget starts at the amount requested when planning. Changing the limit leaves the saved estimates in their source currencies. Each budget change increments the trip version. A request to change a stale version returns 409.
+
+### Recorded expenses
+
+- `POST /api/v1/trips/{trip_id}/expenses` records an expense for the owning guest. Send an `Idempotency-Key` and a body such as `{"cost":{"amount":"65000.00","currency":"UZS"},"category":"food","spent_at":"2026-11-19T13:00:00+05:00","note":"Lunch"}`. Each key creates at most one expense on the trip. Retrying a key after deletion returns 409.
+- `GET /api/v1/trips/{trip_id}/expenses` lists expenses in reverse recording order. Pass `limit` and the returned `next_cursor` to paginate.
+- `PATCH /api/v1/trips/{trip_id}/expenses/{expense_id}` uses the expense's `expected_version` and one or more changed fields. Send `"note":null` to clear the note.
+- `DELETE /api/v1/trips/{trip_id}/expenses/{expense_id}?expected_version=1` removes an expense from history and budget totals.
+
+Expenses have their own versions. Actual totals use the recorded currencies and are shown separately from itinerary estimates.
 
 ## Replanning skipped stops
 

@@ -1,9 +1,9 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from samo.modules.guests.schemas import Money
 from samo.modules.places.schemas import PlaceSummary
@@ -117,6 +117,7 @@ class CurrencyTotal(BaseModel):
 class BudgetCategoryEstimate(BaseModel):
     category: BudgetCategory
     estimated_totals: list[CurrencyTotal]
+    actual_totals: list[CurrencyTotal]
     unknown_cost_count: int | None
 
 
@@ -126,8 +127,64 @@ class TripBudgetSummary(TripBudgetSettings):
     updated_at: AwareDatetime
     estimated_totals: list[CurrencyTotal]
     categories: list[BudgetCategoryEstimate]
-    actual_totals: list[CurrencyTotal] | None
+    actual_totals: list[CurrencyTotal]
     warnings: list[str]
+
+
+class ExpenseMoney(Money):
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+
+
+def to_utc(value: datetime) -> datetime:
+    try:
+        return value.astimezone(UTC)
+    except OverflowError as error:
+        raise ValueError("Use a time representable in UTC.") from error
+
+
+ExpenseTime = Annotated[AwareDatetime, AfterValidator(to_utc)]
+ExpenseNote = Annotated[str, Field(min_length=1, max_length=200, pattern=r"^[^\x00]*$")]
+
+
+class ExpenseCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    cost: ExpenseMoney
+    category: BudgetCategory
+    spent_at: ExpenseTime
+    note: ExpenseNote | None = None
+
+
+class ExpensePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    expected_version: int = Field(strict=True, ge=1)
+    cost: ExpenseMoney | None = None
+    category: BudgetCategory | None = None
+    spent_at: ExpenseTime | None = None
+    note: ExpenseNote | None = None
+
+    @model_validator(mode="after")
+    def validate_fields(self) -> Self:
+        fields = self.model_fields_set - {"expected_version"}
+        if not fields:
+            raise ValueError("Provide at least one field to update.")
+        if any(getattr(self, name) is None for name in fields - {"note"}):
+            raise ValueError("Only the note can be cleared with null.")
+        return self
+
+
+class ExpenseView(ExpenseCreate):
+    expense_id: UUID
+    trip_id: UUID
+    version: int
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+
+
+class ExpenseList(BaseModel):
+    items: list[ExpenseView]
+    next_cursor: UUID | None
 
 
 class TripDetail(TripTimeline):

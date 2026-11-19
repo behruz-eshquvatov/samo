@@ -8,7 +8,7 @@ from samo.core.errors import problem_responses
 from samo.core.headers import IdempotencyKey
 from samo.modules.guests.router import AuthenticatedGuest
 from samo.modules.transport.router import Intercity
-from samo.modules.trips import replan, service
+from samo.modules.trips import expenses, replan, service
 from samo.modules.trips.budget import summarize_budget
 from samo.modules.trips.replan_schemas import (
     AppliedReplan,
@@ -17,6 +17,10 @@ from samo.modules.trips.replan_schemas import (
     ReplanProgress,
 )
 from samo.modules.trips.schemas import (
+    ExpenseCreate,
+    ExpenseList,
+    ExpensePatch,
+    ExpenseView,
     StopProgressPatch,
     StopProgressResult,
     TripBudgetSummary,
@@ -75,7 +79,7 @@ async def update_stop(
 
 @router.get("/{trip_id}/budget", responses=problem_responses(401, 404))
 async def get_budget(trip_id: UUID, db: Database, guest: AuthenticatedGuest) -> TripBudgetSummary:
-    return summarize_budget(await service.get_trip(db, guest.id, trip_id))
+    return await summarize_budget(db, await service.get_trip(db, guest.id, trip_id))
 
 
 @router.put("/{trip_id}/budget", responses=problem_responses(401, 404, 409))
@@ -83,6 +87,48 @@ async def put_budget(
     trip_id: UUID, payload: TripBudgetUpdate, db: Database, guest: AuthenticatedGuest
 ) -> TripBudgetSummary:
     return await service.update_budget(db, guest.id, trip_id, payload)
+
+
+@router.get("/{trip_id}/expenses", responses=problem_responses(400, 401, 404))
+async def list_expenses(
+    trip_id: UUID,
+    filters: Annotated[TripListQuery, Query()],
+    db: Database,
+    guest: AuthenticatedGuest,
+) -> ExpenseList:
+    return await expenses.list_expenses(db, guest.id, trip_id, filters)
+
+
+@router.post("/{trip_id}/expenses", status_code=201, responses=problem_responses(401, 404, 409))
+async def create_expense(
+    trip_id: UUID,
+    payload: ExpenseCreate,
+    key: IdempotencyKey,
+    db: Database,
+    guest: AuthenticatedGuest,
+) -> ExpenseView:
+    return await expenses.create_expense(db, guest.id, trip_id, key, payload)
+
+
+@router.patch("/{trip_id}/expenses/{expense_id}", responses=problem_responses(401, 404, 409))
+async def patch_expense(
+    trip_id: UUID, expense_id: UUID, payload: ExpensePatch, db: Database, guest: AuthenticatedGuest
+) -> ExpenseView:
+    return await expenses.update_expense(db, guest.id, trip_id, expense_id, payload)
+
+
+@router.delete(
+    "/{trip_id}/expenses/{expense_id}", status_code=204, responses=problem_responses(401, 404, 409)
+)
+async def delete_expense(
+    trip_id: UUID,
+    expense_id: UUID,
+    expected_version: Annotated[int, Query(ge=1)],
+    db: Database,
+    guest: AuthenticatedGuest,
+) -> Response:
+    await expenses.delete_expense(db, guest.id, trip_id, expense_id, expected_version)
+    return Response(status_code=204)
 
 
 @router.post("/{trip_id}/replans", status_code=202, responses=problem_responses(401, 404, 409))

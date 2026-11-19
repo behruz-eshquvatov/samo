@@ -50,6 +50,8 @@ def database_url():
         "plan_requests",
         "trips",
         "trip_budgets",
+        "trip_expenses",
+        "trip_expense_creations",
         "trip_replan_applications",
         "trip_days",
         "trip_stops",

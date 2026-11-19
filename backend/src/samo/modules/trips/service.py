@@ -185,7 +185,7 @@ async def update_budget(
             for category, amount in requested.category_caps.items()
         }
         mark_updated(trip)
-    response = summarize_budget(trip)
+    response = await summarize_budget(db, trip)
     await db.commit()
     return response
 

@@ -244,7 +244,7 @@ def test_trip_budget_replaces_settings_and_enforces_ownership_and_version(client
     assert budget["limit"] == {"amount": "400.00", "currency": "USD"}
     assert budget["category_caps"] == {}
     assert budget["estimated_totals"] == []
-    assert budget["actual_totals"] is None
+    assert budget["actual_totals"] == []
     counts = {item["category"]: item["unknown_cost_count"] for item in budget["categories"]}
     assert counts["lodging"] == 3 and counts["intercity_transport"] == 1
     assert counts["food"] is None
@@ -285,6 +285,78 @@ def test_trip_budget_replaces_settings_and_enforces_ownership_and_version(client
     del payload["category_caps"]
     cleared = client.put(budget_path, json=payload, headers=owner).json()
     assert cleared["category_caps"] == {} and cleared["version"] == current["version"] + 1
+
+
+def test_trip_expenses_are_private_idempotent_and_reflected_in_budget(client, database_url):
+    owner = guest_credentials(client)
+    plan = completed_plan(client, owner, database_url)
+    saved = client.post(
+        TRIPS, json=save_payload(plan), headers={**owner, "Idempotency-Key": "save"}
+    )
+    assert saved.status_code == 201
+    trip_path = saved.headers["Location"]
+    path = f"{trip_path}/expenses"
+    other = guest_credentials(client)
+    payload = {
+        "cost": {"amount": "65000", "currency": "UZS"},
+        "category": "food",
+        "spent_at": "2027-04-10T13:00:00+05:00",
+        "note": "Lunch",
+    }
+    headers = {**owner, "Idempotency-Key": "lunch"}
+    assert client.get(path, headers=other).status_code == 404
+    assert client.get(path).status_code == 401
+    assert (
+        client.post(path, json=payload, headers={**other, "Idempotency-Key": "lunch"}).status_code
+        == 404
+    )
+    assert client.post(path, json=payload, headers=owner).status_code == 422
+
+    def record(_):
+        return client.post(path, json=payload, headers=headers)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        created, retry = pool.map(record, range(2))
+    assert created.status_code == retry.status_code == 201
+    expense = created.json()
+    assert expense == retry.json()
+    assert expense["spent_at"] == "2027-04-10T08:00:00Z"
+    other_money = {"amount": "12.50", "currency": "USD"}
+    conflict = client.post(path, json={**payload, "cost": other_money}, headers=headers)
+    assert conflict.json()["code"] == "idempotency_conflict"
+    second = client.post(
+        path,
+        json={**payload, "cost": other_money, "category": "activities"},
+        headers={**owner, "Idempotency-Key": "museum"},
+    )
+    assert second.status_code == 201
+    page = client.get(path, params={"limit": 1}, headers=owner).json()
+    assert page["items"] == [second.json()]
+    page_two = client.get(path, params={"limit": 1, "cursor": page["next_cursor"]}, headers=owner)
+    assert page_two.json() == {"items": [expense], "next_cursor": None}
+
+    individual = f"{path}/{expense['expense_id']}"
+    cost = {"amount": "60000.00", "currency": "UZS"}
+    edit = {"expected_version": 1, "cost": cost, "note": None}
+    assert client.patch(individual, json=edit, headers=other).status_code == 404
+    changed = client.patch(individual, json=edit, headers=owner).json()
+    assert changed["version"] == 2 and changed["note"] is None and changed["cost"] == cost
+    assert client.patch(individual, json=edit, headers=owner).status_code == 409
+    budget = client.get(f"{trip_path}/budget", headers=owner).json()
+    assert budget["actual_totals"] == [other_money, cost]
+    categories = {row["category"]: row["actual_totals"] for row in budget["categories"]}
+    assert categories["food"] == [cost] and categories["activities"] == [other_money]
+    assert budget["version"] == saved.json()["version"]
+
+    assert (
+        client.delete(individual, params={"expected_version": 1}, headers=owner).status_code == 409
+    )
+    assert (
+        client.delete(individual, params={"expected_version": 2}, headers=owner).status_code == 204
+    )
+    late_retry = client.post(path, json=payload, headers=headers)
+    assert late_retry.json()["code"] == "expense_deleted"
+    assert client.get(f"{trip_path}/budget", headers=owner).json()["actual_totals"] == [other_money]
 
 
 def test_trip_budget_keeps_estimates_in_original_currencies(client, database_url):
@@ -343,7 +415,7 @@ def test_trip_budget_keeps_estimates_in_original_currencies(client, database_url
     assert categories["lodging"]["unknown_cost_count"] == 1
     assert categories["intercity_transport"]["unknown_cost_count"] == 0
     assert "estimates_in_other_currencies" in result["warnings"]
-    assert result["actual_totals"] is None
+    assert result["actual_totals"] == []
 
 
 def trip_with_skipped_stop(client, database_url, owner):

@@ -3,10 +3,13 @@ from datetime import UTC
 from decimal import Decimal
 from typing import get_args
 
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from samo.modules.guests.schemas import Money
 from samo.modules.planning.schemas import PlanTransfer
 from samo.modules.stays.schemas import StaySummary
-from samo.modules.trips.models import Trip, TripBudget
+from samo.modules.trips.models import Trip, TripBudget, TripExpense
 from samo.modules.trips.schemas import (
     BudgetCategory,
     BudgetCategoryEstimate,
@@ -33,7 +36,7 @@ def currency_totals(amounts: dict[str, Decimal]) -> list[CurrencyTotal]:
     ]
 
 
-def summarize_budget(trip: Trip) -> TripBudgetSummary:
+async def summarize_budget(db: AsyncSession, trip: Trip) -> TripBudgetSummary:
     settings = read_settings(trip.budget_settings)
     category_amounts = {category: defaultdict(Decimal) for category in CATEGORIES}
     unknown_nights = 0
@@ -66,9 +69,22 @@ def summarize_budget(trip: Trip) -> TripBudgetSummary:
         for currency, amount in amounts.items():
             totals[currency] += amount
 
-    warnings = ["planned_costs_incomplete", "actual_spending_unavailable"]
+    actual_by_category = {category: {} for category in CATEGORIES}
+    actual_totals: dict[str, Decimal] = defaultdict(Decimal)
+    expenses = await db.execute(
+        select(TripExpense.category, TripExpense.currency, func.sum(TripExpense.amount))
+        .where(TripExpense.trip_id == trip.id)
+        .group_by(TripExpense.category, TripExpense.currency)
+    )
+    for category, currency, amount in expenses:
+        actual_by_category[category][currency] = amount
+        actual_totals[currency] += amount
+
+    warnings = ["planned_costs_incomplete"]
     if any(currency != settings.limit.currency for currency in totals):
         warnings.append("estimates_in_other_currencies")
+    if any(currency != settings.limit.currency for currency in actual_totals):
+        warnings.append("actual_spending_in_other_currencies")
     return TripBudgetSummary(
         **settings.model_dump(),
         trip_id=trip.id,
@@ -79,10 +95,11 @@ def summarize_budget(trip: Trip) -> TripBudgetSummary:
             BudgetCategoryEstimate(
                 category=category,
                 estimated_totals=currency_totals(category_amounts[category]),
+                actual_totals=currency_totals(actual_by_category[category]),
                 unknown_cost_count=unknown_counts.get(category),
             )
             for category in CATEGORIES
         ],
-        actual_totals=None,
+        actual_totals=currency_totals(actual_totals),
         warnings=warnings,
     )

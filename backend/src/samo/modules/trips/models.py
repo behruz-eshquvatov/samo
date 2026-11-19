@@ -73,6 +73,38 @@ class TripBudget(Base):
     category_caps: Mapped[dict[str, str]] = mapped_column(JSONB)
 
 
+class TripExpense(Base):
+    __tablename__ = "trip_expenses"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_trip_expenses_amount"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_trip_expenses_currency"),
+        CheckConstraint("version >= 1", name="ck_trip_expenses_version"),
+        Index("ix_trip_expenses_trip_created", "trip_id", "created_at", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    trip_id: Mapped[UUID] = mapped_column(ForeignKey(Trip.__table__.c.id, ondelete="CASCADE"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    currency: Mapped[str] = mapped_column(String(3))
+    category: Mapped[str] = mapped_column(String(24))
+    spent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(String(200))
+    version: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TripExpenseCreation(Base):
+    __tablename__ = "trip_expense_creations"
+
+    trip_id: Mapped[UUID] = mapped_column(
+        ForeignKey(Trip.__table__.c.id, ondelete="CASCADE"), primary_key=True
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(128), primary_key=True)
+    expense_id: Mapped[UUID]
+    request_fingerprint: Mapped[str] = mapped_column(String(64))
+
+
 class TripDay(Base):
     __tablename__ = "trip_days"
     __table_args__ = (UniqueConstraint("trip_id", "local_date", name="uq_trip_days_date"),)
