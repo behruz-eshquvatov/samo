@@ -28,6 +28,7 @@ async def get_config() -> PublicConfig:
             "stop_progress": True,
             "trip_budgets": True,
             "trip_replans": True,
+            "phrasebook": True,
             "trip_planning": False,
         },
     )

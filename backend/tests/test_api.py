@@ -33,6 +33,35 @@ def test_platform_and_openapi(api_client):
         assert "422" in schema["paths"]["/api/v1/onboarding"]["put"]["responses"]
 
 
+def test_public_phrasebook_is_localized_and_paginates_by_category(api_client):
+    path = "/api/v1/phrasebook"
+    with api_client() as api:
+        assert api.get("/api/v1/config").json()["features"]["phrasebook"] is True
+        categories = api.get(f"{path}/categories", params={"language": "ru"}).json()
+        assert categories["language"] == "ru"
+        names = {item["code"]: item["name"] for item in categories["items"]}
+        assert names["food"] == "Еда и кафе"
+        catalog = api.get(path).json()
+        ids = [phrase["phrase_id"] for phrase in catalog["items"]]
+        assert catalog["version"] == categories["version"]
+        assert len(ids) == len(set(ids)) and catalog["next_cursor"] is None
+        assert set(names) == {phrase["category"] for phrase in catalog["items"]}
+        assert all(set(phrase["texts"]) == {"uz", "ru", "en"} for phrase in catalog["items"])
+
+        params = {"category": "food", "limit": 2}
+        first = api.get(path, params=params).json()
+        cursor = first["next_cursor"]
+        assert cursor == first["items"][-1]["phrase_id"]
+        second = api.get(path, params={**params, "cursor": cursor}).json()
+        assert first["items"] + second["items"] == [
+            phrase for phrase in catalog["items"] if phrase["category"] == "food"
+        ]
+        assert second["next_cursor"] is None
+        bad_cursor = api.get(path, params={"category": "help", "cursor": cursor})
+        assert bad_cursor.status_code == 400 and bad_cursor.json()["code"] == "invalid_cursor"
+        assert api.get(f"{path}/categories", params={"language": "de"}).status_code == 422
+
+
 def test_guest_onboarding_and_deletion(client):
     assert client.get("/health/ready").status_code == 200
     created = client.post("/api/v1/guest-sessions")

@@ -14,6 +14,7 @@ from samo.core.db import Database, create_database_engine
 from samo.core.errors import ApiError, install_error_handlers, problem_responses
 from samo.modules.guests.models import GuestSession
 from samo.modules.guests.router import router as guests_router
+from samo.modules.phrasebook.router import router as phrasebook_router
 from samo.modules.places.models import Place
 from samo.modules.places.router import router as places_router
 from samo.modules.planning.models import PlanRequest
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api = APIRouter(prefix="/api/v1", responses=problem_responses(422, 500))
     api.include_router(platform_router)
     api.include_router(guests_router)
+    api.include_router(phrasebook_router)
     api.include_router(places_router)
     api.include_router(transport_router)
     api.include_router(stays_router)

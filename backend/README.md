@@ -128,6 +128,13 @@ Expenses have their own versions. Actual totals use the recorded currencies and 
 
 Replans expire on the same schedule as plan previews. Replacement hours, routes, and costs still require verification.
 
+## Phrasebook
+
+- `GET /api/v1/phrasebook/categories?language=uz` lists category names in Uzbek, Russian, or English. English is the default.
+- `GET /api/v1/phrasebook` returns travel phrases with all three translations keyed by `uz`, `ru`, and `en`. The starter catalog fits in the default page. Use `category`, `limit`, and `next_cursor` for smaller pages.
+
+Both endpoints are public. Clients can store the catalog for offline use and compare its `version` when refreshing. Keep existing phrase IDs stable and increase the version when changing catalog content.
+
 ## Verify
 
 Run `python -m ruff check .` and `python -m pytest` using the project virtual environment. Set `SAMO_TEST_DATABASE_URL` to an empty, dedicated PostgreSQL/PostGIS database to run the integration tests. They migrate the database and roll back the application schema after the suite.
