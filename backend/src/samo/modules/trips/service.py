@@ -12,6 +12,8 @@ from samo.core.errors import ApiError
 from samo.modules.planning import service as planning
 from samo.modules.trips.models import Trip, TripDay, TripStop
 from samo.modules.trips.schemas import (
+    StopProgressPatch,
+    StopProgressResult,
     TripCreate,
     TripDayView,
     TripDetail,
@@ -37,6 +39,18 @@ def summarize(trip: Trip) -> TripSummary:
     )
 
 
+def stop_view(stop: TripStop) -> TripStopView:
+    return TripStopView(
+        stop_id=stop.id,
+        position=stop.position,
+        place=stop.place,
+        status=stop.status,
+        status_changed_at=stop.status_changed_at.astimezone(UTC)
+        if stop.status_changed_at is not None
+        else None,
+    )
+
+
 def timeline(trip: Trip) -> TripTimeline:
     return TripTimeline(
         **summarize(trip).model_dump(),
@@ -45,10 +59,7 @@ def timeline(trip: Trip) -> TripTimeline:
                 day_id=day.id,
                 date=day.local_date,
                 destination_id=day.destination_id,
-                stops=[
-                    TripStopView(stop_id=stop.id, position=stop.position, place=stop.place)
-                    for stop in day.stops
-                ],
+                stops=[stop_view(stop) for stop in day.stops],
                 overnight_stay=day.overnight_stay,
                 arrival_transfer=day.arrival_transfer,
             )
@@ -94,6 +105,44 @@ async def get_trip(db: AsyncSession, guest_id: UUID, trip_id: UUID) -> Trip:
     if trip is None:
         raise ApiError(404, "trip_not_found", "The trip was not found.")
     return trip
+
+
+async def update_stop_progress(
+    db: AsyncSession, guest_id: UUID, trip_id: UUID, stop_id: UUID, payload: StopProgressPatch
+) -> StopProgressResult:
+    trip = await db.scalar(
+        select(Trip).where(Trip.guest_id == guest_id, Trip.id == trip_id).with_for_update()
+    )
+    if trip is None:
+        raise ApiError(404, "trip_not_found", "The trip was not found.")
+
+    stop = await db.scalar(
+        select(TripStop)
+        .join(TripDay, TripStop.day_id == TripDay.id)
+        .where(TripDay.trip_id == trip.id, TripStop.id == stop_id)
+    )
+    if stop is None:
+        raise ApiError(404, "trip_stop_not_found", "The stop was not found on this trip.")
+    if payload.expected_trip_version != trip.version:
+        raise ApiError(
+            409, "trip_version_conflict", "Reload the trip and retry with its current version."
+        )
+
+    if stop.status != payload.status:
+        now = datetime.now(UTC)
+        stop.status = payload.status
+        stop.status_changed_at = now
+        trip.updated_at = now
+        trip.version += 1
+
+    response = StopProgressResult(
+        trip_id=trip.id,
+        version=trip.version,
+        updated_at=trip.updated_at.astimezone(UTC),
+        stop=stop_view(stop),
+    )
+    await db.commit()
+    return response
 
 
 async def save_trip(db: AsyncSession, guest_id: UUID, key: str, payload: TripCreate) -> TripDetail:
@@ -149,7 +198,12 @@ async def save_trip(db: AsyncSession, guest_id: UUID, key: str, payload: TripCre
             if day.arrival_transfer
             else None,
             stops=[
-                TripStop(id=uuid4(), position=position, place=place.model_dump(mode="json"))
+                TripStop(
+                    id=uuid4(),
+                    position=position,
+                    place=place.model_dump(mode="json"),
+                    status="planned",
+                )
                 for position, place in enumerate(day.activities, start=1)
             ],
         )

@@ -81,6 +81,8 @@ Requests default to a 24-hour lifetime (`SAMO_PLAN_REQUEST_TTL_SECONDS`). Their 
 
 Saved trips keep their day and stop identifiers after the preview expires. Lodging, transport, and cost warnings stay attached to the saved itinerary. Deleting the guest session also deletes its trips.
 
+To update a stop, send `PATCH /api/v1/trips/{trip_id}/stops/{stop_id}` with the guest token, `status` (`planned`, `completed`, or `skipped`), and `expected_trip_version` from the itinerary. Each status change advances the trip version and records when the change happened. Sending the current status with the current version leaves the version as-is. A 409 means the trip changed and the client should reload before retrying.
+
 ## Verify
 
 Run `python -m ruff check .` and `python -m pytest` using the project virtual environment. Set `SAMO_TEST_DATABASE_URL` to an empty, dedicated PostgreSQL/PostGIS database to run the integration tests. They migrate the database and roll back the application schema after the suite.

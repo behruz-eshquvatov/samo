@@ -8,7 +8,15 @@ from samo.core.errors import problem_responses
 from samo.core.headers import IdempotencyKey
 from samo.modules.guests.router import AuthenticatedGuest
 from samo.modules.trips import service
-from samo.modules.trips.schemas import TripCreate, TripDetail, TripList, TripListQuery, TripTimeline
+from samo.modules.trips.schemas import (
+    StopProgressPatch,
+    StopProgressResult,
+    TripCreate,
+    TripDetail,
+    TripList,
+    TripListQuery,
+    TripTimeline,
+)
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
@@ -41,3 +49,14 @@ async def get_trip(trip_id: UUID, db: Database, guest: AuthenticatedGuest) -> Tr
 @router.get("/{trip_id}/timeline", responses=problem_responses(401, 404))
 async def get_timeline(trip_id: UUID, db: Database, guest: AuthenticatedGuest) -> TripTimeline:
     return service.timeline(await service.get_trip(db, guest.id, trip_id))
+
+
+@router.patch("/{trip_id}/stops/{stop_id}", responses=problem_responses(401, 404, 409))
+async def update_stop(
+    trip_id: UUID,
+    stop_id: UUID,
+    payload: StopProgressPatch,
+    db: Database,
+    guest: AuthenticatedGuest,
+) -> StopProgressResult:
+    return await service.update_stop_progress(db, guest.id, trip_id, stop_id, payload)

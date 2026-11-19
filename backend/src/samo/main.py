@@ -24,7 +24,7 @@ from samo.modules.stays.router import router as stays_router
 from samo.modules.transport.directions import OSRMDirections
 from samo.modules.transport.rail import UzbekistanRailwayDirectory
 from samo.modules.transport.router import router as transport_router
-from samo.modules.trips.models import Trip
+from samo.modules.trips.models import Trip, TripStop
 from samo.modules.trips.router import router as trips_router
 
 
@@ -82,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await db.execute(select(StayListing.id).limit(0))
             await db.execute(select(PlanRequest.id).limit(0))
             await db.execute(select(Trip.id).limit(0))
+            await db.execute(select(TripStop.status, TripStop.status_changed_at).limit(0))
         except SQLAlchemyError:
             raise ApiError(503, "database_unavailable", "The database is unavailable.") from None
         return Health()

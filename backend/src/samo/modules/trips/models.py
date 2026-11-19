@@ -68,9 +68,18 @@ class TripStop(Base):
     __table_args__ = (
         UniqueConstraint("day_id", "position", name="uq_trip_stops_position"),
         CheckConstraint("position >= 1", name="ck_trip_stops_position"),
+        CheckConstraint(
+            "status IN ('planned', 'completed', 'skipped')", name="ck_trip_stops_status"
+        ),
+        CheckConstraint(
+            "status = 'planned' OR status_changed_at IS NOT NULL",
+            name="ck_trip_stops_status_changed_at",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     day_id: Mapped[UUID] = mapped_column(ForeignKey(TripDay.__table__.c.id, ondelete="CASCADE"))
     position: Mapped[int]
     place: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(12), server_default="planned")
+    status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

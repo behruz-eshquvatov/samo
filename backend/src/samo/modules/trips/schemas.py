@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -15,6 +15,7 @@ from samo.modules.planning.schemas import (
 from samo.modules.stays.schemas import StaySummary
 
 WarningCode = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,79}$")]
+StopStatus = Literal["planned", "completed", "skipped"]
 
 
 class TripCreate(BaseModel):
@@ -52,6 +53,22 @@ class TripStopView(BaseModel):
     stop_id: UUID
     position: int
     place: PlaceSummary
+    status: StopStatus
+    status_changed_at: AwareDatetime | None
+
+
+class StopProgressPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: StopStatus
+    expected_trip_version: int = Field(strict=True, ge=1)
+
+
+class StopProgressResult(BaseModel):
+    trip_id: UUID
+    version: int
+    updated_at: AwareDatetime
+    stop: TripStopView
 
 
 class TripDayView(BaseModel):

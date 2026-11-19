@@ -1,5 +1,6 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
 
 import psycopg
 
@@ -141,3 +142,80 @@ def test_saved_trips_survive_preview_expiry_and_delete_with_guest(client, databa
         stop_id = first.json()["days"][0]["stops"][0]["stop_id"]
         stop = db.execute("SELECT id FROM trip_stops WHERE id = %s", (stop_id,))
         assert trip.fetchone() is day.fetchone() is stop.fetchone() is None
+
+
+def test_stop_progress_requires_ownership_and_current_version(client, database_url):
+    owner = guest_credentials(client)
+    plan = completed_plan(client, owner, database_url)
+    saved = client.post(
+        TRIPS, json=save_payload(plan), headers={**owner, "Idempotency-Key": "progress"}
+    )
+    other_trip = client.post(
+        TRIPS, json=save_payload(plan, 1), headers={**owner, "Idempotency-Key": "other-trip"}
+    )
+    assert saved.status_code == other_trip.status_code == 201
+    trip = saved.json()
+    path = saved.headers["Location"]
+    stops = [stop for day in trip["days"] for stop in day["stops"]]
+    assert len(stops) >= 2
+    assert all(stop["status"] == "planned" and stop["status_changed_at"] is None for stop in stops)
+
+    stop_path = f"{path}/stops/{stops[0]['stop_id']}"
+    update = {"status": "completed", "expected_trip_version": trip["version"]}
+    assert client.patch(stop_path, json=update).status_code == 401
+    other_guest = guest_credentials(client)
+    assert client.patch(stop_path, json=update, headers=other_guest).status_code == 404
+    wrong_path = f"{other_trip.headers['Location']}/stops/{stops[0]['stop_id']}"
+    assert client.patch(wrong_path, json=update, headers=owner).status_code == 404
+    assert client.patch(f"{path}/stops/{uuid4()}", json=update, headers=owner).status_code == 404
+    assert client.patch(stop_path, json={"status": "completed"}, headers=owner).status_code == 422
+
+    def do_update(index):
+        stop_id = stops[index]["stop_id"]
+        desired = "completed" if index == 0 else "skipped"
+        return client.patch(
+            f"{path}/stops/{stop_id}", json={**update, "status": desired}, headers=owner
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = sorted(pool.map(do_update, range(2)), key=lambda result: result.status_code)
+    succeeded, rejected = responses
+    assert succeeded.status_code == 200
+    assert rejected.status_code == 409
+    assert rejected.json()["code"] == "trip_version_conflict"
+    change = succeeded.json()
+    assert change["version"] == trip["version"] + 1
+    winner = change["stop"]
+    states = {stops[0]["stop_id"]: "completed", stops[1]["stop_id"]: "skipped"}
+    assert winner["status"] == states[winner["stop_id"]]
+    assert winner["status_changed_at"] == change["updated_at"]
+    timeline = client.get(f"{path}/timeline", headers=owner).json()
+    assert timeline["version"] == change["version"]
+    latest = {stop["stop_id"]: stop for day in timeline["days"] for stop in day["stops"]}
+    assert latest[winner["stop_id"]] == winner
+    assert all(
+        stop["status"] == "planned" for key, stop in latest.items() if key != winner["stop_id"]
+    )
+
+    winner_path = f"{path}/stops/{winner['stop_id']}"
+    retry = client.patch(
+        winner_path,
+        json={"status": winner["status"], "expected_trip_version": change["version"]},
+        headers=owner,
+    )
+    assert retry.json() == change
+    undo = client.patch(
+        winner_path,
+        json={"status": "planned", "expected_trip_version": change["version"]},
+        headers=owner,
+    ).json()
+    assert undo["stop"]["status"] == "planned"
+    assert undo["version"] == change["version"] + 1
+
+    other_id = next(stop_id for stop_id in states if stop_id != winner["stop_id"])
+    reapplied = client.patch(
+        f"{path}/stops/{other_id}",
+        json={"status": states[other_id], "expected_trip_version": undo["version"]},
+        headers=owner,
+    )
+    assert reapplied.json()["stop"]["status"] == states[other_id]
