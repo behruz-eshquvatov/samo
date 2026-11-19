@@ -29,7 +29,16 @@ def database_url():
     if not url:
         pytest.skip("Set SAMO_TEST_DATABASE_URL to a dedicated PostgreSQL/PostGIS test database.")
     dsn = url.replace("postgresql+psycopg://", "postgresql://", 1)
-    tables = ("guest_sessions", "places", "stay_listings", "plan_requests", "alembic_version")
+    tables = (
+        "guest_sessions",
+        "places",
+        "stay_listings",
+        "plan_requests",
+        "trips",
+        "trip_days",
+        "trip_stops",
+        "alembic_version",
+    )
     with psycopg.connect(dsn) as connection:
         for table in tables:
             assert connection.execute("SELECT to_regclass(%s)", (table,)).fetchone() == (None,)

@@ -11,6 +11,8 @@ from samo.modules.transport.schemas import TransportMode, TransportOption
 
 PlaceCategoryCode = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 PlanStatus = Literal["queued", "running", "completed", "failed", "expired"]
+PlanFeasibility = Literal["needs_verification"]
+PreviewToken = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{43}$")]
 
 
 class PlanConstraints(BaseModel):
@@ -90,10 +92,10 @@ class BudgetEstimate(BaseModel):
 
 class PlanOption(BaseModel):
     option_id: UUID
-    preview_token: str
-    feasibility_status: Literal["needs_verification"] = "needs_verification"
+    preview_token: PreviewToken
+    feasibility_status: PlanFeasibility = "needs_verification"
     generated_at: AwareDatetime
-    days: list[PlanDay]
+    days: list[PlanDay] = Field(min_length=1, max_length=30)
     budget: BudgetEstimate
     warnings: list[str]
 

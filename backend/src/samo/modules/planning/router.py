@@ -1,18 +1,15 @@
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Request, Response
+from fastapi import APIRouter, Request, Response
 
 from samo.core.db import Database
 from samo.core.errors import problem_responses
+from samo.core.headers import IdempotencyKey
 from samo.modules.guests.router import AuthenticatedGuest
 from samo.modules.planning import service
 from samo.modules.planning.schemas import PlanInput, PlanOptions, PlanProgress
 
 router = APIRouter(tags=["planning"])
-IdempotencyKey = Annotated[
-    str, Header(alias="Idempotency-Key", min_length=1, max_length=128, pattern=r"^[!-~]+$")
-]
 
 
 @router.post("/plan-requests", status_code=202, responses=problem_responses(401, 409))

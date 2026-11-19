@@ -1,0 +1,76 @@
+from datetime import date, datetime
+from uuid import UUID
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from samo.core.db import Base
+from samo.modules.guests.models import GuestSession
+
+
+class Trip(Base):
+    __tablename__ = "trips"
+    __table_args__ = (
+        UniqueConstraint("guest_id", "idempotency_key", name="uq_trips_guest_key"),
+        UniqueConstraint("plan_request_id", "option_id", name="uq_trips_plan_option"),
+        CheckConstraint("version >= 1", name="ck_trips_version"),
+        CheckConstraint("end_date >= start_date", name="ck_trips_dates"),
+        Index("ix_trips_guest_created", "guest_id", "created_at", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    guest_id: Mapped[UUID] = mapped_column(
+        ForeignKey(GuestSession.__table__.c.id, ondelete="CASCADE")
+    )
+    plan_request_id: Mapped[UUID]
+    option_id: Mapped[UUID]
+    idempotency_key: Mapped[str] = mapped_column(String(128))
+    request_fingerprint: Mapped[str] = mapped_column(String(64))
+    plan_input: Mapped[dict] = mapped_column(JSONB)
+    version: Mapped[int]
+    start_date: Mapped[date]
+    end_date: Mapped[date]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    feasibility_status: Mapped[str] = mapped_column(String(32))
+    budget: Mapped[dict] = mapped_column(JSONB)
+    warnings: Mapped[list[str]] = mapped_column(JSONB)
+    accepted_warnings: Mapped[list[str]] = mapped_column(JSONB)
+    days: Mapped[list["TripDay"]] = relationship(
+        order_by="TripDay.local_date",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="raise",
+    )
+
+
+class TripDay(Base):
+    __tablename__ = "trip_days"
+    __table_args__ = (UniqueConstraint("trip_id", "local_date", name="uq_trip_days_date"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    trip_id: Mapped[UUID] = mapped_column(ForeignKey(Trip.__table__.c.id, ondelete="CASCADE"))
+    local_date: Mapped[date]
+    destination_id: Mapped[UUID]
+    overnight_stay: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    arrival_transfer: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    stops: Mapped[list["TripStop"]] = relationship(
+        order_by="TripStop.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="raise",
+    )
+
+
+class TripStop(Base):
+    __tablename__ = "trip_stops"
+    __table_args__ = (
+        UniqueConstraint("day_id", "position", name="uq_trip_stops_position"),
+        CheckConstraint("position >= 1", name="ck_trip_stops_position"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    day_id: Mapped[UUID] = mapped_column(ForeignKey(TripDay.__table__.c.id, ondelete="CASCADE"))
+    position: Mapped[int]
+    place: Mapped[dict] = mapped_column(JSONB)

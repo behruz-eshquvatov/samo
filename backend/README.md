@@ -73,6 +73,14 @@ The worker claims requests from PostgreSQL, retries temporary failures up to thr
 
 Requests default to a 24-hour lifetime (`SAMO_PLAN_REQUEST_TTL_SECONDS`). Their options become inaccessible at expiry. The guest deletion route also deletes plan requests and their snapshots.
 
+## Saved trips
+
+1. Use a guest token and an `Idempotency-Key` to send `POST /api/v1/trips` with `plan_request_id`, `option_id`, and the option's `preview_token`. You can send an `accepted_warnings` array containing codes shown on the option.
+2. The response includes the trip at version 1 and a `Location` header. Reuse the same key and payload to retrieve the saved trip on a retry. Each option can be saved once.
+3. `GET /api/v1/trips` lists your trips newest first. Pass `limit` and use the returned `next_cursor` for the next page. `GET /api/v1/trips/{trip_id}` includes the itinerary, original plan input, budget, and warnings. `GET /api/v1/trips/{trip_id}/timeline` focuses on chronological days, ordered stops, overnight stays, and intercity transfers.
+
+Saved trips keep their day and stop identifiers after the preview expires. Lodging, transport, and cost warnings stay attached to the saved itinerary. Deleting the guest session also deletes its trips.
+
 ## Verify
 
 Run `python -m ruff check .` and `python -m pytest` using the project virtual environment. Set `SAMO_TEST_DATABASE_URL` to an empty, dedicated PostgreSQL/PostGIS database to run the integration tests. They migrate the database and roll back the application schema after the suite.
