@@ -46,6 +46,7 @@ def database_url():
     tables = (
         "guest_sessions",
         "places",
+        "saved_places",
         "stay_listings",
         "plan_requests",
         "trips",

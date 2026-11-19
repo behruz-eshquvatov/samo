@@ -2,12 +2,12 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from samo.core.db import Database
 from samo.core.errors import problem_responses
 from samo.modules.guests.router import AuthenticatedGuest
-from samo.modules.places import service
+from samo.modules.places import saved, service
 from samo.modules.places.hours import VisitAvailability, availability_on
 from samo.modules.places.schemas import (
     NearbyFilters,
@@ -17,10 +17,45 @@ from samo.modules.places.schemas import (
     PlaceFilters,
     PlacePage,
     PlaceSummary,
+    SavedPlaceItem,
+    SavedPlacesPage,
+    SavedPlacesQuery,
+    SavePlace,
 )
 from samo.modules.platform.schemas import LanguageCode
 
 router = APIRouter(tags=["places"])
+
+
+@router.get("/saved-places", responses=problem_responses(400, 401))
+async def saved_places(
+    filters: Annotated[SavedPlacesQuery, Query()], db: Database, guest: AuthenticatedGuest
+) -> SavedPlacesPage:
+    return await saved.list_saved_places(db, guest.id, filters)
+
+
+@router.post(
+    "/saved-places",
+    status_code=201,
+    responses={200: {"model": SavedPlaceItem}, **problem_responses(401, 404)},
+)
+async def save_place(
+    payload: SavePlace,
+    response: Response,
+    db: Database,
+    guest: AuthenticatedGuest,
+    language: LanguageCode = "en",
+) -> SavedPlaceItem:
+    item, created = await saved.save_place(db, guest.id, payload.place_id, language)
+    if not created:
+        response.status_code = 200
+    return item
+
+
+@router.delete("/saved-places/{place_id}", status_code=204, responses=problem_responses(401))
+async def remove_saved_place(place_id: UUID, db: Database, guest: AuthenticatedGuest) -> Response:
+    await saved.remove_saved_place(db, guest.id, place_id)
+    return Response(status_code=204)
 
 
 @router.get("/places/{place_id}/hours", responses=problem_responses(404))

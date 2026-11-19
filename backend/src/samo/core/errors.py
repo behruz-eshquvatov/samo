@@ -95,6 +95,7 @@ def install_error_handlers(app: FastAPI) -> None:
                 "/api/v1/guest-sessions",
                 "/api/v1/onboarding",
                 "/api/v1/places/nearby",
+                "/api/v1/saved-places",
                 "/api/v1/transport/search",
                 "/api/v1/transport/options/",
                 "/api/v1/routes/directions",

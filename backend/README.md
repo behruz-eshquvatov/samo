@@ -44,6 +44,14 @@ The local defaults are a 15-minute access credential and a fixed 30-day session.
 
 For list endpoints, pass `limit` and use the returned `next_cursor` unchanged with the same filters and search position. For nearby requests, the backend uses coordinates only to run the search and marks responses `no-store`. Keep query strings out of ingress access logs and tracing, and use Uvicorn’s `--no-access-log` as shown above.
 
+### Saved places
+
+- `POST /api/v1/saved-places` accepts `{"place_id":"<catalog-place-uuid>"}` and returns the saved place and its timestamp. Saving an existing place again returns the same timestamp.
+- `GET /api/v1/saved-places?language=uz` lists the guest's saved places, newest first, with names from the current catalog. Use `limit` and `next_cursor` to paginate.
+- `DELETE /api/v1/saved-places/{place_id}` removes the place from the guest's list. Repeating the request returns 204.
+
+These endpoints require a guest token. Deleting the guest session also deletes its saved places.
+
 ## Transport and directions
 
 - `GET /api/v1/transport/modes` is public and reports configured intercity transport and routing modes.

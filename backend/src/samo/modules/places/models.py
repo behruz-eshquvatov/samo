@@ -1,13 +1,15 @@
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from geoalchemy2 import Geography
 from geoalchemy2.elements import WKBElement
-from sqlalchemy import CheckConstraint, Index, Numeric, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from samo.core.db import Base
+from samo.modules.guests.models import GuestSession
 
 
 class Place(Base):
@@ -51,3 +53,19 @@ class Place(Base):
     price_max: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     currency: Mapped[str | None] = mapped_column(String(3))
     price_source: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class SavedPlace(Base):
+    __tablename__ = "saved_places"
+    __table_args__ = (
+        Index("ix_saved_places_guest_saved", "guest_id", "saved_at", "place_id"),
+        Index("ix_saved_places_place", "place_id"),
+    )
+
+    guest_id: Mapped[UUID] = mapped_column(
+        ForeignKey(GuestSession.__table__.c.id, ondelete="CASCADE"), primary_key=True
+    )
+    place_id: Mapped[UUID] = mapped_column(
+        ForeignKey(Place.__table__.c.id, ondelete="CASCADE"), primary_key=True
+    )
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

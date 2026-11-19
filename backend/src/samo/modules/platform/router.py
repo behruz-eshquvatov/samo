@@ -22,6 +22,7 @@ async def get_config() -> PublicConfig:
         features={
             "guest_onboarding": True,
             "place_catalog": True,
+            "saved_places": True,
             "stay_catalog": True,
             "plan_requests": True,
             "saved_trips": True,

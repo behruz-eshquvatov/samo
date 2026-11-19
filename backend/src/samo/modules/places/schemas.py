@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Annotated, Generic, Literal, Self, TypeVar
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from samo.modules.platform.schemas import LanguageCode
 
@@ -121,6 +121,30 @@ class NearbyPlace(PlaceSummary):
 class PlaceDetail(PlaceSummary):
     description: str
     identity_source: Source
+
+
+class SavePlace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    place_id: UUID
+
+
+class SavedPlacesQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    language: LanguageCode = "en"
+    limit: int = Field(default=20, ge=1, le=100)
+    cursor: UUID | None = None
+
+
+class SavedPlaceItem(BaseModel):
+    place: PlaceSummary
+    saved_at: AwareDatetime
+
+
+class SavedPlacesPage(BaseModel):
+    items: list[SavedPlaceItem]
+    next_cursor: UUID | None
 
 
 T = TypeVar("T", bound=PlaceSummary)

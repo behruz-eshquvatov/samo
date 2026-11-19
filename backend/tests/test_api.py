@@ -62,6 +62,54 @@ def test_public_phrasebook_is_localized_and_paginates_by_category(api_client):
         assert api.get(f"{path}/categories", params={"language": "de"}).status_code == 422
 
 
+def test_saved_places_are_private_and_retry_safe(client, database_url):
+    path = "/api/v1/saved-places"
+    owner = client.post("/api/v1/guest-sessions").json()
+    headers = bearer(owner)
+    other = bearer(client.post("/api/v1/guest-sessions").json())
+    first, second = client.get("/api/v1/places", params={"limit": 2}).json()["items"]
+    first_id, second_id = first["place_id"], second["place_id"]
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=headers).json() == {"items": [], "next_cursor": None}
+    assert client.post(path, headers=headers, json={"place_id": str(uuid4())}).status_code == 404
+
+    def save(_):
+        return client.post(path, headers=headers, json={"place_id": first_id})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(save, range(2)))
+    assert sorted(result.status_code for result in results) == [200, 201]
+    item = results[0].json()
+    assert item == results[1].json() and item["place"] == first
+    assert results[0].headers["Cache-Control"] == "no-store"
+    assert client.get(path, headers=other).json()["items"] == []
+
+    newest = client.post(path, headers=headers, json={"place_id": second_id})
+    assert newest.status_code == 201
+    page = client.get(path, params={"limit": 1, "language": "uz"}, headers=headers).json()
+    localized = client.get(f"/api/v1/places/{second_id}", params={"language": "uz"}).json()
+    assert page["items"][0]["place"]["name"] == localized["name"]
+    assert page["next_cursor"] == second_id
+    last = client.get(path, params={"limit": 1, "cursor": second_id}, headers=headers).json()
+    assert last == {"items": [item], "next_cursor": None}
+    invalid = client.get(path, params={"cursor": second_id}, headers=other)
+    assert invalid.status_code == 400 and invalid.json()["code"] == "invalid_cursor"
+
+    assert client.delete(f"{path}/{first_id}", headers=other).status_code == 204
+    assert len(client.get(path, headers=headers).json()["items"]) == 2
+    for _ in range(2):
+        assert client.delete(f"{path}/{first_id}", headers=headers).status_code == 204
+    assert client.get(path, headers=headers).json()["items"] == [newest.json()]
+
+    assert client.delete("/api/v1/guest-sessions/current", headers=headers).status_code == 204
+    dsn = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+    with psycopg.connect(dsn) as connection:
+        count = connection.execute(
+            "SELECT count(*) FROM saved_places WHERE guest_id = %s", (owner["guest_id"],)
+        ).fetchone()
+        assert count == (0,)
+
+
 def test_guest_onboarding_and_deletion(client):
     assert client.get("/health/ready").status_code == 200
     created = client.post("/api/v1/guest-sessions")

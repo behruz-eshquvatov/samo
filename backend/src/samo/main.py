@@ -15,7 +15,7 @@ from samo.core.errors import ApiError, install_error_handlers, problem_responses
 from samo.modules.guests.models import GuestSession
 from samo.modules.guests.router import router as guests_router
 from samo.modules.phrasebook.router import router as phrasebook_router
-from samo.modules.places.models import Place
+from samo.modules.places.models import Place, SavedPlace
 from samo.modules.places.router import router as places_router
 from samo.modules.planning.models import PlanRequest
 from samo.modules.planning.router import router as planning_router
@@ -79,6 +79,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             await db.execute(select(GuestSession.id).limit(0))
             await db.execute(select(Place.id).limit(0))
+            await db.execute(select(SavedPlace.place_id).limit(0))
             await db.execute(select(StayListing.id).limit(0))
             await db.execute(select(PlanRequest.kind).limit(0))
             await db.execute(select(Trip.id).limit(0))
