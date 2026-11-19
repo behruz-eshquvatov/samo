@@ -90,6 +90,14 @@ To update a stop, send `PATCH /api/v1/trips/{trip_id}/stops/{stop_id}` with the 
 
 The budget starts at the amount requested when planning. Changing the limit leaves the saved estimates in their source currencies. Each budget change increments the trip version. A request to change a stale version returns 409.
 
+## Replanning skipped stops
+
+1. With the planning worker running, send `POST /api/v1/trips/{trip_id}/replans` with a guest token, `Idempotency-Key`, and `base_trip_version`. Pass `stop_ids` for specific skipped stops, or omit it to consider all skipped stops. Use `locked_item_ids` to protect additional stops.
+2. Poll the returned `Location` using `GET`. When processing completes, inspect the proposed replacements, warnings, and `can_apply`. Previews cover skipped stops on current or future days and use unused places in the same city. Stops with no eligible replacement are listed in `unhandled_stop_ids`.
+3. To apply, send `POST /api/v1/trips/{trip_id}/replans/{replan_id}/apply` with an `Idempotency-Key` and `expected_trip_version`. The trip's current version must equal the preview's base version. The update creates new stop IDs for the replacements and saves the original stops in the applied change record. Completed stops, required visits, lodging, and transfers are preserved.
+
+Replans expire on the same schedule as plan previews. Replacement hours, routes, and costs still require verification.
+
 ## Verify
 
 Run `python -m ruff check .` and `python -m pytest` using the project virtual environment. Set `SAMO_TEST_DATABASE_URL` to an empty, dedicated PostgreSQL/PostGIS database to run the integration tests. They migrate the database and roll back the application schema after the suite.

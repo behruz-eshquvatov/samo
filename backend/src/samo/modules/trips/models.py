@@ -111,3 +111,22 @@ class TripStop(Base):
     place: Mapped[dict] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(12), server_default="planned")
     status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TripReplanApplication(Base):
+    __tablename__ = "trip_replan_applications"
+    __table_args__ = (
+        UniqueConstraint("trip_id", "idempotency_key", name="uq_trip_replans_apply_key"),
+        UniqueConstraint("trip_id", "applied_trip_version", name="uq_trip_replans_version"),
+        CheckConstraint(
+            "applied_trip_version = base_trip_version + 1", name="ck_trip_replans_version"
+        ),
+    )
+
+    replan_id: Mapped[UUID] = mapped_column(primary_key=True)
+    trip_id: Mapped[UUID] = mapped_column(ForeignKey(Trip.__table__.c.id, ondelete="CASCADE"))
+    idempotency_key: Mapped[str] = mapped_column(String(128))
+    base_trip_version: Mapped[int]
+    applied_trip_version: Mapped[int]
+    applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    preview: Mapped[dict] = mapped_column(JSONB)

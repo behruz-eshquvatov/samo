@@ -11,6 +11,8 @@ from samo.modules.planning.generator import generate_options
 from samo.modules.planning.queue import claim_next, finish_claim
 from samo.modules.planning.schemas import PlanInput
 from samo.modules.transport.rail import TransportProvider, UzbekistanRailwayDirectory
+from samo.modules.trips.replan_generator import generate_replan
+from samo.modules.trips.replan_schemas import ReplanJobInput
 
 logger = logging.getLogger(__name__)
 
@@ -25,12 +27,16 @@ async def process_next_plan(
 
     try:
         async with asyncio.timeout(45), sessions() as db:
-            plan = PlanInput.model_validate(claim.payload)
-            result = await generate_options(db, transport, claim.request_id, plan)
+            if claim.kind == "replan":
+                replan = ReplanJobInput.model_validate(claim.payload)
+                result = await generate_replan(db, claim.guest_id, replan)
+            else:
+                plan = PlanInput.model_validate(claim.payload)
+                result = await generate_options(db, transport, claim.request_id, plan)
     except Exception as error:
         # Validation/provider exceptions may carry the guest's itinerary.
         logger.warning(
-            "Plan request %s failed on attempt %s (%s)",
+            "Planning job %s failed on attempt %s (%s)",
             claim.request_id,
             claim.attempt,
             type(error).__name__,

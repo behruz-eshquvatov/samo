@@ -2,11 +2,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
+from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from samo.modules.planning.models import PlanRequest
-from samo.modules.planning.schemas import PlanOptions
 
 LEASE_TIME = timedelta(seconds=60)
 MAX_ATTEMPTS = 3
@@ -16,6 +16,8 @@ MAX_ATTEMPTS = 3
 class Claim:
     request_id: UUID
     token: UUID
+    guest_id: UUID
+    kind: str
     payload: dict
     attempt: int
 
@@ -47,10 +49,17 @@ async def claim_next(db: AsyncSession) -> Claim | None:
     job.attempts += 1
     job.claim_token = token
     job.lease_expires_at = now + LEASE_TIME
-    return Claim(request_id=job.id, token=token, payload=job.payload, attempt=job.attempts)
+    return Claim(
+        request_id=job.id,
+        token=token,
+        guest_id=job.guest_id,
+        kind=job.kind,
+        payload=job.payload,
+        attempt=job.attempts,
+    )
 
 
-async def finish_claim(db: AsyncSession, claim: Claim, result: PlanOptions | None) -> None:
+async def finish_claim(db: AsyncSession, claim: Claim, result: BaseModel | None) -> None:
     now = datetime.now(UTC)
     stmt = update(PlanRequest).where(
         PlanRequest.id == claim.request_id,
@@ -66,7 +75,7 @@ async def finish_claim(db: AsyncSession, claim: Claim, result: PlanOptions | Non
             "error_code": None,
         }
     elif claim.attempt >= MAX_ATTEMPTS:
-        values = {"status": "failed", "error_code": "plan_generation_failed"}
+        values = {"status": "failed", "error_code": f"{claim.kind}_generation_failed"}
     else:
         values = {"status": "queued", "available_at": now + timedelta(seconds=2**claim.attempt)}
     await db.execute(stmt.values(**values, claim_token=None, lease_expires_at=None))

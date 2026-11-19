@@ -1,14 +1,20 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from samo.core.db import Database
 from samo.core.errors import problem_responses
 from samo.core.headers import IdempotencyKey
 from samo.modules.guests.router import AuthenticatedGuest
-from samo.modules.trips import service
+from samo.modules.trips import replan, service
 from samo.modules.trips.budget import summarize_budget
+from samo.modules.trips.replan_schemas import (
+    AppliedReplan,
+    ReplanApply,
+    ReplanInput,
+    ReplanProgress,
+)
 from samo.modules.trips.schemas import (
     StopProgressPatch,
     StopProgressResult,
@@ -75,3 +81,41 @@ async def put_budget(
     trip_id: UUID, payload: TripBudgetUpdate, db: Database, guest: AuthenticatedGuest
 ) -> TripBudgetSummary:
     return await service.update_budget(db, guest.id, trip_id, payload)
+
+
+@router.post("/{trip_id}/replans", status_code=202, responses=problem_responses(401, 404, 409))
+async def create_replan(
+    trip_id: UUID,
+    payload: ReplanInput,
+    key: IdempotencyKey,
+    request: Request,
+    response: Response,
+    db: Database,
+    guest: AuthenticatedGuest,
+) -> ReplanProgress:
+    result = await replan.create_replan(
+        db, guest, trip_id, key, payload, request.app.state.settings.plan_request_ttl_seconds
+    )
+    response.headers["Location"] = result.poll_url
+    return result
+
+
+@router.get("/{trip_id}/replans/{replan_id}", responses=problem_responses(401, 404))
+async def get_replan(
+    trip_id: UUID, replan_id: UUID, db: Database, guest: AuthenticatedGuest
+) -> ReplanProgress:
+    return await replan.get_replan(db, guest.id, trip_id, replan_id)
+
+
+@router.post(
+    "/{trip_id}/replans/{replan_id}/apply", responses=problem_responses(401, 404, 409, 410)
+)
+async def apply_replan(
+    trip_id: UUID,
+    replan_id: UUID,
+    payload: ReplanApply,
+    key: IdempotencyKey,
+    db: Database,
+    guest: AuthenticatedGuest,
+) -> AppliedReplan:
+    return await replan.apply_replan(db, guest.id, trip_id, replan_id, key, payload)

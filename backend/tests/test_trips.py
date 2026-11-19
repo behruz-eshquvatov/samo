@@ -17,6 +17,12 @@ def guest_credentials(client):
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
+def run_one(database_url):
+    settings = Settings(database_url=database_url, transport_demo_enabled=False)
+    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+        runner.run(run_worker(settings, once=True))
+
+
 def completed_plan(client, owner, database_url):
     cities = client.get("/api/v1/destinations").json()["items"]
     payload = {
@@ -31,9 +37,7 @@ def completed_plan(client, owner, database_url):
         "/api/v1/plan-requests", json=payload, headers={**owner, "Idempotency-Key": "preview"}
     )
     assert request.status_code == 202
-    settings = Settings(database_url=database_url, transport_demo_enabled=False)
-    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
-        runner.run(run_worker(settings, once=True))
+    run_one(database_url)
     result = client.get(f"{request.headers['Location']}/options", headers=owner)
     assert result.status_code == 200
     return result.json()
@@ -338,3 +342,140 @@ def test_trip_budget_keeps_estimates_in_original_currencies(client, database_url
     assert categories["intercity_transport"]["unknown_cost_count"] == 0
     assert "estimates_in_other_currencies" in result["warnings"]
     assert result["actual_totals"] is None
+
+
+def trip_with_skipped_stop(client, database_url, owner):
+    plan = completed_plan(client, owner, database_url)
+    saved = client.post(
+        TRIPS, json=save_payload(plan), headers={**owner, "Idempotency-Key": "trip"}
+    )
+    assert saved.status_code == 201
+    path = saved.headers["Location"]
+    first_day, second_day = saved.json()["days"][:2]
+    skipped_id = first_day["stops"][0]["stop_id"]
+    completed_id = second_day["stops"][0]["stop_id"]
+    for expected, (stop, status) in enumerate(
+        ((skipped_id, "skipped"), (completed_id, "completed")), start=1
+    ):
+        change = client.patch(
+            f"{path}/stops/{stop}",
+            json={"status": status, "expected_trip_version": expected},
+            headers=owner,
+        )
+        assert change.status_code == 200
+    return path, client.get(path, headers=owner).json(), skipped_id
+
+
+def queue_replan(client, path, owner, version, *, key="preview", **fields):
+    response = client.post(
+        f"{path}/replans",
+        json={"base_trip_version": version, **fields},
+        headers={**owner, "Idempotency-Key": key},
+    )
+    assert response.status_code == 202
+    return response
+
+
+def test_skipped_stop_replan_preview_and_atomic_apply(client, database_url):
+    owner = guest_credentials(client)
+    path, trip, skipped = trip_with_skipped_stop(client, database_url, owner)
+    queued = queue_replan(client, path, owner, trip["version"], stop_ids=[skipped])
+    assert queued.json()["status"] == "queued"
+    preview_path = queued.headers["Location"]
+    replan_id = queued.json()["replan_id"]
+    assert (
+        queue_replan(client, path, owner, trip["version"], stop_ids=[skipped]).json()
+        == queued.json()
+    )
+    assert client.get(f"/api/v1/plan-requests/{replan_id}", headers=owner).status_code == 404
+    other = guest_credentials(client)
+    assert client.get(preview_path, headers=other).status_code == 404
+    apply_headers = {**owner, "Idempotency-Key": "apply"}
+    apply_payload = {"expected_trip_version": trip["version"]}
+    apply_path = f"{preview_path}/apply"
+    assert client.post(apply_path, json=apply_payload, headers=apply_headers).status_code == 409
+    assert (
+        client.post(
+            apply_path, json=apply_payload, headers={**other, "Idempotency-Key": "apply"}
+        ).status_code
+        == 404
+    )
+
+    run_one(database_url)
+    preview = client.get(preview_path, headers=owner).json()
+    assert preview["status"] == "completed" and preview["can_apply"]
+    assert preview["new_trip_version_if_applied"] == trip["version"] + 1
+    (change,) = preview["changes"]
+    assert change["previous"]["stop_id"] == skipped
+    assert change["proposed"]["position"] == change["previous"]["position"]
+    assert change["proposed"]["place"]["destination_id"] == trip["days"][0]["destination_id"]
+    assert change["proposed"]["place"]["place_id"] not in {
+        stop["place"]["place_id"] for day in trip["days"] for stop in day["stops"]
+    }
+    assert client.get(path, headers=owner).json() == trip
+
+    def apply(_):
+        return client.post(apply_path, json=apply_payload, headers=apply_headers)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, retry = pool.map(apply, range(2))
+    assert first.status_code == retry.status_code == 200
+    assert first.json() == retry.json()
+    assert first.json()["applied_trip_version"] == trip["version"] + 1
+    current = client.get(path, headers=owner).json()
+    assert current["version"] == first.json()["applied_trip_version"]
+    assert current["days"][0]["stops"] == [change["proposed"]]
+    assert current["days"][1:] == trip["days"][1:]
+    assert current["days"][0]["overnight_stay"] == trip["days"][0]["overnight_stay"]
+    assert client.get(preview_path, headers=owner).json()["status"] == "applied"
+    duplicate = client.post(
+        apply_path, json=apply_payload, headers={**owner, "Idempotency-Key": "another"}
+    )
+    assert duplicate.json()["code"] == "replan_already_applied"
+
+
+def test_locked_or_stale_replan_cannot_overwrite_trip(client, database_url):
+    owner = guest_credentials(client)
+    path, trip, skipped = trip_with_skipped_stop(client, database_url, owner)
+    version = trip["version"]
+    locked = queue_replan(client, path, owner, version, locked_item_ids=[skipped], key="locked")
+    run_one(database_url)
+    locked_path = locked.headers["Location"]
+    result = client.get(locked_path, headers=owner).json()
+    assert result["unhandled_stop_ids"] == [skipped]
+    assert not result["changes"] and not result["can_apply"]
+
+    draft = queue_replan(client, path, owner, version)
+    run_one(database_url)
+    preview_path = draft.headers["Location"]
+    assert client.get(preview_path, headers=owner).json()["can_apply"]
+    changed = client.patch(
+        f"{path}/stops/{skipped}",
+        json={"status": "planned", "expected_trip_version": version},
+        headers=owner,
+    ).json()
+    stale = client.get(preview_path, headers=owner).json()
+    assert not stale["can_apply"] and "trip_version_changed" in stale["warnings"]
+    rejected = client.post(
+        f"{preview_path}/apply",
+        json={"expected_trip_version": changed["version"]},
+        headers={**owner, "Idempotency-Key": "stale"},
+    )
+    assert rejected.status_code == 409 and rejected.json()["code"] == "trip_version_conflict"
+    assert client.get(path, headers=owner).json()["days"][0]["stops"][0] == changed["stop"]
+
+    dsn = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+    with psycopg.connect(dsn) as db:
+        db.execute(
+            "UPDATE plan_requests SET expires_at = now() WHERE id = %s",
+            (draft.json()["replan_id"],),
+        )
+    assert client.get(preview_path, headers=owner).json()["status"] == "expired"
+    assert (
+        client.post(
+            f"{preview_path}/apply",
+            json={"expected_trip_version": changed["version"]},
+            headers={**owner, "Idempotency-Key": "expired"},
+        ).status_code
+        == 410
+    )

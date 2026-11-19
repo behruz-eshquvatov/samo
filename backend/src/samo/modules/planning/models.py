@@ -12,7 +12,10 @@ from samo.modules.guests.models import GuestSession
 class PlanRequest(Base):
     __tablename__ = "plan_requests"
     __table_args__ = (
-        UniqueConstraint("guest_id", "idempotency_key", name="uq_plan_requests_guest_key"),
+        UniqueConstraint(
+            "guest_id", "kind", "idempotency_key", name="uq_plan_requests_guest_kind_key"
+        ),
+        CheckConstraint("kind IN ('plan', 'replan')", name="ck_plan_requests_kind"),
         CheckConstraint(
             "status IN ('queued', 'running', 'completed', 'failed')",
             name="ck_plan_requests_status",
@@ -37,6 +40,7 @@ class PlanRequest(Base):
         ForeignKey(GuestSession.__table__.c.id, ondelete="CASCADE")
     )
     idempotency_key: Mapped[str] = mapped_column(String(128))
+    kind: Mapped[str] = mapped_column(String(12), server_default="plan")
     payload: Mapped[dict] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(12))
     attempts: Mapped[int]
