@@ -312,8 +312,46 @@ def test_planning_uses_reviewed_hours_and_transfer_arrival(database_url, api_cli
                     runner.run(import_hours(settings, [reviewed_museum]))
                     saved = client.post("/api/v1/trips", json=save, headers=save_headers)
                     assert saved.status_code == 201
-                    timeline = client.get(f"{saved.headers['Location']}/timeline", headers=headers)
+                    trip_path = saved.headers["Location"]
+                    timeline = client.get(f"{trip_path}/timeline", headers=headers)
                     assert timeline.json()["days"][1]["stops"][0]["scheduled_visit"] == visit
+                    briefing_path = f"{trip_path}/briefing"
+                    first_day = client.get(briefing_path, headers=headers)
+                    assert first_day.json()["date"] == start.isoformat()
+                    assert first_day.headers["Cache-Control"] == "no-store"
+                    params = {"date": transfer_day.isoformat()}
+                    briefing = client.get(briefing_path, headers=headers, params=params).json()
+                    assert briefing["timezone"] == "Asia/Tashkent"
+                    assert briefing["arrival_transfer"] == transfer["arrival_transfer"]
+                    assert "published_transfer_availability_unverified" in briefing["warnings"]
+                    stop_id = briefing["next_planned_stop_id"]
+                    hours = next(
+                        item for item in briefing["stop_hours"] if item["stop_id"] == stop_id
+                    )
+                    assert hours["availability"]["status"] == "published_open"
+                    assert hours["catalog_checked_on"] == today.isoformat()
+                    assert hours["catalog_valid_through"] == end.isoformat()
+
+                    runner.run(import_hours(settings, [changed]))
+                    updated = client.get(briefing_path, headers=headers, params=params).json()
+                    assert "planned_stop_published_closed" in updated["warnings"]
+                    assert updated["stops"][0]["scheduled_visit"] == visit
+                    assert updated["version"] == briefing["version"]
+                    assert updated["stop_hours"][0]["availability"]["status"] == "published_closed"
+                    skipped = client.patch(
+                        f"{trip_path}/stops/{stop_id}",
+                        headers=headers,
+                        json={"status": "skipped", "expected_trip_version": updated["version"]},
+                    )
+                    assert skipped.status_code == 200
+                    after_skip = client.get(briefing_path, headers=headers, params=params).json()
+                    assert after_skip["next_planned_stop_id"] != stop_id
+                    assert all(row["stop_id"] != stop_id for row in after_skip["stop_hours"])
+                    outside = client.get(
+                        briefing_path, headers=headers, params={"date": today.isoformat()}
+                    )
+                    assert outside.status_code == 404
+                    assert outside.json()["code"] == "trip_day_not_found"
         finally:
             for identifier, hours in originals:
                 db.execute(

@@ -105,6 +105,8 @@ def test_save_trip_concurrently_and_read_owner_timeline(client, database_url):
     assert stop_ids and len(set(stop_ids)) == len(stop_ids)
     assert client.get(path, headers=other).status_code == 404
     assert client.get(f"{path}/timeline", headers=other).status_code == 404
+    assert client.get(f"{path}/briefing", headers=other).status_code == 404
+    assert client.get(f"{path}/briefing").status_code == 401
     assert client.get(TRIPS, headers=other).json()["items"] == []
     assert len(client.get(TRIPS, headers=owner).json()["items"]) == 1
     changed = client.post(TRIPS, json={**payload, "accepted_warnings": []}, headers=headers)

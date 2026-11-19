@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from samo.core.headers import IdempotencyKey
 from samo.modules.guests.router import AuthenticatedGuest
 from samo.modules.transport.router import Intercity
 from samo.modules.trips import expenses, replan, service
+from samo.modules.trips.briefing import TripBriefing, get_briefing
 from samo.modules.trips.budget import summarize_budget
 from samo.modules.trips.replan_schemas import (
     AppliedReplan,
@@ -64,6 +66,16 @@ async def get_trip(trip_id: UUID, db: Database, guest: AuthenticatedGuest) -> Tr
 @router.get("/{trip_id}/timeline", responses=problem_responses(401, 404))
 async def get_timeline(trip_id: UUID, db: Database, guest: AuthenticatedGuest) -> TripTimeline:
     return service.timeline(await service.get_trip(db, guest.id, trip_id))
+
+
+@router.get("/{trip_id}/briefing", responses=problem_responses(401, 404))
+async def trip_briefing(
+    trip_id: UUID,
+    db: Database,
+    guest: AuthenticatedGuest,
+    on_date: Annotated[date | None, Query(alias="date")] = None,
+) -> TripBriefing:
+    return await get_briefing(db, guest.id, trip_id, on_date)
 
 
 @router.patch("/{trip_id}/stops/{stop_id}", responses=problem_responses(401, 404, 409))

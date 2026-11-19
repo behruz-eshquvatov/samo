@@ -62,20 +62,21 @@ def stop_view(stop: TripStop) -> TripStopView:
     )
 
 
+def day_view(day: TripDay) -> TripDayView:
+    return TripDayView(
+        day_id=day.id,
+        date=day.local_date,
+        destination_id=day.destination_id,
+        stops=[stop_view(stop) for stop in day.stops],
+        overnight_stay=day.overnight_stay,
+        arrival_transfer=day.arrival_transfer,
+    )
+
+
 def timeline(trip: Trip) -> TripTimeline:
     return TripTimeline(
         **summarize(trip).model_dump(),
-        days=[
-            TripDayView(
-                day_id=day.id,
-                date=day.local_date,
-                destination_id=day.destination_id,
-                stops=[stop_view(stop) for stop in day.stops],
-                overnight_stay=day.overnight_stay,
-                arrival_transfer=day.arrival_transfer,
-            )
-            for day in trip.days
-        ],
+        days=[day_view(day) for day in trip.days],
     )
 
 
