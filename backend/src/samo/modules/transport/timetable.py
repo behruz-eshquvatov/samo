@@ -41,17 +41,19 @@ class Timetable(BaseModel):
     source: str = Field(min_length=1, max_length=120)
     source_url: AnyHttpUrl
     checked_on: date
+    valid_from: date | None = None
     valid_through: date
     departures: list[Departure] = Field(max_length=10_000)
 
     @model_validator(mode="after")
     def validate_validity(self) -> Self:
-        if self.valid_through < self.checked_on:
-            raise ValueError("The timetable expires before its review date.")
+        first_service_date = self.valid_from or self.checked_on
+        if not self.checked_on <= first_service_date <= self.valid_through:
+            raise ValueError("The coverage must start between the review and expiry dates.")
         seen = set()
         for departure in self.departures:
             travel_date = departure.departure_at.astimezone(LOCAL_TIME).date()
-            if not self.checked_on <= travel_date <= self.valid_through:
+            if not first_service_date <= travel_date <= self.valid_through:
                 raise ValueError("Departure date is outside the reviewed coverage.")
             key = (departure.service_number, departure.origin_id, departure.departure_at)
             if key in seen:
@@ -59,10 +61,12 @@ class Timetable(BaseModel):
             seen.add(key)
         return self
 
+    def is_current(self) -> bool:
+        return self.checked_on <= datetime.now(LOCAL_TIME).date() <= self.valid_through
+
     def covers(self, travel_date: date) -> bool:
-        today = datetime.now(LOCAL_TIME).date()
-        return self.checked_on <= today <= self.valid_through and (
-            self.checked_on <= travel_date <= self.valid_through
+        return self.is_current() and (
+            (self.valid_from or self.checked_on) <= travel_date <= self.valid_through
         )
 
     def options(self) -> dict[UUID, TransportOption]:

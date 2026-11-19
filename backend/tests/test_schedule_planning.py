@@ -34,6 +34,7 @@ def test_planning_uses_reviewed_hours_and_transfer_arrival(database_url, api_cli
                 "source": "Test operator timetable",
                 "source_url": "https://example.com/test-timetable",
                 "checked_on": today.isoformat(),
+                "valid_from": transfer_day.isoformat(),
                 "valid_through": end.isoformat(),
                 "departures": [
                     {
@@ -96,14 +97,18 @@ def test_planning_uses_reviewed_hours_and_transfer_arrival(database_url, api_cli
                     assert unknown["status"] == "unknown"
                     guest = client.post("/api/v1/guest-sessions").json()
                     headers = {"Authorization": f"Bearer {guest['access_token']}"}
+                    search = {"origin_id": tashkent, "destination_id": samarkand}
+                    outside_coverage = client.get(
+                        "/api/v1/transport/search",
+                        headers=headers,
+                        params={**search, "date": start.isoformat()},
+                    ).json()
+                    assert outside_coverage["status"] == "unavailable"
+                    assert outside_coverage["warnings"] == ["timetable_outside_reviewed_dates"]
                     result = client.get(
                         "/api/v1/transport/search",
                         headers=headers,
-                        params={
-                            "origin_id": tashkent,
-                            "destination_id": samarkand,
-                            "date": transfer_day.isoformat(),
-                        },
+                        params={**search, "date": transfer_day.isoformat()},
                     ).json()
                     assert result["items"][0]["data_status"] == "published_schedule"
                     assert result["items"][0]["availability"] == "unknown"

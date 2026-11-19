@@ -33,9 +33,8 @@ class UzbekistanRailwayDirectory:
         self.published = timetable.options() if timetable is not None else {}
 
     def corridors(self) -> list[Corridor]:
-        today = datetime.now(TASHKENT_TIME).date()
         status = "operator_link"
-        if self.timetable is not None and self.timetable.covers(today):
+        if self.timetable is not None and self.timetable.is_current():
             status = "published_schedule"
         elif self.timetable is None and self.demo_enabled:
             status = "illustrative"
