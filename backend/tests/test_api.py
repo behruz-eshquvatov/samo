@@ -16,6 +16,16 @@ def bearer(credentials):
 def test_platform_and_openapi(api_client):
     with api_client() as api:
         assert api.get("/health/live").json() == {"status": "ok"}
+        cors_resp = api.options(
+            "/health/live",
+            headers={
+                "Origin": "http://127.0.0.1:5173",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert cors_resp.status_code == 200
+        assert cors_resp.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+        assert cors_resp.headers.get("access-control-allow-credentials") == "true"
         assert api.get("/api/v1/config").json()["features"]["trip_planning"] is False
         languages = api.get("/api/v1/languages").json()
         assert {language["code"] for language in languages["supported"]} == {"uz", "ru", "en"}

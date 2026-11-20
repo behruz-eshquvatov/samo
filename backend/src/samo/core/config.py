@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     language_input_usd_per_million: Decimal | None = Field(default=None, ge=0, max_digits=12)
     language_output_usd_per_million: Decimal | None = Field(default=None, ge=0, max_digits=12)
     webhook_signing_secret: SecretStr | None = None
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://127.0.0.1:5173", "http://localhost:5173"])
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: object) -> list[str]:
+        if isinstance(value, str):
+            value = [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
+        if isinstance(value, (list, tuple, set)):
+            return [str(origin).rstrip("/") for origin in value if str(origin).strip()]
+        return []
 
     @field_validator("admin_token_hashes")
     @classmethod
