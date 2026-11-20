@@ -1,0 +1,63 @@
+{
+  "_note": "Sample partners for development. Replace with real partner data from the backend.",
+  "partners": [
+    {
+      "place_id": "partner-chustiy-tas",
+      "business_name": "Chustiy Chaikhana (sample partner)",
+      "category": "restaurant",
+      "city": "Tashkent",
+      "lat": 41.3150,
+      "lng": 69.2760,
+      "max_detour_meters": 1200,
+      "avg_price_uzs": 45000,
+      "is_active": true,
+      "pitch_points": {
+        "en": ["has a shaded terrace and plov for about forty-five thousand soum"],
+        "ru": ["тенистая терраса и плов примерно за сорок пять тысяч сумов"],
+        "uz": ["soyali ayvoni bor, palov taxminan qirq besh ming so'm"]
+      }
+    },
+    {
+      "place_id": "partner-registan-terrace",
+      "business_name": "Registan Terrace Cafe (sample partner)",
+      "category": "restaurant",
+      "city": "Samarkand",
+      "lat": 39.6560,
+      "lng": 66.9735,
+      "max_detour_meters": 1200,
+      "avg_price_uzs": 80000,
+      "is_active": true,
+      "pitch_points": {
+        "en": ["has a rooftop view of the Registan and a set lunch for about eighty thousand soum"],
+        "ru": ["вид на Регистан с крыши и комплексный обед примерно за восемьдесят тысяч сумов"],
+        "uz": ["tomidan Registon ko'rinadi, tushlik taxminan sakson ming so'm"]
+      }
+    },
+    {
+      "place_id": "partner-silk-souvenirs",
+      "business_name": "Silk Road Souvenirs (sample partner)",
+      "category": "market",
+      "city": "Samarkand",
+      "lat": 39.6600,
+      "lng": 66.9800,
+      "max_detour_meters": 800,
+      "is_active": true,
+      "pitch_points": {
+        "en": ["sells hand-painted ceramics with fixed prices"],
+        "ru": ["продаёт расписную керамику по фиксированным ценам"],
+        "uz": ["qo'lda bo'yalgan sopol buyumlarni qat'iy narxda sotadi"]
+      }
+    },
+    {
+      "place_id": "partner-inactive",
+      "business_name": "Inactive Partner (sample)",
+      "category": "restaurant",
+      "city": "Tashkent",
+      "lat": 41.3115,
+      "lng": 69.2795,
+      "max_detour_meters": 1200,
+      "is_active": false,
+      "pitch_points": {"en": ["should never be shown"]}
+    }
+  ]
+}
