@@ -3,10 +3,11 @@ from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from samo.modules.guests.schemas import Money
 from samo.modules.planning.schemas import BudgetEstimate, PlaceCategoryCode, PlanInput, PlanStatus
+from samo.modules.transport.routing_schemas import GeoPoint
 from samo.modules.transport.schemas import TransportMode
 from samo.modules.trips.schemas import TripDayView, TripStopView
 
@@ -50,6 +51,14 @@ class SkippedReplan(ReplanBase):
 class DelayChanges(StrictInput):
     delay_minutes: int = Field(ge=1, le=1440)
     affected_date: date
+    current_location: GeoPoint | None = None
+    consent_location: bool = False
+
+    @model_validator(mode="after")
+    def location_consent(self):
+        if self.current_location is not None and not self.consent_location:
+            raise ValueError("Current location requires consent_location=true")
+        return self
 
 
 class DelayReplan(ReplanBase):
@@ -96,6 +105,7 @@ class ExtensionReplan(ReplanBase):
 
 
 class PreferenceChanges(StrictInput):
+    local_routing_mode: Literal["walking", "driving"] | None = None
     excluded_place_categories: list[PlaceCategoryCode] = Field(default_factory=list, max_length=20)
     preferred_place_categories: list[PlaceCategoryCode] = Field(default_factory=list, max_length=20)
     pace: Literal["relaxed", "moderate", "fast"] = "moderate"
@@ -162,6 +172,7 @@ class DayRevision(BaseModel):
 
 
 class ReplanPreview(BaseModel):
+    updated_local_travel_duration_s: float | None = Field(default=None, ge=0)
     changes: list[ReplanChange] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     unhandled_stop_ids: list[UUID] = Field(default_factory=list)

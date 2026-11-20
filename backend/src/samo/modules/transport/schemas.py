@@ -95,11 +95,33 @@ class DirectionsQuery(BaseModel):
     destination_lat: Latitude
     destination_lon: Longitude
     mode: DirectionsMode = "walking"
+    steps: bool = False
 
 
 class LineString(BaseModel):
     type: Literal["LineString"]
     coordinates: list[tuple[Longitude, Latitude]] = Field(min_length=2)
+
+
+class RouteManeuver(BaseModel):
+    location: tuple[Longitude, Latitude]
+    type: str
+    modifier: str | None = None
+
+
+class RouteStep(BaseModel):
+    distance: Nonnegative
+    duration: Nonnegative
+    name: str
+    geometry: LineString
+    maneuver: RouteManeuver
+
+
+class RouteLeg(BaseModel):
+    duration: Nonnegative
+    distance: Nonnegative
+    summary: str = ""
+    steps: list[RouteStep] = Field(default_factory=list)
 
 
 class DirectionsRoute(BaseModel):
@@ -108,3 +130,8 @@ class DirectionsRoute(BaseModel):
     duration_seconds: Nonnegative
     distance_meters: Nonnegative
     source: Literal["osrm"] = "osrm"
+    legs: list[RouteLeg] = Field(default_factory=list)
+    status: Literal["estimated"] = "estimated"
+    graph_version: str | None = None
+    profile_name: str | None = None
+    attribution: str = "OSRM; © OpenStreetMap contributors"

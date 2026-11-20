@@ -9,6 +9,7 @@ from samo.modules.platform.schemas import (
     DestinationList,
     Language,
     Languages,
+    MapConfig,
     PublicConfig,
 )
 
@@ -19,6 +20,10 @@ router = APIRouter(tags=["platform"])
 async def get_config(request: Request) -> PublicConfig:
     has_text_provider = request.app.state.settings.language_provider_url is not None
     return PublicConfig(
+        map=MapConfig(
+            style_url="https://tiles.openfreemap.org/styles/"
+            + request.app.state.settings.openfreemap_style
+        ),
         minimum_app_versions={"ios": None, "android": None},
         features={
             "guest_onboarding": True,

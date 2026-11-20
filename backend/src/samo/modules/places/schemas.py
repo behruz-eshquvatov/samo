@@ -38,6 +38,7 @@ class PlaceFilters(BaseModel):
 
 
 class NearbyFilters(PlaceFilters):
+    routing_profile: Literal["walking", "driving"] | None = None
     lat: float = Field(ge=-90, le=90)
     lon: float = Field(ge=-180, le=180)
     radius_m: int = Field(default=2000, ge=1, le=20_000)
@@ -112,6 +113,12 @@ class PlaceSummary(BaseModel):
     dishes: dict[str, Source]
     is_partner: Literal[False] = False
     is_sponsored: Literal[False] = False
+    travel_duration_s: float | None = None
+    road_distance_m: float | None = None
+    routing_profile: Literal["walking", "driving"] | None = None
+    travel_time_status: Literal["not_requested", "estimated", "unreachable", "unavailable"] = (
+        "not_requested"
+    )
 
 
 class NearbyPlace(PlaceSummary):
@@ -153,3 +160,4 @@ T = TypeVar("T", bound=PlaceSummary)
 class PlacePage(BaseModel, Generic[T]):
     items: list[T]
     next_cursor: UUID | None
+    ranking_scope: Literal["catalog", "bounded_road_candidates"] = "catalog"

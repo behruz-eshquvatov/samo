@@ -1,6 +1,6 @@
 from decimal import Decimal
 from pathlib import Path
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     guest_session_ttl_seconds: int = Field(default=2_592_000, ge=1)
     guest_requests_per_minute: int = Field(default=60, ge=1, le=1000)
     docs_enabled: bool = True
+    media_upload_max_bytes: int = Field(default=16 * 1024 * 1024, ge=1, le=64 * 1024 * 1024)
     transport_demo_enabled: bool = False
     rail_timetable_path: Path | None = None
     rail_weekly_timetable_path: Path | None = None
@@ -21,6 +22,20 @@ class Settings(BaseSettings):
     flight_timetable_path: Path | None = None
     osrm_walking_url: AnyHttpUrl | None = None
     osrm_driving_url: AnyHttpUrl | None = None
+    osrm_walking_profile: str = Field(default="foot", pattern=r"^[a-zA-Z0-9_-]+$")
+    osrm_driving_profile: str = Field(default="driving", pattern=r"^[a-zA-Z0-9_-]+$")
+    osrm_graph_version: str | None = None
+    osrm_table_distances: bool = False
+    osrm_trip_ordering_enabled: bool = False
+    osrm_max_coordinates: int = Field(default=25, ge=2, le=100)
+    osrm_concurrency: int = Field(default=4, ge=1, le=16)
+    osrm_requests_per_minute: int = Field(default=120, ge=1, le=10000)
+    osrm_retries: int = Field(default=1, ge=0, le=2)
+    osrm_cache_seconds: int = Field(default=60, ge=0, le=300)
+    osrm_connect_timeout: float = Field(default=2, gt=0, le=10)
+    osrm_read_timeout: float = Field(default=5, gt=0, le=15)
+    openfreemap_style: Literal["liberty", "bright", "positron"] = "liberty"
+    flight_status_enabled: Literal[False] = False
     plan_request_ttl_seconds: int = Field(default=86_400, ge=60, le=604_800)
     admin_token_hashes: dict[str, SecretStr] = Field(default_factory=dict)
     staff_read_only_ids: set[str] = Field(default_factory=set)

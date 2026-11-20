@@ -5,7 +5,6 @@ from uuid import uuid4
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from samo.core.errors import ApiError
 from samo.modules.places.hours import LOCAL_TIME, availability_on, fits_published_hours
 from samo.modules.places.service import place_details
 from samo.modules.planning.generator import (
@@ -18,7 +17,7 @@ from samo.modules.planning.schemas import BudgetEstimate, PlanDay, PlanInput
 from samo.modules.platform.catalog import DESTINATIONS_BY_ID
 from samo.modules.transport.directions import DirectionsProvider
 from samo.modules.transport.rail import TransportProvider
-from samo.modules.transport.schemas import DirectionsQuery, TransportSearch
+from samo.modules.transport.schemas import TransportSearch
 from samo.modules.trips.models import Trip
 from samo.modules.trips.replan_schemas import (
     BudgetReplan,
@@ -131,28 +130,13 @@ async def shift_visits(
         intervals.append((visit.starts_at, visit.ends_at, stop.place.coordinates))
         stops.append(stop)
     intervals.sort(key=lambda item: item[0])
-    if any(a[1] + ARRIVAL_BUFFER > b[0] for a, b in zip(intervals, intervals[1:], strict=False)):
+    if any(
+        a[1] + timedelta(minutes=10) > b[0] for a, b in zip(intervals, intervals[1:], strict=False)
+    ):
         return blocked("visit_buffer_conflict")
     if not changes:
         return blocked("no_future_timed_visits")
     route_warnings = ["local_route_duration_unverified"]
-    if directions is not None and "walking" in directions.modes() and len(intervals) > 1:
-        try:
-            for earlier, later in zip(intervals, intervals[1:], strict=False):
-                origin, destination = earlier[2], later[2]
-                route = await directions.route(
-                    DirectionsQuery(
-                        origin_lat=origin.lat,
-                        origin_lon=origin.lon,
-                        destination_lat=destination.lat,
-                        destination_lon=destination.lon,
-                    )
-                )
-                if earlier[1] + timedelta(seconds=route.duration_seconds) > later[0]:
-                    return blocked("walking_route_does_not_fit")
-            route_warnings = []
-        except ApiError:
-            return blocked("local_route_provider_unavailable")
     for next_day in trip.days:
         transfer = day_view(next_day).arrival_transfer
         if transfer and transfer.option:
@@ -292,9 +276,9 @@ async def revise_schedule(
     elif isinstance(request, ExtensionReplan):
         data["end_date"] = request.changes.end_date
     elif isinstance(request, PreferenceReplan):
-        constraints.update(request.changes.model_dump())
+        constraints.update(request.changes.model_dump(exclude_none=True))
     elif isinstance(request, TransportReplan):
-        constraints.update(request.changes.model_dump())
+        constraints.update(request.changes.model_dump(exclude_none=True))
     elif isinstance(request, BudgetReplan):
         if trip.budget_settings.category_caps and (
             request.changes.budget.currency != trip.budget_settings.currency
@@ -334,7 +318,8 @@ async def revise_schedule(
         transport,
         uuid4(),
         plan.model_copy(update={"option_count": 1}),
-        release_transaction=False,
+        release_transaction=True,
+        directions=directions,
     )
     if not result.items:
         return ReplanResult(conflicts=result.warnings or ["no_feasible_revision"])

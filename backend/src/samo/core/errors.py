@@ -112,8 +112,13 @@ def install_error_handlers(app: FastAPI) -> None:
                 "/api/v1/guides/nearby",
                 "/api/v1/admin/",
                 "/api/v1/assistant/",
+                "/api/v1/devices",
+                "/api/v1/offline/",
+                "/api/v1/media/",
                 "/api/v1/translations/",
             )
+        ) or (
+            request.url.path.startswith("/api/v1/guides/") and request.url.path.endswith("/audio")
         ):
             response.headers["Cache-Control"] = "no-store"
         return response

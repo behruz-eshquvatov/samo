@@ -15,13 +15,19 @@ from samo.core.errors import ApiError, install_error_handlers, problem_responses
 from samo.core.guest_rate_limit import GuestRateLimit
 from samo.modules.admin.models import AuditLog
 from samo.modules.admin.router import router as admin_ops_router
+from samo.modules.guests.devices import PushDevice
+from samo.modules.guests.devices import router as devices_router
 from samo.modules.guests.local_router import router as guest_local_router
 from samo.modules.guests.models import GuestSession
 from samo.modules.guests.notifications import router as notifications_router
 from samo.modules.guests.router import router as guests_router
 from samo.modules.guides.admin_router import router as content_admin_router
+from samo.modules.guides.media import MediaAsset
+from samo.modules.guides.media import router as media_router
 from samo.modules.guides.models import ContentCreation, ContentRevision, Guide
 from samo.modules.guides.router import router as guides_router
+from samo.modules.language.history import AssistantConversation
+from samo.modules.language.history import router as history_router
 from samo.modules.language.provider import LanguageProvider
 from samo.modules.language.router import router as language_router
 from samo.modules.partners.models import (
@@ -105,6 +111,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(guides_router)
     api.include_router(content_admin_router)
     api.include_router(language_router)
+    api.include_router(history_router)
+    api.include_router(devices_router)
+    api.include_router(media_router)
     api.include_router(guest_local_router)
     api.include_router(notifications_router)
     api.include_router(place_local_router)
@@ -122,6 +131,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def readiness(db: Database) -> Health:
         try:
             await db.execute(select(GuestSession.id).limit(0))
+            await db.execute(select(AssistantConversation.id).limit(0))
+            await db.execute(select(PushDevice.id).limit(0))
+            await db.execute(select(MediaAsset.id).limit(0))
             await db.execute(select(Place.id).limit(0))
             await db.execute(select(SavedPlace.place_id).limit(0))
             await db.execute(select(StayListing.id).limit(0))

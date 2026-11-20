@@ -28,6 +28,7 @@ class PlanConstraints(BaseModel):
     max_daily_walking_m: int | None = Field(default=None, ge=0, le=100_000)
     lodging_price_ceiling: Money | None = None
     pace: Literal["relaxed", "moderate", "fast"] = "moderate"
+    local_routing_mode: Literal["walking", "driving"] = "walking"
 
 
 class PlanInput(BaseModel):
@@ -92,6 +93,12 @@ class ScheduledVisit(BaseModel):
     ends_at: AwareDatetime
     hours_source: Source
     entry_note: str | None = None
+    travel_duration_s: float | None = Field(default=None, ge=0)
+    travel_distance_m: float | None = Field(default=None, ge=0)
+    routing_profile: Literal["walking", "driving"] | None = None
+    routing_graph_version: str | None = None
+    travel_time_status: Literal["estimated", "unknown"] = "unknown"
+    preference: Literal["required", "optional"] = "optional"
 
 
 class PlanDay(BaseModel):
@@ -101,6 +108,7 @@ class PlanDay(BaseModel):
     overnight_stay: StaySummary | None
     arrival_transfer: PlanTransfer | None
     scheduled_visits: list[ScheduledVisit] = Field(default_factory=list)
+    routing_warnings: list[str] = Field(default_factory=list)
 
 
 class BudgetEstimate(BaseModel):

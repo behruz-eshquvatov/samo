@@ -430,6 +430,7 @@ async def generate_options(
     plan: PlanInput,
     *,
     release_transaction: bool = True,
+    directions=None,
 ) -> PlanOptions:
     if len(plan.city_ids) > 1 and ALL_TRANSPORT_MODES <= set(
         plan.constraints.excluded_transport_modes
@@ -455,6 +456,12 @@ async def generate_options(
     seen = set()
     for variant in range(3):
         days = build_days(plan, cities, variant)
+        from samo.modules.planning.local_routing import route_days
+
+        days, routing_warnings = await route_days(days, cities, plan, directions, variant)
+        warnings.extend(routing_warnings)
+        if not days:
+            continue
         transport_ids = {
             day.arrival_transfer.option.option_id
             for day in days
@@ -487,6 +494,8 @@ async def generate_options(
             warnings.append("no_catalog_candidates")
             continue
         budget, option_warnings = estimate_budget(plan, days)
+        option_warnings.extend(routing_warnings)
+        option_warnings.extend(w for day in days for w in day.routing_warnings)
         if budget is None:
             warnings.extend(option_warnings)
             continue

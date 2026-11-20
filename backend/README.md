@@ -168,3 +168,10 @@ Configure `SAMO_LANGUAGE_PROVIDER_URL` with the full Chat Completions endpoint o
 ## Verify
 
 Run `python -m ruff check .` and `python -m pytest` using the project virtual environment. Set `SAMO_TEST_DATABASE_URL` to an empty, dedicated PostgreSQL/PostGIS database to run the integration tests. They migrate the database and roll back the application schema after the suite.
+
+## Routing architecture review
+
+See [ROUTING_AUDIT_RU.md](ROUTING_AUDIT_RU.md) for the repository audit, OSRM
+Route/Table/Trip/Nearest adapter, bounded scheduling, configuration, test evidence,
+OpenFreeMap decision and pending FlightAware integration. Current endpoint inventory is 113 business REST + one payment webhook + two health checks.
+See the routing section of [API_GUIDE_RU.md](API_GUIDE_RU.md) for concrete mobile examples.

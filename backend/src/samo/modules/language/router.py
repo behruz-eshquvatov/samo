@@ -1,16 +1,17 @@
 import re
 from collections import Counter
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from samo.core.db import Database
 from samo.core.errors import ApiError, problem_responses
 from samo.modules.guests.models import GuestSession
 from samo.modules.guests.router import ReadOnlyGuest
+from samo.modules.language.history import ChatTurn, owned_chat, store_turn
 from samo.modules.language.orchestration import (
     find_assistant_stays,
     find_assistant_transport,
@@ -72,6 +73,14 @@ class AssistantInput(BaseModel):
     lat: Latitude | None = None
     lon: Longitude | None = None
     consent_location: Literal["true"] | None = None
+    save_history: bool = False
+    conversation_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_history(self):
+        if self.conversation_id is not None and not self.save_history:
+            raise ValueError("Continuing a conversation requires save_history=true.")
+        return self
 
 
 class AssistantIntent(BaseModel):
@@ -131,6 +140,7 @@ AssistantAction = Annotated[
 
 
 class AssistantResult(BaseModel):
+    conversation_id: UUID | None = None
     text: str
     places: list[RecommendedPlace] = Field(default_factory=list)
     actions: list[PlaceAction] = Field(default_factory=list)
@@ -196,9 +206,33 @@ async def translate(
     )
 
 
-@router.post("/assistant/messages", responses=problem_responses(401, 404, 429, 502, 503))
+@router.post("/assistant/messages", responses=problem_responses(401, 404, 409, 429, 502, 503))
 async def assistant_turn(
     payload: AssistantInput, request: Request, db: Database, guest: ReadOnlyGuest
+) -> AssistantResult:
+    if payload.conversation_id is not None:
+        await owned_chat(db, guest.id, payload.conversation_id)
+        await db.rollback()
+    result = await answer_assistant(payload, request, db, guest)
+    if payload.save_history:
+        await db.rollback()
+        async with db.begin():
+            result.conversation_id = await store_turn(
+                db,
+                guest.id,
+                payload.conversation_id,
+                ChatTurn(
+                    user_text=payload.text,
+                    assistant_text=result.text,
+                    language=payload.language,
+                    created_at=datetime.now(UTC),
+                ),
+            )
+    return result
+
+
+async def answer_assistant(
+    payload: AssistantInput, request: Request, db: Database, guest: GuestSession
 ) -> AssistantResult:
     provider: LanguageProvider = request.app.state.language_provider
     match_reply, empty_reply, clarify_reply = REPLIES[payload.language]

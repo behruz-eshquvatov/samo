@@ -23,7 +23,7 @@ from samo.modules.trips.service import day_view, get_trip, stop_view
 UZBEKISTAN_TIME = ZoneInfo("Asia/Tashkent")
 
 
-async def generate_replan(
+async def _generate_replan(
     db: AsyncSession,
     guest_id: UUID,
     job: ReplanJobInput,
@@ -31,6 +31,9 @@ async def generate_replan(
     directions: DirectionsProvider | None = None,
 ) -> ReplanPreview:
     trip = await get_trip(db, guest_id, job.trip_id)
+    # Detach the fully eager-loaded read snapshot before any external calls.
+    db.expunge_all()
+    await db.rollback()
     request = job.request
     if trip.version != request.base_trip_version:
         return ReplanPreview(warnings=["trip_version_changed"])
@@ -95,6 +98,9 @@ async def generate_replan(
                             "place_id": place.place_id,
                             "hours_source": hours.source,
                             "entry_note": hours.entry_note,
+                            "travel_duration_s": None,
+                            "travel_distance_m": None,
+                            "travel_time_status": "unknown",
                         }
                     )
                 replacement = place
@@ -146,4 +152,20 @@ async def generate_replan(
     result.changes = changes
     result.unhandled_stop_ids = unhandled
     result.warnings.extend(warnings)
+    return result
+
+
+async def generate_replan(db, guest_id, job, transport, directions=None):
+    from samo.modules.trips.routing_validation import validate_revision_routes
+
+    result = await _generate_replan(db, guest_id, job, transport, directions)
+    if result.conflicts or not result.day_revisions:
+        return result
+    trip = await get_trip(db, guest_id, job.trip_id)
+    plan = PlanInput.model_validate(trip.plan_input)
+    before = [day_view(day) for day in trip.days]
+    if trip.version != job.request.base_trip_version:
+        result.conflicts.append("trip_version_changed")
+    await db.rollback()
+    await validate_revision_routes(result, before, plan, directions, job.request)
     return result

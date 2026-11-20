@@ -45,6 +45,9 @@ def database_url():
     dsn = url.replace("postgresql+psycopg://", "postgresql://", 1)
     tables = (
         "guest_sessions",
+        "assistant_conversations",
+        "push_devices",
+        "media_assets",
         "places",
         "saved_places",
         "guides",

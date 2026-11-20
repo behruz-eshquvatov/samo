@@ -16,10 +16,19 @@ class Languages(BaseModel):
     supported: list[Language]
 
 
+class MapConfig(BaseModel):
+    provider: Literal["openfreemap"] = "openfreemap"
+    style_url: str
+    attribution: str = "OpenFreeMap © OpenMapTiles; data © OpenStreetMap contributors"
+    offline_enabled: bool = False
+    custom_3d_verified: bool = False
+
+
 class PublicConfig(BaseModel):
     api_version: Literal["v1"] = "v1"
     minimum_app_versions: dict[str, str | None]
     features: dict[str, bool]
+    map: MapConfig | None = None
 
 
 class Coverage(BaseModel):

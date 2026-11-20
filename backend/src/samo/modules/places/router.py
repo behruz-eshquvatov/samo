@@ -22,7 +22,9 @@ from samo.modules.places.schemas import (
     SavedPlacesQuery,
     SavePlace,
 )
+from samo.modules.places.travel_ranking import candidate_limit, rank_travel
 from samo.modules.platform.schemas import LanguageCode
+from samo.modules.transport.router import Directions
 
 router = APIRouter(tags=["places"])
 
@@ -78,8 +80,22 @@ async def browse_places(
 
 @router.get("/places/nearby", responses=problem_responses(400, 401))
 async def nearby_places(
-    filters: Annotated[NearbyFilters, Query()], db: Database, _guest: AuthenticatedGuest
+    filters: Annotated[NearbyFilters, Query()],
+    db: Database,
+    _guest: AuthenticatedGuest,
+    directions: Directions,
 ) -> PlacePage[NearbyPlace]:
+    if filters.routing_profile:
+        candidates = await service.nearby_places(
+            db, filters.model_copy(update={"cursor": None, "limit": candidate_limit(directions)})
+        )
+        context = _guest.onboarding or {}
+        excluded = context.get("excluded_place_categories", [])
+        items = [p for p in candidates.items if p.category not in excluded]
+        if context.get("dietary_preferences"):
+            items = [p for p in items if p.category != "restaurant"]
+        await db.rollback()
+        return await rank_travel(items, filters, directions)
     return await service.nearby_places(db, filters)
 
 

@@ -2,8 +2,11 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from samo.core.config import Settings
+from samo.modules.guests.devices import PushDevice
 from samo.modules.guests.models import GuestSession
+from samo.modules.guides.media import MediaAsset
 from samo.modules.guides.models import ContentCreation, Guide
+from samo.modules.language.history import AssistantConversation
 from samo.modules.places.models import Place
 from samo.modules.planning.models import PlanRequest
 from samo.modules.stays.models import StayListing
@@ -13,7 +16,17 @@ database_url = Settings().database_url
 target_metadata = GuestSession.metadata
 assert all(
     model.metadata is target_metadata
-    for model in (Place, StayListing, PlanRequest, Trip, Guide, ContentCreation)
+    for model in (
+        Place,
+        StayListing,
+        PlanRequest,
+        Trip,
+        Guide,
+        ContentCreation,
+        MediaAsset,
+        AssistantConversation,
+        PushDevice,
+    )
 )
 
 

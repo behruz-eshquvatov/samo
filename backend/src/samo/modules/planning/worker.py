@@ -37,7 +37,9 @@ async def process_next_plan(
                 result = await generate_replan(db, claim.guest_id, replan, transport, directions)
             else:
                 plan = PlanInput.model_validate(claim.payload)
-                result = await generate_options(db, transport, claim.request_id, plan)
+                result = await generate_options(
+                    db, transport, claim.request_id, plan, directions=directions
+                )
     except Exception as error:
         # Validation/provider exceptions may carry the guest's itinerary.
         logger.warning(
