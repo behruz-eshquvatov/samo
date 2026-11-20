@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 
 from samo.core.errors import ApiError, problem_responses
 from samo.modules.platform.catalog import DESTINATIONS, DESTINATIONS_BY_ID
@@ -16,7 +16,8 @@ router = APIRouter(tags=["platform"])
 
 
 @router.get("/config")
-async def get_config() -> PublicConfig:
+async def get_config(request: Request) -> PublicConfig:
+    has_text_provider = request.app.state.settings.language_provider_url is not None
     return PublicConfig(
         minimum_app_versions={"ios": None, "android": None},
         features={
@@ -31,6 +32,10 @@ async def get_config() -> PublicConfig:
             "trip_budgets": True,
             "trip_replans": True,
             "phrasebook": True,
+            "recommendations": True,
+            "text_guides": True,
+            "text_assistant": has_text_provider,
+            "text_translation": has_text_provider,
             "trip_planning": False,
         },
     )

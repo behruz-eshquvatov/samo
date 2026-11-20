@@ -3,6 +3,8 @@
 The FastAPI backend provides anonymous guest onboarding, place discovery, transport search, accommodation listings, and draft itineraries for Tashkent and Samarkand. Swagger UI shows the current API at `/docs`.
 
 See [External data to revisit](EXTERNAL_DATA.md) for postponed integrations and potential data partners.
+See the [Russian API guide](API_GUIDE_RU.md) for business endpoints,
+the [P0 audit](P0_AUDIT.md) for MVP design decisions, and the [P2 audit](P2_AUDIT.md) for partner SaaS and operations.
 
 ## Run locally
 
@@ -130,7 +132,7 @@ The budget starts at the amount requested when planning. Changing the limit leav
 
 Expenses have their own versions. Actual totals use the recorded currencies and are shown separately from itinerary estimates.
 
-## Replanning skipped stops
+## Trip revision proposals
 
 1. With the planning worker running, send `POST /api/v1/trips/{trip_id}/replans` with a guest token, `Idempotency-Key`, and `base_trip_version`. Pass `stop_ids` for specific skipped stops, or omit it to consider all skipped stops. Use `locked_item_ids` to protect additional stops.
 2. Poll the returned `Location` using `GET`. When processing completes, inspect the proposed replacements, warnings, and `can_apply`. Previews cover skipped stops on current or future days and use unused places in the same city. Stops with no eligible replacement are listed in `unhandled_stop_ids`.
@@ -138,12 +140,30 @@ Expenses have their own versions. Actual totals use the recorded currencies and 
 
 Replans expire on the same schedule as plan previews. Replacement hours, routes, and costs still require verification.
 
+The same endpoints accept typed requests for delays, transport changes or disruptions, budget changes,
+destination changes, trip length changes, and preference changes. The worker records the proposal
+separately from the saved itinerary. Clients can show the old and proposed days, cost estimates,
+warnings, and conflicts before offering confirmation. See the API guide for each reason's payload.
+
 ## Phrasebook
 
 - `GET /api/v1/phrasebook/categories?language=uz` lists category names in Uzbek, Russian, or English. English is the default.
 - `GET /api/v1/phrasebook` returns travel phrases with all three translations keyed by `uz`, `ru`, and `en`. The starter catalog fits in the default page. Use `category`, `limit`, and `next_cursor` for smaller pages.
 
 Both endpoints are public. Clients can store the catalog for offline use and compare its `version` when refreshing. Keep existing phrase IDs stable and increase the version when changing catalog content.
+
+## Recommendations and location guides
+
+- `GET /api/v1/recommendations` ranks catalog places using the guest's onboarding city and interests. It honors excluded categories and supports the place catalog filters and cursor pagination. Suggestions include reason codes for each match.
+- `GET /api/v1/guides/nearby` requires a guest token, `lat`, `lon`, and `consent_location=true`. It returns localized trigger titles, distances and geofence radii. `GET /api/v1/guides/{guide_id}?language=uz` returns the public story and reviewed sources. Guidance is text-based.
+- Staff can publish curated places with `POST /api/v1/admin/places` and publish sourced stories attached to a place with `POST /api/v1/admin/guides`. These endpoints require a separate staff bearer token and record who created the content. Set `SAMO_ADMIN_TOKEN_HASHES` to a JSON object mapping staff IDs to the lowercase SHA-256 hashes of individual randomly generated tokens. Leave it unset to disable staff write access. Apply the latest Alembic migrations before serving these routes.
+
+## Text assistant and translation
+
+Configure `SAMO_LANGUAGE_PROVIDER_URL` with the full Chat Completions endpoint of a trusted provider supporting JSON mode. Also set `SAMO_LANGUAGE_PROVIDER_MODEL` and `SAMO_LANGUAGE_PROVIDER_KEY`. Set rate limits at ingress and a provider spend cap before enabling text services. The API bounds prompt length, concurrent calls per worker, and upstream duration. The provider receives the supplied text and language hints. Samo does not store these turns.
+
+- `POST /api/v1/assistant/messages` accepts `text`, optional `language` and `destination_id`. It classifies place discovery requests, searches the Samo catalog using approved filters, and returns catalog records and `open_place` actions. Other requests receive a clarification prompt.
+- `POST /api/v1/translations/turns` accepts `text`, `source_language` and `target_language` (`en`, `ru`, `uz`), and optional `context`. It rejects provider results that alter numeric spans. Both text endpoints require a guest token and return 503 when provider access is needed and unconfigured.
 
 ## Verify
 

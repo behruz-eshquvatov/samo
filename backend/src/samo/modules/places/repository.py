@@ -13,7 +13,15 @@ latitude = func.ST_Y(point_geometry)
 longitude = func.ST_X(point_geometry)
 
 
+def geography_point(lat: float, lon: float):
+    return cast(
+        func.ST_SetSRID(func.ST_MakePoint(lon, lat), 4326),
+        Geography(geometry_type="POINT", srid=4326, spatial_index=False),
+    )
+
+
 def apply_filters(query: Select, filters: PlaceFilters) -> Select:
+    query = query.where(Place.published.is_(True))
     if filters.destination_id is not None:
         query = query.where(Place.destination_id == filters.destination_id)
     if filters.category is not None:
@@ -44,10 +52,7 @@ async def list_places(db: AsyncSession, filters: PlaceFilters):
 
 
 async def list_nearby(db: AsyncSession, filters: NearbyFilters):
-    origin = cast(
-        func.ST_SetSRID(func.ST_MakePoint(filters.lon, filters.lat), 4326),
-        Geography(geometry_type="POINT", srid=4326, spatial_index=False),
-    )
+    origin = geography_point(filters.lat, filters.lon)
     distance = func.ST_Distance(Place.location, origin)
     query = apply_filters(select(Place, latitude, longitude, distance), filters).where(
         func.ST_DWithin(Place.location, origin, filters.radius_m)
@@ -63,7 +68,8 @@ async def list_nearby(db: AsyncSession, filters: NearbyFilters):
     return (await db.execute(order)).all()
 
 
-async def find_place(db: AsyncSession, place_id: UUID):
-    return (
-        await db.execute(select(Place, latitude, longitude).where(Place.id == place_id))
-    ).one_or_none()
+async def find_place(db: AsyncSession, place_id: UUID, *, include_draft: bool = False):
+    query = select(Place, latitude, longitude).where(Place.id == place_id)
+    if not include_draft:
+        query = query.where(Place.published.is_(True))
+    return (await db.execute(query)).one_or_none()

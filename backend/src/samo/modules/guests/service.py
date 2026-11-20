@@ -4,7 +4,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from samo.core.config import Settings
@@ -85,7 +85,21 @@ async def save_onboarding(
 ) -> TripContext:
     if payload.starting_destination_id not in DESTINATIONS_BY_ID:
         raise ApiError(422, "unknown_destination", "Choose a supported starting destination.")
-    context = TripContext.model_validate(payload.model_dump(exclude={"nickname"}))
+    from samo.modules.places.models import RecommendationEvent
+
+    fields = payload.model_dump(exclude={"nickname", "clear_personalization_signals"})
+    if "personalization_enabled" not in payload.model_fields_set:
+        fields["personalization_enabled"] = guest.personalization_enabled
+    context = TripContext.model_validate(fields)
+    if not context.personalization_enabled or payload.clear_personalization_signals:
+        await db.execute(
+            delete(RecommendationEvent).where(RecommendationEvent.guest_id == guest.id)
+        )
     guest.onboarding = context.model_dump(mode="json")
+    if guest.consents is not None:
+        guest.consents = {
+            **guest.consents,
+            "personalization_enabled": context.personalization_enabled,
+        }
     await db.commit()
     return context

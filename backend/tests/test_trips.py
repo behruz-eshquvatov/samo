@@ -1,11 +1,13 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from uuid import uuid4
 
 import psycopg
 from psycopg.types.json import Jsonb
 
 from samo.core.config import Settings
+from samo.modules.places.hours import LOCAL_TIME
 from samo.modules.planning.worker import run_worker
 
 TRIPS = "/api/v1/trips"
@@ -594,3 +596,102 @@ def test_locked_or_stale_replan_cannot_overwrite_trip(client, database_url):
         ).status_code
         == 410
     )
+
+
+def test_future_destination_revision_preserves_original_until_apply(client, database_url):
+    owner = guest_credentials(client)
+    plan = completed_plan(client, owner, database_url)
+    saved = client.post(
+        TRIPS, json=save_payload(plan), headers={**owner, "Idempotency-Key": "trip"}
+    )
+    assert saved.status_code == 201, saved.text
+    path, trip = saved.headers["Location"], saved.json()
+    destination = client.get("/api/v1/destinations").json()["items"][1]["id"]
+    queued = queue_replan(
+        client,
+        path,
+        owner,
+        trip["version"],
+        reason="destination_change",
+        changes={"destination_ids": [destination]},
+    )
+    run_one(database_url)
+    preview = client.get(queued.headers["Location"], headers=owner).json()
+    assert preview["can_apply"], preview
+    assert all(
+        item["proposed"]["destination_id"] == destination for item in preview["day_revisions"]
+    )
+    assert client.get(path, headers=owner).json() == trip
+    applied = client.post(
+        queued.headers["Location"] + "/apply",
+        json={"expected_trip_version": trip["version"]},
+        headers={**owner, "Idempotency-Key": "apply-destination"},
+    )
+    assert applied.status_code == 200, applied.text
+    updated = client.get(path, headers=owner).json()
+    assert updated["version"] == trip["version"] + 1
+    assert {day["destination_id"] for day in updated["days"]} == {destination}
+
+
+def test_transport_revision_uses_published_option_and_respects_exclusion(
+    client, database_url, tmp_path
+):
+    import json
+
+    owner = guest_credentials(client)
+    plan = completed_plan(client, owner, database_url)
+    saved = client.post(
+        TRIPS, json=save_payload(plan), headers={**owner, "Idempotency-Key": "trip"}
+    )
+    assert saved.status_code == 201, saved.text
+    path, trip = saved.headers["Location"], saved.json()
+    arrival_day = next(day for day in trip["days"] if day["arrival_transfer"])
+    existing = arrival_day["arrival_transfer"]
+    assert existing["option"] is None
+    date = arrival_day["date"]
+    snapshot = tmp_path / "schedule.json"
+    snapshot.write_text(
+        json.dumps(
+            {
+                "source": "test-timetable",
+                "source_url": "https://example.test/timetable",
+                "checked_on": datetime.now(LOCAL_TIME).date().isoformat(),
+                "valid_from": date,
+                "valid_through": date,
+                "departures": [
+                    {
+                        "service_number": "001",
+                        "origin_id": existing["origin_id"],
+                        "destination_id": existing["destination_id"],
+                        "departure_at": f"{date}T07:00:00+05:00",
+                        "arrival_at": f"{date}T09:00:00+05:00",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    queued = queue_replan(
+        client,
+        path,
+        owner,
+        trip["version"],
+        reason="transport_change",
+        changes={"excluded_transport_modes": ["flight"], "preferred_transport_modes": ["train"]},
+    )
+    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+        runner.run(
+            run_worker(Settings(database_url=database_url, rail_timetable_path=snapshot), once=True)
+        )
+    proposal = client.get(queued.headers["Location"], headers=owner).json()
+    assert proposal["can_apply"], proposal
+    assert proposal["day_revisions"][0]["proposed"]["arrival_transfer"]["option"]["mode"] == "train"
+    assert client.get(path, headers=owner).json() == trip
+    applied = client.post(
+        queued.headers["Location"] + "/apply",
+        json={"expected_trip_version": trip["version"]},
+        headers={**owner, "Idempotency-Key": "train"},
+    )
+    assert applied.status_code == 200, applied.text
+    updated = client.get(path, headers=owner).json()
+    assert updated["version"] == trip["version"] + 1

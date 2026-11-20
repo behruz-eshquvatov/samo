@@ -18,7 +18,7 @@ async def list_saved_places(
     query = (
         select(Place, latitude, longitude, SavedPlace.saved_at)
         .join(SavedPlace, SavedPlace.place_id == Place.id)
-        .where(SavedPlace.guest_id == guest_id)
+        .where(SavedPlace.guest_id == guest_id, Place.published.is_(True))
     )
     if filters.cursor is not None:
         start = await db.get(SavedPlace, (guest_id, filters.cursor))
@@ -50,7 +50,7 @@ async def save_place(
     # Keep the referenced catalog entry present until the bookmark commits.
     query = (
         select(Place, latitude, longitude)
-        .where(Place.id == place_id)
+        .where(Place.id == place_id, Place.published.is_(True))
         .with_for_update(read=True, key_share=True)
     )
     row = (await db.execute(query)).one_or_none()

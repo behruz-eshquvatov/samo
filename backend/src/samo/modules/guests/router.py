@@ -31,15 +31,27 @@ async def require_guest(request: Request, credentials: Bearer, db: Database) -> 
 AuthenticatedGuest = Annotated[GuestSession, Depends(require_guest)]
 
 
-@router.post("/guest-sessions", status_code=201)
+async def require_read_only_guest(request: Request, credentials: Bearer) -> GuestSession:
+    if credentials is None:
+        raise service.invalid_credentials()
+    async with request.app.state.sessions() as db:
+        return await service.authenticate_guest(db, credentials.credentials, lock=False)
+
+
+ReadOnlyGuest = Annotated[GuestSession, Depends(require_read_only_guest)]
+
+
+@router.post("/guest-sessions", status_code=201, responses=problem_responses(429))
 async def create_session(request: Request, db: Database) -> GuestCredentials:
+    request.app.state.guest_rate_limit.check(request, "create")
     return await service.create_guest(db, request.app.state.settings)
 
 
-@router.post("/guest-sessions/refresh", responses=problem_responses(401))
+@router.post("/guest-sessions/refresh", responses=problem_responses(401, 429))
 async def refresh_session(
     payload: RefreshSession, request: Request, db: Database
 ) -> GuestCredentials:
+    request.app.state.guest_rate_limit.check(request, "refresh")
     return await service.refresh_guest(db, request.app.state.settings, payload.refresh_token)
 
 

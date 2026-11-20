@@ -4,7 +4,18 @@ from uuid import UUID
 
 from geoalchemy2 import Geography
 from geoalchemy2.elements import WKBElement
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    Numeric,
+    String,
+    func,
+    true,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,9 +44,12 @@ class Place(Base):
         ),
         Index("ix_places_location", "location", postgresql_using="gist"),
         Index("ix_places_destination_category", "destination_id", "category"),
+        CheckConstraint("version >= 1", name="ck_places_version"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
+    published: Mapped[bool] = mapped_column(server_default=true())
+    version: Mapped[int] = mapped_column(server_default="1")
     destination_id: Mapped[UUID]
     category: Mapped[str] = mapped_column(String(32))
     names: Mapped[dict] = mapped_column(JSONB)
@@ -69,3 +83,21 @@ class SavedPlace(Base):
         ForeignKey(Place.__table__.c.id, ondelete="CASCADE"), primary_key=True
     )
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RecommendationEvent(Base):
+    __tablename__ = "recommendation_events"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN ('place_viewed', 'place_saved', 'recommendation_clicked', "
+            "'recommendation_dismissed', 'place_added_to_trip', 'trip_stop_skipped')",
+            name="ck_recommendation_event_type",
+        ),
+        Index("ix_recommendation_events_guest_time", "guest_id", "created_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    guest_id: Mapped[UUID] = mapped_column(ForeignKey("guest_sessions.id", ondelete="CASCADE"))
+    place_id: Mapped[UUID] = mapped_column(ForeignKey("places.id", ondelete="CASCADE"))
+    event_type: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

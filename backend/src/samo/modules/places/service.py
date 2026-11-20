@@ -97,8 +97,10 @@ async def nearby_places(db: AsyncSession, filters: NearbyFilters) -> PlacePage[N
     return page(items, filters.limit)
 
 
-async def place_details(db: AsyncSession, place_id: UUID, language: LanguageCode) -> PlaceDetail:
-    row = await repository.find_place(db, place_id)
+async def place_details(
+    db: AsyncSession, place_id: UUID, language: LanguageCode, *, include_draft: bool = False
+) -> PlaceDetail:
+    row = await repository.find_place(db, place_id, include_draft=include_draft)
     if row is None:
         raise ApiError(404, "place_not_found", "The place was not found.")
     place, lat, lon = row

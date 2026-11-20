@@ -125,7 +125,10 @@ async def get_trip(db: AsyncSession, guest_id: UUID, trip_id: UUID) -> Trip:
 
 async def get_trip_for_update(db: AsyncSession, guest_id: UUID, trip_id: UUID) -> Trip:
     trip = await db.scalar(
-        select(Trip).where(Trip.guest_id == guest_id, Trip.id == trip_id).with_for_update()
+        select(Trip)
+        .where(Trip.guest_id == guest_id, Trip.id == trip_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if trip is None:
         raise ApiError(404, "trip_not_found", "The trip was not found.")
@@ -137,6 +140,11 @@ def check_version(trip: Trip, expected: int) -> None:
         raise ApiError(
             409, "trip_version_conflict", "Reload the trip and retry with its current version."
         )
+
+
+def require_open_trip(trip: Trip) -> None:
+    if trip.completion is not None:
+        raise ApiError(409, "trip_completed", "The itinerary is already complete.")
 
 
 def mark_updated(trip: Trip) -> datetime:
@@ -166,6 +174,7 @@ async def update_stop_progress(
     db: AsyncSession, guest_id: UUID, trip_id: UUID, stop_id: UUID, payload: StopProgressPatch
 ) -> StopProgressResult:
     trip = await get_trip_for_update(db, guest_id, trip_id)
+    require_open_trip(trip)
     stop = await db.scalar(
         select(TripStop)
         .join(TripDay, TripStop.day_id == TripDay.id)

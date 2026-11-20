@@ -37,6 +37,7 @@ class Trip(Base):
     idempotency_key: Mapped[str] = mapped_column(String(128))
     request_fingerprint: Mapped[str] = mapped_column(String(64))
     plan_input: Mapped[dict] = mapped_column(JSONB)
+    completion: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     title: Mapped[str | None] = mapped_column(String(100))
     note: Mapped[str | None] = mapped_column(String(1000))
     version: Mapped[int]
@@ -146,6 +147,17 @@ class TripStop(Base):
     scheduled_visit: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     status: Mapped[str] = mapped_column(String(12), server_default="planned")
     status_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TripStopRemoval(Base):
+    __tablename__ = "trip_stop_removals"
+
+    trip_id: Mapped[UUID] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True
+    )
+    stop_id: Mapped[UUID] = mapped_column(primary_key=True)
+    trip_version: Mapped[int]
+    snapshot: Mapped[dict] = mapped_column(JSONB)
 
 
 class TripReplanApplication(Base):

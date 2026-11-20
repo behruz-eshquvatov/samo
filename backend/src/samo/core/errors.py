@@ -102,6 +102,17 @@ def install_error_handlers(app: FastAPI) -> None:
                 "/api/v1/stays",
                 "/api/v1/plan-requests",
                 "/api/v1/trips",
+                "/api/v1/recommendations",
+                "/api/v1/recommendation-events",
+                "/api/v1/consents",
+                "/api/v1/stays/nearby",
+                "/api/v1/notifications",
+                "/api/v1/notification-preferences",
+                "/api/v1/transport/departures",
+                "/api/v1/guides/nearby",
+                "/api/v1/admin/",
+                "/api/v1/assistant/",
+                "/api/v1/translations/",
             )
         ):
             response.headers["Cache-Control"] = "no-store"

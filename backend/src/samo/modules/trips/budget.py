@@ -7,6 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from samo.modules.guests.schemas import Money
+from samo.modules.places.hours import LOCAL_TIME
+from samo.modules.places.schemas import PriceRange
 from samo.modules.planning.schemas import PlanTransfer
 from samo.modules.stays.schemas import StaySummary
 from samo.modules.trips.models import Trip, TripBudget, TripExpense
@@ -42,8 +44,20 @@ async def summarize_budget(db: AsyncSession, trip: Trip) -> TripBudgetSummary:
     unknown_nights = 0
     unknown_transfers = 0
     unknown_activities = 0
+    transfers = {
+        day.id: PlanTransfer.model_validate(day.arrival_transfer)
+        for day in trip.days
+        if day.arrival_transfer
+    }
+    overnight_dates = {
+        transfer.option.legs[0].departure_at.astimezone(LOCAL_TIME).date()
+        for day in trip.days
+        if (transfer := transfers.get(day.id))
+        and transfer.option
+        and transfer.option.legs[0].departure_at.astimezone(LOCAL_TIME).date() < day.local_date
+    }
     for day in trip.days:
-        if day.local_date < trip.end_date:
+        if day.local_date < trip.end_date and day.local_date not in overnight_dates:
             stay = StaySummary.model_validate(day.overnight_stay) if day.overnight_stay else None
             if stay is not None and stay.nightly_estimate is not None:
                 price = stay.nightly_estimate.price
@@ -51,13 +65,24 @@ async def summarize_budget(db: AsyncSession, trip: Trip) -> TripBudgetSummary:
             else:
                 unknown_nights += 1
         if day.arrival_transfer is not None:
-            transfer = PlanTransfer.model_validate(day.arrival_transfer)
-            if transfer.option is not None and transfer.option.fare is not None:
+            transfer = transfers[day.id]
+            if (
+                transfer.option is not None
+                and transfer.option.fare is not None
+                and (transfer.option.data_status != "illustrative")
+            ):
                 fare = transfer.option.fare
                 category_amounts["intercity_transport"][fare.currency] += fare.amount
             else:
                 unknown_transfers += 1
-        unknown_activities += len(day.stops)
+        for stop in day.stops:
+            if stop.status == "skipped":
+                continue
+            if price_data := stop.place.get("price_range"):
+                price = PriceRange.model_validate(price_data)
+                category_amounts["activities"][price.currency] += price.max_amount
+            else:
+                unknown_activities += 1
 
     unknown_counts = {
         "lodging": unknown_nights,

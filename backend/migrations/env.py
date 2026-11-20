@@ -3,6 +3,7 @@ from sqlalchemy import create_engine, pool
 
 from samo.core.config import Settings
 from samo.modules.guests.models import GuestSession
+from samo.modules.guides.models import ContentCreation, Guide
 from samo.modules.places.models import Place
 from samo.modules.planning.models import PlanRequest
 from samo.modules.stays.models import StayListing
@@ -10,11 +11,14 @@ from samo.modules.trips.models import Trip
 
 database_url = Settings().database_url
 target_metadata = GuestSession.metadata
-assert all(model.metadata is target_metadata for model in (Place, StayListing, PlanRequest, Trip))
+assert all(
+    model.metadata is target_metadata
+    for model in (Place, StayListing, PlanRequest, Trip, Guide, ContentCreation)
+)
 
 
 def include_name(name, type_, _parent_names):
-    return type_ != "table" or name != "spatial_ref_sys"
+    return type_ != "table" or name not in {"spatial_ref_sys", "topology", "layer"}
 
 
 if context.is_offline_mode():

@@ -56,6 +56,7 @@ class TripContext(BaseModel):
     excluded_transport_modes: list[Preference] = Field(default_factory=list, max_length=20)
     dietary_preferences: list[Preference] = Field(default_factory=list, max_length=20)
     pace: Literal["relaxed", "moderate", "fast"] = "moderate"
+    personalization_enabled: bool = False
 
     @model_validator(mode="after")
     def validate_trip_length(self) -> Self:
@@ -75,3 +76,4 @@ class TripContext(BaseModel):
 
 class OnboardingInput(TripContext):
     nickname: str | None = Field(default=None, min_length=1, max_length=60)
+    clear_personalization_signals: bool = False

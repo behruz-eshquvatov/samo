@@ -352,6 +352,47 @@ def test_planning_uses_reviewed_hours_and_transfer_arrival(database_url, api_cli
                     )
                     assert outside.status_code == 404
                     assert outside.json()["code"] == "trip_day_not_found"
+                    runner.run(import_hours(settings, [reviewed_museum]))
+                    restored = client.patch(
+                        f"{trip_path}/stops/{stop_id}",
+                        headers=headers,
+                        json={
+                            "status": "planned",
+                            "expected_trip_version": skipped.json()["version"],
+                        },
+                    )
+                    assert restored.status_code == 200
+
+                    async def classify(_instruction, _data, schema):
+                        return schema(intent="delay", delay_minutes=120, affected_date=transfer_day)
+
+                    client.app.state.language_provider.complete = classify
+                    assistant = client.post(
+                        "/api/v1/assistant/messages",
+                        headers=headers,
+                        json={"text": "I'm two hours late", "trip_id": saved.json()["trip_id"]},
+                    )
+                    assert assistant.status_code == 200, assistant.text
+                    assert assistant.json()["requires_confirmation"]
+                    poll = assistant.json()["ui_actions"][0]["poll_url"]
+                    runner.run(run_worker(settings, once=True))
+                    proposal = client.get(poll, headers=headers).json()
+                    assert proposal["can_apply"], proposal
+                    expected_start = datetime.fromisoformat(visit["starts_at"]) + timedelta(hours=2)
+                    moved = proposal["changes"][0]["proposed"]["scheduled_visit"]
+                    assert datetime.fromisoformat(moved["starts_at"]) == expected_start
+                    unchanged = client.get(trip_path, headers=headers).json()
+                    assert unchanged["days"][1]["stops"][0]["scheduled_visit"] == visit
+                    applied = client.post(
+                        f"{poll}/apply",
+                        headers={**headers, "Idempotency-Key": "apply-delay"},
+                        json={"expected_trip_version": unchanged["version"]},
+                    )
+                    assert applied.status_code == 200, applied.text
+                    current = client.get(trip_path, headers=headers).json()
+                    assert current["version"] == unchanged["version"] + 1
+                    assert current["days"][1]["stops"][0]["scheduled_visit"] == moved
+                    assert current["days"][1]["arrival_transfer"] == transfer["arrival_transfer"]
         finally:
             for identifier, hours in originals:
                 db.execute(

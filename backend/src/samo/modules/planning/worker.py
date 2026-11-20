@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import logging
 
+import httpx
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -10,6 +11,7 @@ from samo.core.db import create_database_engine
 from samo.modules.planning.generator import generate_options
 from samo.modules.planning.queue import claim_next, finish_claim
 from samo.modules.planning.schemas import PlanInput
+from samo.modules.transport.directions import DirectionsProvider, OSRMDirections
 from samo.modules.transport.intercity import IntercityDirectory
 from samo.modules.transport.rail import TransportProvider
 from samo.modules.trips.replan_generator import generate_replan
@@ -19,7 +21,9 @@ logger = logging.getLogger(__name__)
 
 
 async def process_next_plan(
-    sessions: async_sessionmaker[AsyncSession], transport: TransportProvider
+    sessions: async_sessionmaker[AsyncSession],
+    transport: TransportProvider,
+    directions: DirectionsProvider | None = None,
 ) -> bool:
     async with sessions.begin() as db:
         claim = await claim_next(db)
@@ -29,8 +33,8 @@ async def process_next_plan(
     try:
         async with asyncio.timeout(45), sessions() as db:
             if claim.kind == "replan":
-                replan = ReplanJobInput.model_validate(claim.payload)
-                result = await generate_replan(db, claim.guest_id, replan)
+                replan = ReplanJobInput.from_payload(claim.payload)
+                result = await generate_replan(db, claim.guest_id, replan, transport, directions)
             else:
                 plan = PlanInput.model_validate(claim.payload)
                 result = await generate_options(db, transport, claim.request_id, plan)
@@ -54,17 +58,18 @@ async def run_worker(settings: Settings, *, once: bool) -> None:
     try:
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         transport = IntercityDirectory(settings)
-        if once:
-            await process_next_plan(sessions, transport)
-            return
-
-        while True:
-            try:
-                if await process_next_plan(sessions, transport):
-                    continue
-            except SQLAlchemyError as error:
-                logger.warning("Planning queue unavailable (%s)", type(error).__name__)
-            await asyncio.sleep(1)
+        async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
+            directions = OSRMDirections(client, settings)
+            if once:
+                await process_next_plan(sessions, transport, directions)
+                return
+            while True:
+                try:
+                    if await process_next_plan(sessions, transport, directions):
+                        continue
+                except SQLAlchemyError as error:
+                    logger.warning("Planning queue unavailable (%s)", type(error).__name__)
+                await asyncio.sleep(1)
     finally:
         await engine.dispose()
 

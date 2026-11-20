@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 from typing import Literal, Self
 from uuid import UUID
@@ -79,6 +79,8 @@ class StaySummary(BaseModel):
     website_url: AnyHttpUrl | None
     nightly_estimate: NightlyEstimate | None
     availability: Literal["unknown"] = "unknown"
+    check_in_time: time | None = None
+    check_out_time: time | None = None
 
 
 class StayDetail(StaySummary):

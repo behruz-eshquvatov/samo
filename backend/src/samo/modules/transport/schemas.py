@@ -2,7 +2,7 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field
 
 from samo.modules.guests.schemas import Money
 
@@ -64,6 +64,20 @@ class TransportOption(BaseModel):
     data_status: Literal["illustrative", "published_schedule", "recurring_schedule"]
     fare: Money | None = None
     availability: Literal["unknown"] = "unknown"
+
+    @computed_field
+    @property
+    def price_status(self) -> Literal["unknown", "estimated"]:
+        return "estimated" if self.fare is not None else "unknown"
+
+    @computed_field
+    @property
+    def duration_status(self) -> Literal["estimated", "scheduled"]:
+        return (
+            "scheduled"
+            if self.mode != "bus" and self.data_status != "illustrative"
+            else "estimated"
+        )
 
 
 class TransportResults(BaseModel):

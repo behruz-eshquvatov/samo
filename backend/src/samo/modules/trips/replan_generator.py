@@ -8,19 +8,34 @@ from samo.modules.places.hours import availability_on, fits_published_hours
 from samo.modules.places.schemas import PlaceFilters, PlaceSummary
 from samo.modules.places.service import browse_places
 from samo.modules.planning.schemas import PlanInput
-from samo.modules.trips.replan_schemas import ReplanChange, ReplanJobInput, ReplanPreview
+from samo.modules.transport.directions import DirectionsProvider
+from samo.modules.transport.rail import TransportProvider
+from samo.modules.trips.replan_schedule import build_result, revise_schedule
+from samo.modules.trips.replan_schemas import (
+    ReplanChange,
+    ReplanJobInput,
+    ReplanPreview,
+    SkippedReplan,
+)
 from samo.modules.trips.schemas import TripStopView
-from samo.modules.trips.service import get_trip, stop_view
+from samo.modules.trips.service import day_view, get_trip, stop_view
 
 UZBEKISTAN_TIME = ZoneInfo("Asia/Tashkent")
 
 
 async def generate_replan(
-    db: AsyncSession, guest_id: UUID, request: ReplanJobInput
+    db: AsyncSession,
+    guest_id: UUID,
+    job: ReplanJobInput,
+    transport: TransportProvider,
+    directions: DirectionsProvider | None = None,
 ) -> ReplanPreview:
-    trip = await get_trip(db, guest_id, request.trip_id)
+    trip = await get_trip(db, guest_id, job.trip_id)
+    request = job.request
     if trip.version != request.base_trip_version:
         return ReplanPreview(warnings=["trip_version_changed"])
+    if not isinstance(request, SkippedReplan):
+        return await revise_schedule(db, transport, trip, request, directions)
 
     plan = PlanInput.model_validate(trip.plan_input)
     all_stops = {stop.id for day in trip.days for stop in day.stops}
@@ -45,7 +60,11 @@ async def generate_replan(
                     unhandled.append(stop.id)
                 continue
             original = stop_view(stop)
-            if day.local_date < today or stop.id in locked or original.place.place_id in required:
+            if (
+                day.local_date < today
+                or {day.id, stop.id} & locked
+                or original.place.place_id in required
+            ):
                 unhandled.append(stop.id)
                 continue
             if day.destination_id not in catalog:
@@ -107,4 +126,24 @@ async def generate_replan(
         warnings.append("some_stops_could_not_be_replaced")
     if not changes and not unhandled:
         warnings.append("no_skipped_stops")
-    return ReplanPreview(changes=changes, warnings=warnings, unhandled_stop_ids=unhandled)
+    if not changes:
+        return ReplanPreview(warnings=warnings, unhandled_stop_ids=unhandled)
+    before = [day_view(day) for day in trip.days]
+    replacements = {change.previous.stop_id: change.proposed for change in changes}
+    after = [
+        day.model_copy(
+            update={"stops": [replacements.get(stop.stop_id, stop) for stop in day.stops]}
+        )
+        for day in before
+    ]
+    budget = trip.budget_settings
+    plan = PlanInput.model_validate(
+        {**plan.model_dump(), "budget": {"amount": budget.amount, "currency": budget.currency}}
+    )
+    result = build_result(trip, before, after, plan)
+    # Preserve legacy stop replacement validation and keep the new comparison in the response.
+    result.updated_input = None
+    result.changes = changes
+    result.unhandled_stop_ids = unhandled
+    result.warnings.extend(warnings)
+    return result
