@@ -2,9 +2,7 @@
 
 The FastAPI backend provides anonymous guest onboarding, place discovery, transport search, accommodation listings, and draft itineraries for Tashkent and Samarkand. Swagger UI shows the current API at `/docs`.
 
-See [External data to revisit](EXTERNAL_DATA.md) for postponed integrations and potential data partners.
-See the [Russian API guide](API_GUIDE_RU.md) for business endpoints,
-the [P0 audit](P0_AUDIT.md) for MVP design decisions, and the [P2 audit](P2_AUDIT.md) for partner SaaS and operations.
+The [API guide](API_GUIDE_RU.md) covers every operation in English with request and response examples.
 
 ## Run locally
 
@@ -160,7 +158,7 @@ Both endpoints are public. Clients can store the catalog for offline use and com
 
 ## Text assistant and translation
 
-Configure `SAMO_LANGUAGE_PROVIDER_URL` with the full Chat Completions endpoint of a trusted provider supporting JSON mode. Also set `SAMO_LANGUAGE_PROVIDER_MODEL` and `SAMO_LANGUAGE_PROVIDER_KEY`. Set rate limits at ingress and a provider spend cap before enabling text services. The API bounds prompt length, concurrent calls per worker, and upstream duration. The provider receives the supplied text and language hints. Samo does not store these turns.
+Configure `SAMO_LANGUAGE_PROVIDER_URL` with the full Chat Completions endpoint of a trusted provider supporting JSON mode. Also set `SAMO_LANGUAGE_PROVIDER_MODEL` and `SAMO_LANGUAGE_PROVIDER_KEY`. Set rate limits at ingress and a provider spend cap before enabling text services. The API bounds prompt length, concurrent calls per worker, and upstream duration. The provider receives the supplied text and language hints. Assistant chat turns are saved only when the guest explicitly opts in.
 
 - `POST /api/v1/assistant/messages` accepts `text`, optional `language` and `destination_id`. It classifies place discovery requests, searches the Samo catalog using approved filters, and returns catalog records and `open_place` actions. Other requests receive a clarification prompt.
 - `POST /api/v1/translations/turns` accepts `text`, `source_language` and `target_language` (`en`, `ru`, `uz`), and optional `context`. It rejects provider results that alter numeric spans. Both text endpoints require a guest token and return 503 when provider access is needed and unconfigured.
@@ -171,7 +169,9 @@ Run `python -m ruff check .` and `python -m pytest` using the project virtual en
 
 ## Routing architecture review
 
-See [ROUTING_AUDIT_RU.md](ROUTING_AUDIT_RU.md) for the repository audit, OSRM
-Route/Table/Trip/Nearest adapter, bounded scheduling, configuration, test evidence,
-OpenFreeMap decision and pending FlightAware integration. Current endpoint inventory is 113 business REST + one payment webhook + two health checks.
-See the routing section of [API_GUIDE_RU.md](API_GUIDE_RU.md) for concrete mobile examples.
+The backend uses OSRM for route geometry and travel-time matrices when configured.
+The [API guide](API_GUIDE_RU.md) explains map configuration, routing responses,
+and the administrator workflows for photos, tours, stations and place imports.
+
+Current inventory is 132 business REST operations, one payment webhook and two health
+checks. Run the planning worker to process both itinerary requests and queued place imports.

@@ -122,10 +122,12 @@ def pack_view(asset: MediaAsset) -> OfflinePack:
     )
 
 
-async def read_upload(request: Request) -> bytes:
+async def read_upload(request: Request, *, max_bytes: int | None = None) -> bytes:
     if request.headers.get("content-type", "").split(";")[0] != "application/octet-stream":
         raise ApiError(415, "unsupported_upload_type", "Send the file as application/octet-stream.")
     limit = request.app.state.settings.media_upload_max_bytes
+    if max_bytes is not None:
+        limit = min(limit, max_bytes)
     length = request.headers.get("content-length", "")
     if length.isascii() and length.isdecimal() and (len(length) > 12 or int(length) > limit):
         raise ApiError(413, "media_too_large", "File exceeds the configured size limit.")
@@ -162,13 +164,15 @@ def valid_audio(data: bytes, format: AudioFormat) -> bool:
     return len(data) >= 10 and (data[:3] == b"ID3" or (data[0] == 255 and data[1] & 0xE0 == 0xE0))
 
 
-def log_upload(db: Database, actor: str, asset_id: UUID, action: str) -> None:
+def log_upload(
+    db: Database, actor: str, asset_id: UUID, action: str, *, target_type: str = "media"
+) -> None:
     db.add(
         AuditLog(
             actor_id=actor,
             actor_type="staff",
             action=action,
-            target_type="media",
+            target_type=target_type,
             target_id=str(asset_id),
         )
     )

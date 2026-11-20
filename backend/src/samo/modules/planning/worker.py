@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from samo.core.config import Settings
 from samo.core.db import create_database_engine
+from samo.modules.places.imports import process_next_import
 from samo.modules.planning.generator import generate_options
 from samo.modules.planning.queue import claim_next, finish_claim
 from samo.modules.planning.schemas import PlanInput
@@ -63,11 +64,14 @@ async def run_worker(settings: Settings, *, once: bool) -> None:
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
             directions = OSRMDirections(client, settings)
             if once:
-                await process_next_plan(sessions, transport, directions)
+                if not await process_next_plan(sessions, transport, directions):
+                    await process_next_import(sessions)
                 return
             while True:
                 try:
-                    if await process_next_plan(sessions, transport, directions):
+                    plan_processed = await process_next_plan(sessions, transport, directions)
+                    import_processed = await process_next_import(sessions)
+                    if plan_processed or import_processed:
                         continue
                 except SQLAlchemyError as error:
                     logger.warning("Planning queue unavailable (%s)", type(error).__name__)
@@ -77,7 +81,9 @@ async def run_worker(settings: Settings, *, once: bool) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Process pending Samo plan requests.")
+    parser = argparse.ArgumentParser(
+        description="Process pending Samo planning and place import jobs."
+    )
     parser.add_argument(
         "--once", action="store_true", help="Process one available request and exit."
     )

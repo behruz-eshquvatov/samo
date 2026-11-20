@@ -43,13 +43,19 @@ from samo.modules.partners.models import (
 from samo.modules.partners.router import router as partner_router
 from samo.modules.partners.webhook import router as payment_webhook_router
 from samo.modules.phrasebook.router import router as phrasebook_router
+from samo.modules.places.imports import PlaceImport
+from samo.modules.places.imports import router as imports_router
 from samo.modules.places.local_router import router as place_local_router
 from samo.modules.places.models import Place, RecommendationEvent, SavedPlace
+from samo.modules.places.photos import PlacePhoto
+from samo.modules.places.photos import router as photos_router
 from samo.modules.places.recommendation_events import router as recommendation_events_router
 from samo.modules.places.recommendations import router as recommendations_router
 from samo.modules.places.router import router as places_router
 from samo.modules.planning.models import PlanRequest
 from samo.modules.planning.router import router as planning_router
+from samo.modules.platform.editorial_catalog import Experience, Station
+from samo.modules.platform.editorial_catalog import router as catalog_router
 from samo.modules.platform.router import router as platform_router
 from samo.modules.stays.models import StayListing
 from samo.modules.stays.nearby import router as stays_nearby_router
@@ -98,9 +104,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     api = APIRouter(prefix="/api/v1", responses=problem_responses(422, 500))
     api.include_router(platform_router)
+    api.include_router(catalog_router)
+    api.include_router(imports_router)
     api.include_router(guests_router)
     api.include_router(phrasebook_router)
     api.include_router(places_router)
+    api.include_router(photos_router)
     api.include_router(transport_router)
     api.include_router(stays_nearby_router)
     api.include_router(stays_router)
@@ -135,6 +144,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await db.execute(select(PushDevice.id).limit(0))
             await db.execute(select(MediaAsset.id).limit(0))
             await db.execute(select(Place.id).limit(0))
+            await db.execute(select(PlacePhoto.id).limit(0))
+            await db.execute(select(PlaceImport.id).limit(0))
+            await db.execute(select(Station.id).limit(0))
+            await db.execute(select(Experience.id).limit(0))
             await db.execute(select(SavedPlace.place_id).limit(0))
             await db.execute(select(StayListing.id).limit(0))
             await db.execute(select(PlanRequest.kind).limit(0))

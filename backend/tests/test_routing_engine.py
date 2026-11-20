@@ -367,7 +367,7 @@ def test_config_and_nearby_routing_contract(client):
         assert item["travel_time_status"] == "unavailable"
         assert item["travel_duration_s"] is None and item["distance_m"] >= 0
     schema = client.get("/openapi.json").json()
-    assert sum(len(v) for p, v in schema["paths"].items() if p.startswith("/api/v1/")) == 113
+    assert sum(len(v) for p, v in schema["paths"].items() if p.startswith("/api/v1/")) == 132
 
 
 def test_trip_heuristic_is_checked_against_hours_and_alternative_is_found():

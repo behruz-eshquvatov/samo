@@ -169,12 +169,7 @@ async def list_guides(
     return await content_page(Guide, db, published, cursor, limit)
 
 
-@router.post("/places", status_code=201, responses=problem_responses(401, 404))
-async def create_place(
-    payload: PlaceCreate, db: Database, admin: AuthenticatedAdmin, response: Response
-) -> PlaceDetail:
-    if payload.destination_id not in DESTINATIONS_BY_ID:
-        raise ApiError(404, "destination_not_found", "The destination was not found.")
+def add_place(db: Database, payload: PlaceCreate, admin: str, *, published: bool) -> UUID:
     place_id = uuid4()
     fields = payload.model_dump(mode="json", exclude={"coordinates", "destination_id"})
     coordinates = payload.coordinates
@@ -182,11 +177,22 @@ async def create_place(
         Place(
             id=place_id,
             destination_id=payload.destination_id,
+            published=published,
             location=WKTElement(f"POINT({coordinates.lon} {coordinates.lat})", srid=4326),
             **fields,
         )
     )
     db.add(ContentCreation(resource_type="place", resource_id=place_id, staff_id=admin))
+    return place_id
+
+
+@router.post("/places", status_code=201, responses=problem_responses(401, 404))
+async def create_place(
+    payload: PlaceCreate, db: Database, admin: AuthenticatedAdmin, response: Response
+) -> PlaceDetail:
+    if payload.destination_id not in DESTINATIONS_BY_ID:
+        raise ApiError(404, "destination_not_found", "The destination was not found.")
+    place_id = add_place(db, payload, admin, published=True)
     result = await place_details(db, place_id, "en")
     await db.commit()
     response.headers["Location"] = f"/api/v1/places/{place_id}"

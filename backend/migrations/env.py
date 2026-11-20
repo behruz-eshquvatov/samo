@@ -7,8 +7,11 @@ from samo.modules.guests.models import GuestSession
 from samo.modules.guides.media import MediaAsset
 from samo.modules.guides.models import ContentCreation, Guide
 from samo.modules.language.history import AssistantConversation
+from samo.modules.places.imports import PlaceImport
 from samo.modules.places.models import Place
+from samo.modules.places.photos import PlacePhoto
 from samo.modules.planning.models import PlanRequest
+from samo.modules.platform.editorial_catalog import Experience, Station
 from samo.modules.stays.models import StayListing
 from samo.modules.trips.models import Trip
 
@@ -24,6 +27,10 @@ assert all(
         Guide,
         ContentCreation,
         MediaAsset,
+        PlacePhoto,
+        PlaceImport,
+        Station,
+        Experience,
         AssistantConversation,
         PushDevice,
     )
