@@ -12,10 +12,9 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-COPY admin/backend/pyproject.toml /app/admin/backend/
+COPY admin/backend /app/admin/backend
 RUN pip install --no-cache-dir /app/admin/backend
 
-COPY admin/backend /app/admin/backend
 COPY --from=frontend-builder /build/dist /app/admin/frontend/dist
 
 WORKDIR /app/admin/backend
