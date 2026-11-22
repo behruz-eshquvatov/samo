@@ -70,3 +70,21 @@ def test_mascot_is_first_event_and_json_never_spoken(engine):
 def test_night_mode(engine):
     events, _ = run(collect(engine, "Hello", local_hour=22))
     assert all(e.time_of_day == "night" for e in events if e.type == "mascot")
+
+
+def test_mascot_json_inside_the_answer_is_never_spoken():
+    from samo_ai.chat.mascot import MascotLineParser
+
+    parser = MascotLineParser()
+    chunks = ["Palov ", "osh", ' {"emo', 'tion":"happy"}', " Xayr."]
+    spoken = "".join(parser.feed(c) for c in chunks) + parser.finish()
+    assert " ".join(spoken.split()) == "Palov osh Xayr."
+    assert parser.emotion == "happy"
+
+
+def test_unclosed_brace_at_end_of_stream_is_flushed():
+    from samo_ai.chat.mascot import MascotLineParser
+
+    parser = MascotLineParser()
+    spoken = parser.feed("Salom {x") + parser.finish()
+    assert spoken == "Salom {x"

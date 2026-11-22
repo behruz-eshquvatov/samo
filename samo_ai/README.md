@@ -20,8 +20,9 @@ samo_ai/.venv/Scripts/python -m pip install -r samo_ai/requirements.txt   # macO
 
 samo_ai/.venv/Scripts/python -m samo_ai.cli                                    # chat in the terminal
 samo_ai/.venv/Scripts/python -m samo_ai.cli --mode onboarding --lat 41.3111 --lng 69.2797
-samo_ai/.venv/Scripts/python -m pytest samo_ai/tests                           # 132 unit and scenario tests
+samo_ai/.venv/Scripts/python -m pytest samo_ai/tests                           # 139 unit and scenario tests
 samo_ai/.venv/Scripts/python -m samo_ai.eval                                   # 116 evaluation cases
+samo_ai/.venv/Scripts/python -m samo_ai.knowledge.import_xlsx "data_uzb_places/<workbook>.xlsx"   # rebuild Uzbek place files (`requirements-dev.txt` adds openpyxl)
 ```
 
 With no `.env` file every provider is `mock`: the LLM is a keyword-rule imitation, places come
@@ -135,8 +136,11 @@ the tool loop stops after 5 rounds.
 
 ## Before launch
 
-- **Knowledge base.** The 7 starter documents are marked `verified: false`. A person must check
-  every fact, add the remaining 20–30 places, then set `KB_REQUIRE_VERIFIED=true`.
+- **Knowledge base.** The workbook gives 151 places and 14 regions. Registon is covered by its hand-written
+  file, so 150 places are imported: 104 are verified against a source, 46 are not, and the
+  regions are not. The 7 starter documents (English and
+  Russian) are also `verified: false`. A person must check the rest, add coordinates and GPS
+  stories, then set `KB_REQUIRE_VERIFIED=true`. See [knowledge/docs/README.md](knowledge/docs/README.md).
 - **Partners.** `tools/data/partners.json` holds sample partners; load real ones from the backend.
 - **Provider details.** ASR/TTS endpoints follow the providers' public docs but were tested only
   against mocks. Verify each with a real key, and benchmark Uzbek speech on real bazaar recordings.

@@ -91,13 +91,14 @@ class MascotLineParser:
 
     def __init__(self) -> None:
         self._buffer = ""
+        self._held = ""  # an unclosed "{" in the spoken text, waiting for its "}"
         self.decided = False
         self.found = False
         self.emotion: Emotion | None = None
 
     def feed(self, chunk: str) -> str:
         if self.decided:
-            return chunk
+            return self._pass(chunk)
         self._buffer += chunk
         stripped = self._buffer.lstrip()
         if not stripped:
@@ -119,16 +120,44 @@ class MascotLineParser:
     def finish(self) -> str:
         """Flush anything still held back at the end of the stream."""
         if self.decided:
-            return ""
+            held, self._held = self._held, ""
+            return held
         stripped = self._buffer.lstrip()
         if stripped.startswith("{"):
             line, _, rest = stripped.partition("\n")
             self.emotion = parse_emotion(line)
-            return self._decide(found=True, rest=rest)
-        return self._decide(found=False, rest=self._buffer)
+            return self._decide(found=True, rest=rest) + self._take_held()
+        return self._decide(found=False, rest=self._buffer) + self._take_held()
+
+    def _take_held(self) -> str:
+        held, self._held = self._held, ""
+        return held
 
     def _decide(self, *, found: bool, rest: str) -> str:
         self.decided = True
         self.found = found
         self._buffer = ""
-        return rest
+        return self._pass(rest)
+
+    def _pass(self, text: str) -> str:
+        """Speakable text. A mascot JSON object the model puts inside the answer is removed too."""
+        data = self._held + text
+        self._held = ""
+        out = ""
+        while True:
+            start = data.find("{")
+            if start < 0:
+                return out + data
+            out += data[:start]
+            data = data[start:]
+            end = data.find("}")
+            if end < 0:
+                if len(data) > self.MAX_PROBE * 4:  # too long to be a mascot object: speak it
+                    return out + data
+                self._held = data
+                return out
+            segment, data = data[: end + 1], data[end + 1 :]
+            if '"emotion"' in segment:
+                self.emotion = parse_emotion(segment) or self.emotion
+            else:
+                out += segment

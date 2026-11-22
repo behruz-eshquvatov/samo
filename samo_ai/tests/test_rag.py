@@ -48,7 +48,9 @@ def test_tool_says_no_data(engine):
 
 
 def test_require_verified_skips_unverified_docs(settings):
-    assert KnowledgeBase.load(settings.knowledge_dir, require_verified=True).docs == []
+    docs = KnowledgeBase.load(settings.knowledge_dir, require_verified=True).docs
+    assert docs and all(doc.verified for doc in docs)
+    assert len(docs) < len(KnowledgeBase.load(settings.knowledge_dir).docs)
 
 
 def test_long_sections_are_chunked_with_overlap():

@@ -20,10 +20,10 @@ def nearby_story(kb: KnowledgeBase, lat: float, lng: float, heading: float | Non
     if found is None:
         return {"result": "no landmark nearby"}
     base_doc, distance = found
-    doc = kb.doc(base_doc.id, language) or base_doc
+    doc = kb.story_doc(base_doc.id, language)
+    if doc is None:
+        return {"result": "no story for this landmark", "landmark": base_doc.name}
     story = kb.story(doc)
-    if not story:
-        return {"result": "no verified story for this landmark", "landmark": doc.name}
     bearing = initial_bearing_deg(lat, lng, doc.lat, doc.lng)
     side = relative_side(bearing, heading if heading is not None else bearing)
     return {

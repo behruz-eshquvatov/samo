@@ -35,8 +35,8 @@ class KnowledgeDoc:
     id: str
     name: str
     city: str
-    lat: float
-    lng: float
+    lat: float | None  # None when the source has no coordinates
+    lng: float | None
     lang: str
     aliases: list[str]
     sources: list[str]
@@ -130,8 +130,8 @@ def parse_doc(path: Path) -> KnowledgeDoc:
         id=str(meta["id"]),
         name=str(meta["name"]),
         city=str(meta.get("city", "")),
-        lat=float(meta["lat"]),
-        lng=float(meta["lng"]),
+        lat=float(meta["lat"]) if meta.get("lat") is not None else None,
+        lng=float(meta["lng"]) if meta.get("lng") is not None else None,
         lang=str(meta.get("lang", "en")),
         aliases=[str(alias) for alias in meta.get("aliases", [])],
         sources=[str(source) for source in meta.get("sources", [])],
@@ -233,7 +233,7 @@ class KnowledgeBase:
         best: tuple[KnowledgeDoc, float] | None = None
         seen: set[str] = set()
         for doc in self.docs:
-            if doc.id in seen:
+            if doc.id in seen or doc.lat is None or doc.lng is None:
                 continue
             seen.add(doc.id)
             distance = haversine_m(lat, lng, doc.lat, doc.lng)
@@ -243,3 +243,12 @@ class KnowledgeBase:
 
     def story(self, doc: KnowledgeDoc) -> str | None:
         return doc.sections.get("Story")
+
+    def story_doc(self, doc_id: str, language: str) -> KnowledgeDoc | None:
+        """The doc whose `Story` is read aloud: the guest's language, then English, then any."""
+        matches = [doc for doc in self.docs if doc.id == doc_id and self.story(doc)]
+        for lang in (language, "en"):
+            for doc in matches:
+                if doc.lang == lang:
+                    return doc
+        return matches[0] if matches else None

@@ -43,7 +43,7 @@ _TEXT = {
         "places": "Near you I found {names}.",
         "no_places": "I couldn't find a matching place nearby. Want me to search a wider area?",
         "partner": "If you don't mind a {minutes}-minute walk, our partner {partner} {pitch}.",
-        "landmark": "{fact}",
+        "landmark": "{name}. {fact}",
         "no_data": "I don't have verified information about that yet, sorry.",
         "story": "{direction}: {story}",
         "no_story": "There's no monument with a verified story right next to you.",
@@ -62,7 +62,7 @@ _TEXT = {
         "places": "Рядом с вами я нашёл: {names}.",
         "no_places": "Подходящих мест рядом не нашлось. Поискать дальше?",
         "partner": "Если не против пройти {minutes} минут, наш партнёр {partner}: {pitch}.",
-        "landmark": "{fact}",
+        "landmark": "{name}. {fact}",
         "no_data": "Проверенной информации об этом у меня пока нет, извините.",
         "story": "{direction}: {story}",
         "no_story": "Рядом нет памятника с проверенной историей.",
@@ -81,7 +81,7 @@ _TEXT = {
         "places": "Yaqiningizda topdim: {names}.",
         "no_places": "Yaqin atrofda mos joy topilmadi. Kengroq qidiraymi?",
         "partner": "Agar {minutes} daqiqa yurishga qarshi bo'lmasangiz, hamkorimiz {partner}: {pitch}.",
-        "landmark": "{fact}",
+        "landmark": "{name}. {fact}",
         "no_data": "Bu haqida hozircha tasdiqlangan ma'lumotim yo'q, kechirasiz.",
         "story": "{direction}: {story}",
         "no_story": "Yoningizda tasdiqlangan hikoyali obida yo'q.",
@@ -240,7 +240,7 @@ class MockLLM:
                 chunks = result.get("chunks", [])
                 if chunks:
                     useful = True
-                    parts.append(t["landmark"].format(fact=_first_sentences(chunks[0]["text"])))
+                    parts.append(t["landmark"].format(name=result.get("landmark", ""), fact=_first_sentences(chunks[0]["text"])))
                 else:
                     parts.append(t["no_data"])
             elif name == "get_nearby_story":
