@@ -1,5 +1,4 @@
-[README.md](https://github.com/user-attachments/files/35228577/README.md)
-# 🧭 Samo — Silk Road Mobile Travel Companion & AI Voice Guide
+# 🧭 Safar — Silk Road Mobile Travel Companion & AI Voice Guide
 
 An AI-native mobile travel companion for exploring the historic Silk Road across Uzbekistan (Tashkent, Samarkand, Bukhara, Khiva). Featuring interactive voice storytelling with **Samo**, tailored multi-day itinerary generation, landmark discovery, and the real-time **Bazaar Mode** speech translator.
 
@@ -89,7 +88,7 @@ npx expo start -c
 ## 📁 Repository Structure
 
 ```
-Samo/
+safar/
 ├── mobile/                        # React Native / Expo application
 │   ├── app.json                   # Expo application config
 │   ├── package.json               # Scripts and dependencies
@@ -104,7 +103,7 @@ Samo/
 │   │   │   ├── audio/             # CircularShaderVoiceVisualizer, LiveAudioBars
 │   │   │   ├── common/            # AnimatedPressable, FadeTransition, SvgIcons
 │   │   │   ├── landmarks/         # LocationDetailsModal
-│   │   │   ├── mascot/            # SamoMascotAvatar
+│   │   │   ├── mascot/            # SafarMascotAvatar
 │   │   │   └── routes/            # YourRoutesPlanningView
 │   │   ├── context/               # React Context Providers
 │   │   │   ├── ThemeContext.tsx   # Light/dark & Kun/Oy theme provider
