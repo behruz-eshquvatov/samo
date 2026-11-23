@@ -1,0 +1,39 @@
+{
+  "_note": "Development fixture only. Coordinates are approximate and nothing here is verified. Food places are samples, not real businesses. Production uses PLACES_PROVIDER=samo_backend.",
+  "places": [
+    {"place_id": "smk-registan", "name": "Registan", "category": "landmark", "city": "Samarkand", "lat": 39.6547, "lng": 66.9758, "price_level": 2, "avg_price_uzs": 100000, "visit_minutes": 90, "tags": ["architecture", "madrasa", "history"]},
+    {"place_id": "smk-gur-emir", "name": "Gur-e-Amir Mausoleum", "category": "religious_site", "city": "Samarkand", "lat": 39.6484, "lng": 66.9690, "price_level": 1, "avg_price_uzs": 50000, "visit_minutes": 45, "tags": ["architecture", "mausoleum", "history"]},
+    {"place_id": "smk-shah-i-zinda", "name": "Shah-i-Zinda Necropolis", "category": "religious_site", "city": "Samarkand", "lat": 39.6629, "lng": 66.9877, "price_level": 1, "avg_price_uzs": 50000, "visit_minutes": 60, "tags": ["architecture", "mausoleum", "history"]},
+    {"place_id": "smk-bibi-khanym", "name": "Bibi-Khanym Mosque", "category": "religious_site", "city": "Samarkand", "lat": 39.6606, "lng": 66.9793, "price_level": 1, "avg_price_uzs": 50000, "visit_minutes": 45, "tags": ["architecture", "mosque", "history"]},
+    {"place_id": "smk-siyob-bazaar", "name": "Siyob Bazaar", "category": "market", "city": "Samarkand", "lat": 39.6620, "lng": 66.9810, "price_level": 1, "visit_minutes": 60, "tags": ["food", "bread", "souvenir", "bazaar"]},
+    {"place_id": "smk-ulugh-beg-observatory", "name": "Ulugh Beg Observatory", "category": "museum", "city": "Samarkand", "lat": 39.6747, "lng": 67.0058, "price_level": 1, "avg_price_uzs": 40000, "visit_minutes": 45, "tags": ["science", "history"]},
+    {"place_id": "smk-afrasiyab-museum", "name": "Afrasiyab Museum", "category": "museum", "city": "Samarkand", "lat": 39.6697, "lng": 66.9906, "price_level": 1, "avg_price_uzs": 40000, "visit_minutes": 60, "tags": ["history", "archaeology"]},
+    {"place_id": "smk-konigil-paper", "name": "Konigil Paper Workshop", "category": "landmark", "city": "Samarkand", "lat": 39.6997, "lng": 67.0410, "price_level": 1, "avg_price_uzs": 40000, "visit_minutes": 60, "tags": ["craft", "workshop"]},
+    {"place_id": "smk-sample-plov-1", "name": "Sample Plov House (Registan)", "category": "restaurant", "city": "Samarkand", "lat": 39.6531, "lng": 66.9741, "price_level": 1, "avg_price_uzs": 60000, "visit_minutes": 60, "tags": ["plov", "uzbek", "food"]},
+    {"place_id": "smk-sample-cafe-1", "name": "Sample Tea House (Siyob)", "category": "cafe", "city": "Samarkand", "lat": 39.6612, "lng": 66.9822, "price_level": 1, "avg_price_uzs": 35000, "visit_minutes": 45, "tags": ["tea", "samsa", "food"]},
+    {"place_id": "smk-sample-restaurant-2", "name": "Sample Garden Restaurant", "category": "restaurant", "city": "Samarkand", "lat": 39.6505, "lng": 66.9628, "price_level": 2, "avg_price_uzs": 120000, "visit_minutes": 75, "tags": ["shashlik", "uzbek", "food"]},
+
+    {"place_id": "tas-amir-timur-square", "name": "Amir Timur Square", "category": "landmark", "city": "Tashkent", "lat": 41.3111, "lng": 69.2797, "price_level": 1, "avg_price_uzs": 0, "visit_minutes": 30, "tags": ["park", "history"]},
+    {"place_id": "tas-chorsu-bazaar", "name": "Chorsu Bazaar", "category": "market", "city": "Tashkent", "lat": 41.3264, "lng": 69.2365, "price_level": 1, "visit_minutes": 75, "tags": ["food", "spices", "souvenir", "bazaar"]},
+    {"place_id": "tas-kukeldash", "name": "Kukeldash Madrasa", "category": "religious_site", "city": "Tashkent", "lat": 41.3247, "lng": 69.2389, "price_level": 1, "avg_price_uzs": 20000, "visit_minutes": 30, "tags": ["architecture", "madrasa", "history"]},
+    {"place_id": "tas-hazrati-imam", "name": "Hazrati Imam Complex", "category": "religious_site", "city": "Tashkent", "lat": 41.3385, "lng": 69.2408, "price_level": 1, "avg_price_uzs": 30000, "visit_minutes": 60, "tags": ["architecture", "mosque", "history"]},
+    {"place_id": "tas-history-museum", "name": "State Museum of History of Uzbekistan", "category": "museum", "city": "Tashkent", "lat": 41.3166, "lng": 69.2775, "price_level": 1, "avg_price_uzs": 40000, "visit_minutes": 75, "tags": ["history"]},
+    {"place_id": "tas-applied-arts-museum", "name": "Museum of Applied Arts", "category": "museum", "city": "Tashkent", "lat": 41.2945, "lng": 69.2645, "price_level": 1, "avg_price_uzs": 40000, "visit_minutes": 60, "tags": ["craft", "art"]},
+    {"place_id": "tas-navoi-theatre", "name": "Alisher Navoi Theatre", "category": "landmark", "city": "Tashkent", "lat": 41.3133, "lng": 69.2730, "price_level": 2, "visit_minutes": 30, "tags": ["architecture", "theatre"]},
+    {"place_id": "tas-metro-kosmonavtlar", "name": "Kosmonavtlar Metro Station", "category": "landmark", "city": "Tashkent", "lat": 41.3075, "lng": 69.2858, "price_level": 1, "avg_price_uzs": 2000, "visit_minutes": 20, "tags": ["architecture", "metro"]},
+    {"place_id": "tas-plov-centre", "name": "Central Asian Plov Centre", "category": "restaurant", "city": "Tashkent", "lat": 41.3412, "lng": 69.2872, "price_level": 1, "avg_price_uzs": 70000, "visit_minutes": 60, "tags": ["plov", "uzbek", "food"]},
+    {"place_id": "tas-sample-cafe-1", "name": "Sample Samsa Corner (Amir Timur)", "category": "cafe", "city": "Tashkent", "lat": 41.3122, "lng": 69.2808, "price_level": 1, "avg_price_uzs": 30000, "visit_minutes": 30, "tags": ["samsa", "tea", "food"]},
+    {"place_id": "tas-sample-restaurant-2", "name": "Sample Lagman House (Chorsu)", "category": "restaurant", "city": "Tashkent", "lat": 41.3255, "lng": 69.2372, "price_level": 1, "avg_price_uzs": 50000, "visit_minutes": 45, "tags": ["lagman", "uzbek", "food"]},
+    {"place_id": "tas-sample-park", "name": "Sample City Park", "category": "park", "city": "Tashkent", "lat": 41.3170, "lng": 69.2620, "price_level": 1, "avg_price_uzs": 0, "visit_minutes": 45, "tags": ["park", "relax"]},
+
+    {"place_id": "bkh-poi-kalyan", "name": "Po-i-Kalyan Complex", "category": "religious_site", "city": "Bukhara", "lat": 39.7759, "lng": 64.4155, "price_level": 1, "avg_price_uzs": 40000, "visit_minutes": 60, "tags": ["architecture", "minaret", "history"]},
+    {"place_id": "bkh-ark", "name": "Ark of Bukhara", "category": "landmark", "city": "Bukhara", "lat": 39.7779, "lng": 64.4102, "price_level": 1, "avg_price_uzs": 50000, "visit_minutes": 60, "tags": ["fortress", "history"]},
+    {"place_id": "bkh-lyabi-hauz", "name": "Lyabi-Hauz", "category": "landmark", "city": "Bukhara", "lat": 39.7737, "lng": 64.4214, "price_level": 1, "avg_price_uzs": 0, "visit_minutes": 45, "tags": ["square", "history"]},
+    {"place_id": "bkh-sample-chaikhana", "name": "Sample Chaikhana (Lyabi-Hauz)", "category": "restaurant", "city": "Bukhara", "lat": 39.7741, "lng": 64.4221, "price_level": 1, "avg_price_uzs": 60000, "visit_minutes": 60, "tags": ["plov", "tea", "food"]},
+
+    {"place_id": "khv-itchan-kala", "name": "Itchan Kala", "category": "landmark", "city": "Khiva", "lat": 41.3783, "lng": 60.3639, "price_level": 2, "avg_price_uzs": 150000, "visit_minutes": 120, "tags": ["fortress", "history"]},
+    {"place_id": "khv-kalta-minor", "name": "Kalta Minor Minaret", "category": "landmark", "city": "Khiva", "lat": 41.3790, "lng": 60.3590, "price_level": 1, "visit_minutes": 20, "tags": ["minaret", "architecture"]},
+
+    {"place_id": "test-outside-almaty", "name": "Test Place Outside Uzbekistan", "category": "restaurant", "city": "Almaty", "country": "KZ", "address": "Almaty, Kazakhstan", "lat": 43.2389, "lng": 76.8897, "price_level": 1, "tags": ["food"]}
+  ]
+}

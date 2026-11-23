@@ -1,0 +1,3 @@
+# Only for importing the places workbook: python -m samo_ai.knowledge.import_xlsx <file.xlsx>
+-r requirements.txt
+openpyxl>=3.1
