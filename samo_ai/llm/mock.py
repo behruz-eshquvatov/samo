@@ -269,7 +269,9 @@ class MockLLM:
         key = normalize_apostrophes(text).strip().lower()
         if to_uzbek:
             return _PHRASES_UZ.get(key, f"[uz] {text}")
-        return _PHRASES_FROM_UZ.get(key, f"[{re.search(r'Target language: (\w+)', system).group(1)}] {text}")
+        match = re.search(r"Target language: (\w+)", system)
+        target_code = match.group(1) if match else "en"
+        return _PHRASES_FROM_UZ.get(key, f"[{target_code}] {text}")
 
     async def complete_json(self, *, system: str, user: str, schema: dict, model: str) -> JsonResult:
         likes, dislikes = split_preferences(user)
