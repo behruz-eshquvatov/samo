@@ -417,11 +417,13 @@ function MainApp() {
         }}
         style={[
           styles.devFloatingBtn,
-          { top: Math.max(insets.top, Platform.OS === 'android' ? 24 : 12) + 8 },
+          route === '/app'
+            ? { bottom: 72 + insets.bottom, left: 14, right: undefined }
+            : { top: Math.max(insets.top, Platform.OS === 'android' ? 24 : 12) + 8, right: 14 },
         ]}
       >
         <Text style={styles.devFloatingBtnText}>
-          {route === '/app' ? '⚡ /app (Tap: Onboarding)' : '⚡ Go to /app'}
+          {route === '/app' ? '⚡ Dev: Onboarding' : '⚡ Go to /app'}
         </Text>
       </Pressable>
     </View>

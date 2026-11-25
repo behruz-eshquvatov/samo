@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,9 @@ import {
   Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Location from 'expo-location';
+import * as Speech from 'expo-speech';
+import { setAudioModeAsync } from 'expo-audio';
 import { Colors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -57,6 +60,12 @@ export const ExploreScreen: React.FC = () => {
   const [activeStoryDetail, setActiveStoryDetail] = useState<PlaceDetail | null>(null);
   const [storyElapsedSec, setStoryElapsedSec] = useState(0);
   const [storyTotalSec, setStoryTotalSec] = useState(0);
+  const activeNarrationTextRef = useRef<string>('');
+  const speechSessionRef = useRef<number>(0);
+
+  // User Live GPS Location State
+  const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
+  const [recenterNonce, setRecenterNonce] = useState(0);
 
   // API State
   const [destinations, setDestinations] = useState<Destination[]>([]);
@@ -66,6 +75,57 @@ export const ExploreScreen: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   const topOffset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44) + 8;
+
+  // Watch user's current GPS location on the map
+  useEffect(() => {
+    let isMounted = true;
+    let subscription: Location.LocationSubscription | null = null;
+
+    async function initLocation() {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') return;
+
+        const current = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        if (isMounted) {
+          setUserLocation({
+            lat: current.coords.latitude,
+            lon: current.coords.longitude,
+          });
+        }
+
+        subscription = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.Balanced,
+            distanceInterval: 10,
+            timeInterval: 5000,
+          },
+          (loc) => {
+            if (isMounted) {
+              setUserLocation({
+                lat: loc.coords.latitude,
+                lon: loc.coords.longitude,
+              });
+            }
+          }
+        );
+      } catch (err) {
+        console.warn('Location tracking unavailable:', err);
+      }
+    }
+
+    initLocation();
+
+    return () => {
+      isMounted = false;
+      if (subscription) {
+        subscription.remove();
+      }
+      Speech.stop().catch(() => {});
+    };
+  }, []);
 
   // Load destinations and initial places
   useEffect(() => {
@@ -160,38 +220,110 @@ export const ExploreScreen: React.FC = () => {
     setSelectedLandmarkId(null);
   };
 
+  const speakText = async (text: string, sessionId: number) => {
+    try {
+      await setAudioModeAsync({
+        allowsRecording: false,
+        playsInSilentMode: true,
+      }).catch(() => {});
+
+      await Speech.stop().catch(() => {});
+      if (speechSessionRef.current !== sessionId) return;
+
+      Speech.speak(text, {
+        language: 'en-US',
+        rate: 0.96,
+        pitch: 1.0,
+        onDone: () => {
+          if (speechSessionRef.current === sessionId) {
+            setIsSpeaking(false);
+            setIsPaused(false);
+            setStoryElapsedSec(0);
+          }
+        },
+        onError: () => {
+          if (speechSessionRef.current === sessionId) {
+            setIsSpeaking(false);
+            setIsPaused(false);
+          }
+        },
+      });
+    } catch (e) {
+      console.warn('Speech playback failed:', e);
+    }
+  };
+
   // Trigger voice narration for a place using real backend API data
   const startVoiceNarration = async (place: PlaceSummary) => {
+    const sessionId = ++speechSessionRef.current;
     setActiveStoryPlace(place);
+    setActiveStoryDetail(null);
     setIsSpeaking(true);
     setIsPaused(false);
     setStoryElapsedSec(0);
 
-    // Initial estimation: travel duration or 105s default
-    let totalSec = place.travel_duration_s ? Math.max(45, Math.min(300, place.travel_duration_s)) : 105;
-    setStoryTotalSec(totalSec);
+    const cityName = selectedDestination?.names?.en || 'Uzbekistan';
+    const categoryLabel = place.category.replace('_', ' ');
+    let narrationText = `Welcome to ${place.name}, a ${categoryLabel} in ${cityName}.`;
+    activeNarrationTextRef.current = narrationText;
+
+    // Initial estimation
+    const initialWords = narrationText.split(/\s+/).filter(Boolean).length;
+    setStoryTotalSec(Math.max(8, Math.round(initialWords / 2.3)));
 
     try {
       const detail = await SamoApi.getPlaceDetail(place.place_id);
+      if (speechSessionRef.current !== sessionId) return;
+
       if (detail) {
         setActiveStoryDetail(detail);
         if (detail.description) {
-          const words = detail.description.split(/\s+/).filter(Boolean).length;
-          const calculatedSec = Math.max(40, Math.min(240, Math.round(words * 2.2 + 25)));
-          setStoryTotalSec(calculatedSec);
+          narrationText = `${detail.name}. ${detail.description}`;
+          if (detail.opening_hours?.opens_at && detail.opening_hours?.closes_at) {
+            narrationText += ` Open from ${detail.opening_hours.opens_at.slice(0, 5)} to ${detail.opening_hours.closes_at.slice(0, 5)}.`;
+          }
+          activeNarrationTextRef.current = narrationText;
         }
       }
     } catch (e) {
-      // Fallback gracefully
+      // Fallback gracefully to summary narrationText
+    }
+
+    if (speechSessionRef.current !== sessionId) return;
+    const words = activeNarrationTextRef.current.split(/\s+/).filter(Boolean).length;
+    setStoryTotalSec(Math.max(8, Math.round(words / 2.3)));
+    speakText(activeNarrationTextRef.current, sessionId);
+  };
+
+  const togglePauseNarration = async () => {
+    if (!isSpeaking) return;
+    if (!isPaused) {
+      setIsPaused(true);
+      if (Platform.OS === 'android') {
+        await Speech.stop().catch(() => {});
+      } else {
+        await Speech.pause().catch(() => {});
+      }
+    } else {
+      setIsPaused(false);
+      if (Platform.OS === 'android') {
+        const sessionId = ++speechSessionRef.current;
+        speakText(activeNarrationTextRef.current, sessionId);
+      } else {
+        await Speech.resume().catch(() => {});
+      }
     }
   };
 
   const stopVoiceNarration = () => {
+    speechSessionRef.current += 1;
+    Speech.stop().catch(() => {});
     setIsSpeaking(false);
     setIsPaused(false);
     setStoryElapsedSec(0);
     setActiveStoryPlace(null);
     setActiveStoryDetail(null);
+    activeNarrationTextRef.current = '';
   };
 
   // Live second-by-second countdown for talking duration
@@ -199,14 +331,7 @@ export const ExploreScreen: React.FC = () => {
     let timer: any = null;
     if (isSpeaking && !isPaused) {
       timer = setInterval(() => {
-        setStoryElapsedSec((prev) => {
-          if (prev + 1 >= storyTotalSec) {
-            setIsSpeaking(false);
-            setIsPaused(false);
-            return 0;
-          }
-          return prev + 1;
-        });
+        setStoryElapsedSec((prev) => (prev + 1 < storyTotalSec ? prev + 1 : prev));
       }, 1000);
     }
     return () => {
@@ -239,108 +364,15 @@ export const ExploreScreen: React.FC = () => {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* =========================================
-          1. TOP FLOATING STATUS, THEME & CITY TOGGLE
-      ========================================= */}
-      <View
-        style={[
-          styles.topCard,
-          {
-            top: topOffset,
-            backgroundColor: isNight ? '#121215' : '#FFFFFF',
-            borderColor: colors.border,
-            borderWidth: 1,
-          },
-        ]}
-      >
-        <AnimatedPressable
-          onPress={toggleDestination}
-          activeScale={0.97}
-          style={styles.weatherLeft}
-        >
-          <AnimatedPressable
-            onPress={toggleTheme}
-            style={[styles.sunIconWrapper, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}
-          >
-            {isNight ? (
-              <MoonIcon size={20} color={colors.secondary} />
-            ) : (
-              <SunIcon size={20} color={colors.tertiary} />
-            )}
-          </AnimatedPressable>
-          <View>
-            <View style={styles.cityRow}>
-              <Text style={[styles.cityTitle, { color: colors.onSurface }]}>
-                {selectedDestination?.names?.en || 'Tashkent'}
-              </Text>
-              <View style={[styles.themeTag, { backgroundColor: isNight ? '#27272A' : '#F4F4F5', borderColor: colors.border }]}>
-                <Text style={[styles.themeTagText, { color: colors.textSecondary }]}>
-                  {destinations.length > 1 ? 'Switch City' : isNight ? 'Oy · Night' : 'Kun · Day'}
-                </Text>
-              </View>
-            </View>
-            <Text style={[styles.weatherSubtitle, { color: colors.onSurfaceVariant }]}>
-              {selectedDestination?.slug === 'samarkand' ? '24°C clear · Silk Road Oasis' : '31°C sunny · Capital City'}
-            </Text>
-          </View>
-        </AnimatedPressable>
-
-        <View style={styles.budgetRight}>
-          <Text style={[styles.budgetAmount, { color: colors.success }]}>
-            {places.length} Places Live
-          </Text>
-          <View style={[styles.progressBarBg, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}>
-            <View style={[styles.progressBarFill, { width: 52, backgroundColor: colors.success }]} />
-          </View>
-        </View>
-      </View>
-
-      {/* =========================================
-          2. CATEGORY FILTER CHIPS ROW
-      ========================================= */}
-      <View style={[styles.categoryRow, { top: topOffset + 68 }]}>
-        {(['All', 'See', 'Eat', 'Shop'] as const).map((cat) => {
-          const isActive = activeCategory === cat;
-          return (
-            <AnimatedPressable
-              key={cat}
-              onPress={() => setActiveCategory(cat)}
-              activeScale={0.92}
-              style={[
-                styles.categoryPill,
-                isActive
-                  ? [styles.categoryPillActive, { backgroundColor: isNight ? '#FAFAFA' : '#09090B', borderColor: isNight ? '#FAFAFA' : '#09090B' }]
-                  : [
-                      styles.categoryPillInactive,
-                      {
-                        backgroundColor: isNight ? '#121215' : '#FFFFFF',
-                        borderColor: colors.border,
-                      },
-                    ],
-              ]}
-            >
-              <Text
-                style={[
-                  styles.categoryText,
-                  isActive
-                    ? [styles.categoryTextActive, { color: isNight ? '#09090B' : '#FAFAFA' }]
-                    : [styles.categoryTextInactive, { color: colors.onSurfaceVariant }],
-                ]}
-              >
-                {cat}
-              </Text>
-            </AnimatedPressable>
-          );
-        })}
-      </View>
-
-      {/* =========================================
-          3. FULL INTERACTIVE & NAVIGABLE MAP CANVAS
+          1. FULL INTERACTIVE & NAVIGABLE MAP CANVAS
       ========================================= */}
       <View style={styles.mapArea}>
         <NavigableMapView
           places={places}
           selectedPlaceId={selectedLandmarkId}
           centerCoordinates={mapCenter}
+          userLocation={userLocation}
+          recenterNonce={recenterNonce}
           isNight={isNight}
           onSelectPlace={(placeId: string) => {
             setSelectedLandmarkId(placeId);
@@ -359,9 +391,122 @@ export const ExploreScreen: React.FC = () => {
           </View>
         )}
 
+        {/* Recenter to User's Current GPS Location Button */}
+        {userLocation && (
+          <AnimatedPressable
+            onPress={() => setRecenterNonce((n) => n + 1)}
+            activeScale={0.9}
+            style={[
+              styles.locateMeBtn,
+              {
+                bottom: isSpeaking ? 104 : 20,
+                backgroundColor: isNight ? '#121215' : '#FFFFFF',
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.locateMeIcon, { color: '#2563EB' }]}>⌖</Text>
+          </AnimatedPressable>
+        )}
+      </View>
+
+      {/* =========================================
+          2. UNIFIED TOP OVERLAY (NO OVERLAP)
+      ========================================= */}
+      <View pointerEvents="box-none" style={[styles.topOverlay, { top: topOffset }]}>
+        {/* Top Floating Status, Theme & City Toggle */}
+        <View
+          style={[
+            styles.topCard,
+            {
+              backgroundColor: isNight ? '#121215' : '#FFFFFF',
+              borderColor: colors.border,
+              borderWidth: 1,
+            },
+          ]}
+        >
+          <AnimatedPressable
+            onPress={toggleDestination}
+            activeScale={0.97}
+            style={styles.weatherLeft}
+          >
+            <AnimatedPressable
+              onPress={toggleTheme}
+              style={[styles.sunIconWrapper, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}
+            >
+              {isNight ? (
+                <MoonIcon size={20} color={colors.secondary} />
+              ) : (
+                <SunIcon size={20} color={colors.tertiary} />
+              )}
+            </AnimatedPressable>
+            <View>
+              <View style={styles.cityRow}>
+                <Text style={[styles.cityTitle, { color: colors.onSurface }]}>
+                  {selectedDestination?.names?.en || 'Tashkent'}
+                </Text>
+                <View style={[styles.themeTag, { backgroundColor: isNight ? '#27272A' : '#F4F4F5', borderColor: colors.border }]}>
+                  <Text style={[styles.themeTagText, { color: colors.textSecondary }]}>
+                    {destinations.length > 1 ? 'Switch City' : isNight ? 'Oy · Night' : 'Kun · Day'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={[styles.weatherSubtitle, { color: colors.onSurfaceVariant }]}>
+                {selectedDestination?.slug === 'samarkand' ? '24°C clear · Silk Road Oasis' : '31°C sunny · Capital City'}
+              </Text>
+            </View>
+          </AnimatedPressable>
+
+          <View style={styles.budgetRight}>
+            <Text style={[styles.budgetAmount, { color: colors.success }]}>
+              {places.length} Places Live
+            </Text>
+            <View style={[styles.progressBarBg, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}>
+              <View style={[styles.progressBarFill, { width: 52, backgroundColor: colors.success }]} />
+            </View>
+          </View>
+        </View>
+
+        {/* Category Filter Chips Row */}
+        <View style={styles.categoryRow}>
+          {(['All', 'See', 'Eat', 'Shop'] as const).map((cat) => {
+            const isActive = activeCategory === cat;
+            return (
+              <AnimatedPressable
+                key={cat}
+                onPress={() => setActiveCategory(cat)}
+                activeScale={0.92}
+                style={[
+                  styles.categoryPill,
+                  isActive
+                    ? [styles.categoryPillActive, { backgroundColor: isNight ? '#FAFAFA' : '#09090B', borderColor: isNight ? '#FAFAFA' : '#09090B' }]
+                    : [
+                        styles.categoryPillInactive,
+                        {
+                          backgroundColor: isNight ? '#121215' : '#FFFFFF',
+                          borderColor: colors.border,
+                        },
+                      ],
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.categoryText,
+                    isActive
+                      ? [styles.categoryTextActive, { color: isNight ? '#09090B' : '#FAFAFA' }]
+                      : [styles.categoryTextInactive, { color: colors.onSurfaceVariant }],
+                  ]}
+                >
+                  {cat}
+                </Text>
+              </AnimatedPressable>
+            );
+          })}
+        </View>
+
         {/* Floating Route Guidance: Look Ahead */}
         {activeFocusPlace && (
-          <View style={[styles.lookAheadCard, { backgroundColor: colors.bgSurface }]}>
+          <View style={[styles.lookAheadCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
             <AnimatedPressable
               onPress={() => setSelectedLandmarkId(activeFocusPlace.place_id)}
               activeScale={0.97}
@@ -375,7 +520,7 @@ export const ExploreScreen: React.FC = () => {
                   {activeFocusPlace.name}
                 </Text>
                 <Text style={[styles.lookAheadSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {activeFocusPlace.category.toUpperCase()} · Tap to inspect details
+                  {activeFocusPlace.category.replace('_', ' ').toUpperCase()} · Tap to inspect
                 </Text>
               </View>
             </AnimatedPressable>
@@ -384,7 +529,7 @@ export const ExploreScreen: React.FC = () => {
             <AnimatedPressable
               onPress={() => {
                 if (isSpeaking && activeStoryPlace?.place_id === activeFocusPlace.place_id) {
-                  setIsPaused(!isPaused);
+                  togglePauseNarration();
                 } else {
                   startVoiceNarration(activeFocusPlace);
                 }
@@ -466,7 +611,7 @@ export const ExploreScreen: React.FC = () => {
 
           <View style={styles.audioRightControls}>
             <AnimatedPressable
-              onPress={() => setIsPaused(!isPaused)}
+              onPress={togglePauseNarration}
               activeScale={0.9}
               style={[styles.pauseCircleBtn, { backgroundColor: colors.brandPrimary }]}
             >
@@ -539,11 +684,14 @@ const styles = StyleSheet.create({
   },
 
   // Top Status Card (shadcn style)
-  topCard: {
+  topOverlay: {
     position: 'absolute',
     left: 16,
     right: 16,
     zIndex: 20,
+    gap: 8,
+  },
+  topCard: {
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -614,10 +762,6 @@ const styles = StyleSheet.create({
 
   // Category Filter Row
   categoryRow: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    zIndex: 20,
     flexDirection: 'row',
     gap: 8,
   },
@@ -655,10 +799,6 @@ const styles = StyleSheet.create({
 
   // Look Ahead Guidance Card
   lookAheadCard: {
-    position: 'absolute',
-    top: 130,
-    left: 16,
-    right: 16,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E4E4E7',
@@ -671,7 +811,27 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 4,
     elevation: 3,
-    zIndex: 10,
+  },
+  locateMeBtn: {
+    position: 'absolute',
+    right: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 5,
+    zIndex: 25,
+  },
+  locateMeIcon: {
+    fontSize: 22,
+    fontWeight: '700',
+    lineHeight: 24,
   },
   directionArrowCircle: {
     width: 28,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,8 @@ import {
   StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Speech from 'expo-speech';
+import { setAudioModeAsync } from 'expo-audio';
 import Svg, { Path, Rect, Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Colors } from '../../theme/colors';
 import { useTheme } from '../../context/ThemeContext';
@@ -62,10 +64,41 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [isAudioStoryExpanded, setIsAudioStoryExpanded] = useState(false);
 
+  useEffect(() => {
+    if (!visible) {
+      setIsPlayingAudio(false);
+      Speech.stop().catch(() => {});
+    }
+    return () => {
+      Speech.stop().catch(() => {});
+    };
+  }, [visible]);
+
   if (!visible || !landmarkId) return null;
 
   const landmark = getLandmarkById(landmarkId);
   if (!landmark) return null;
+
+  const handleToggleStoryAudio = async () => {
+    if (isPlayingAudio) {
+      setIsPlayingAudio(false);
+      await Speech.stop().catch(() => {});
+    } else {
+      setIsPlayingAudio(true);
+      await setAudioModeAsync({
+        allowsRecording: false,
+        playsInSilentMode: true,
+      }).catch(() => {});
+      await Speech.stop().catch(() => {});
+      const storyText = `${landmark.samoStory.title}. ${landmark.samoStory.audioExcerpt} ${landmark.samoStory.keyTakeaway}`;
+      Speech.speak(storyText, {
+        language: 'en-US',
+        rate: 0.96,
+        onDone: () => setIsPlayingAudio(false),
+        onError: () => setIsPlayingAudio(false),
+      });
+    }
+  };
 
   const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44);
 
@@ -394,7 +427,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
               </View>
 
               <AnimatedPressable
-                onPress={() => setIsPlayingAudio(!isPlayingAudio)}
+                onPress={handleToggleStoryAudio}
                 activeScale={0.92}
                 style={[styles.audioPlayBtn, { backgroundColor: colors.brandPrimary }]}
               >

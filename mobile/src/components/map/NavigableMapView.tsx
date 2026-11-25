@@ -7,6 +7,8 @@ interface NavigableMapViewProps {
   places: PlaceSummary[];
   selectedPlaceId: string | null;
   centerCoordinates: { lat: number; lon: number };
+  userLocation?: { lat: number; lon: number } | null;
+  recenterNonce?: number;
   isNight: boolean;
   onSelectPlace: (placeId: string) => void;
 }
@@ -15,10 +17,13 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
   places,
   selectedPlaceId,
   centerCoordinates,
+  userLocation = null,
+  recenterNonce = 0,
   isNight,
   onSelectPlace,
 }) => {
   const webViewRef = useRef<any>(null);
+  const iframeRef = useRef<any>(null);
 
   // OpenFreeMap vector styles:
   // Bright / Liberty for day, Dark for night (100% free, unlimited, no API key required)
@@ -124,6 +129,37 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
       text-align: center;
       cursor: pointer;
     }
+
+    /* User Live GPS Location Marker */
+    .user-location-marker {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .user-location-pulse {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, 0.28);
+      animation: gpsPulse 2s ease-out infinite;
+    }
+    .user-location-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #2563EB;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.5);
+      z-index: 2;
+    }
+    @keyframes gpsPulse {
+      0% { transform: scale(0.7); opacity: 0.9; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
   </style>
 </head>
 <body>
@@ -194,6 +230,50 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
       }
     });
 
+    // Live User Location Marker
+    let userMarker = null;
+    window.updateUserLocation = function(lat, lon) {
+      if (typeof map === 'undefined') return;
+      if (!userMarker) {
+        const uEl = document.createElement('div');
+        uEl.className = 'user-location-marker';
+        uEl.innerHTML = '<div class="user-location-pulse"></div><div class="user-location-dot"></div>';
+        userMarker = new maplibregl.Marker({ element: uEl })
+          .setLngLat([lon, lat])
+          .addTo(map);
+      } else {
+        userMarker.setLngLat([lon, lat]);
+      }
+    };
+
+    window.flyToLocation = function(lat, lon) {
+      if (typeof map !== 'undefined' && map.flyTo) {
+        map.flyTo({
+          center: [lon, lat],
+          zoom: 15.2,
+          speed: 1.2,
+          curve: 1.4,
+          essential: true
+        });
+      }
+    };
+
+    const initialUserLoc = ${JSON.stringify(userLocation)};
+    if (initialUserLoc && typeof initialUserLoc.lat === 'number' && typeof initialUserLoc.lon === 'number') {
+      window.updateUserLocation(initialUserLoc.lat, initialUserLoc.lon);
+    }
+
+    window.addEventListener('message', function(e) {
+      try {
+        const msg = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+        if (msg && msg.type === 'UPDATE_USER_LOCATION') {
+          window.updateUserLocation(msg.lat, msg.lon);
+        } else if (msg && msg.type === 'FLY_TO_USER') {
+          window.flyToLocation(msg.lat, msg.lon);
+        }
+      } catch (err) {}
+    });
+
     window.handleMarkerClick = function(id) {
       if (window.ReactNativeWebView) {
         window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SELECT_PLACE', placeId: id }));
@@ -221,6 +301,36 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
       return () => window.removeEventListener('message', handleWebMessage);
     }
   }, [onSelectPlace]);
+
+  // Update user GPS marker without reloading the map
+  useEffect(() => {
+    if (!userLocation) return;
+    if (Platform.OS === 'web') {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ type: 'UPDATE_USER_LOCATION', lat: userLocation.lat, lon: userLocation.lon }),
+        '*'
+      );
+    } else if (webViewRef.current) {
+      webViewRef.current.injectJavaScript(
+        `if (window.updateUserLocation) { window.updateUserLocation(${userLocation.lat}, ${userLocation.lon}); } true;`
+      );
+    }
+  }, [userLocation?.lat, userLocation?.lon]);
+
+  // Fly to user's current location when recenter button is pressed
+  useEffect(() => {
+    if (!recenterNonce || !userLocation) return;
+    if (Platform.OS === 'web') {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ type: 'FLY_TO_USER', lat: userLocation.lat, lon: userLocation.lon }),
+        '*'
+      );
+    } else if (webViewRef.current) {
+      webViewRef.current.injectJavaScript(
+        `if (window.flyToLocation) { window.flyToLocation(${userLocation.lat}, ${userLocation.lon}); } true;`
+      );
+    }
+  }, [recenterNonce]);
 
   // Fly smoothly to new coordinates when city or landmark changes
   useEffect(() => {
@@ -255,6 +365,7 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
     return (
       <View style={styles.container}>
         <iframe
+          ref={iframeRef}
           title="MapLibre OpenFreeMap"
           srcDoc={htmlContent}
           style={{ width: '100%', height: '100%', border: 'none' } as any}
