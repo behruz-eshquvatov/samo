@@ -126,7 +126,8 @@ function MainApp() {
 
   const activeLang = LANGUAGES.find((l) => l.code === selectedLangCode) || LANGUAGES[1];
 
-  if (route === '/language') {
+  const renderRouteContent = () => {
+    if (route === '/language') {
     return (
       <LanguageScreen
         selectedLangCode={selectedLangCode}
@@ -398,6 +399,33 @@ function MainApp() {
       </Modal>
     </View>
   );
+};
+
+  return (
+    <View style={{ flex: 1 }}>
+      {renderRouteContent()}
+
+      {/* Temporary Floating Dev Button for Debugging */}
+      <Pressable
+        onPress={() => {
+          if (route === '/app') {
+            navigate('/language');
+          } else {
+            completeOnboarding();
+            navigate('/app');
+          }
+        }}
+        style={[
+          styles.devFloatingBtn,
+          { top: Math.max(insets.top, Platform.OS === 'android' ? 24 : 12) + 8 },
+        ]}
+      >
+        <Text style={styles.devFloatingBtnText}>
+          {route === '/app' ? '⚡ /app (Tap: Onboarding)' : '⚡ Go to /app'}
+        </Text>
+      </Pressable>
+    </View>
+  );
 }
 
 export default function App() {
@@ -528,5 +556,30 @@ const styles = StyleSheet.create({
     height: 5,
     borderRadius: 999,
     backgroundColor: '#475569',
+  },
+  devFloatingBtn: {
+    position: 'absolute',
+    right: 14,
+    backgroundColor: '#09090B',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#3B82F6',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+    elevation: 999,
+    zIndex: 99999,
+  },
+  devFloatingBtnText: {
+    color: '#60A5FA',
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
 });

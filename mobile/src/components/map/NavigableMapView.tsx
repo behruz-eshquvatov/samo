@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { PlaceSummary } from '../../api/samoApi';
 
@@ -197,12 +197,30 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
     window.handleMarkerClick = function(id) {
       if (window.ReactNativeWebView) {
         window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SELECT_PLACE', placeId: id }));
+      } else if (window.parent) {
+        window.parent.postMessage(JSON.stringify({ type: 'SELECT_PLACE', placeId: id }), '*');
       }
     };
   </script>
 </body>
 </html>
   `;
+
+  // Listen to web postMessage when running in a browser
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const handleWebMessage = (e: MessageEvent) => {
+        try {
+          const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+          if (data?.type === 'SELECT_PLACE' && data.placeId) {
+            onSelectPlace(data.placeId);
+          }
+        } catch {}
+      };
+      window.addEventListener('message', handleWebMessage);
+      return () => window.removeEventListener('message', handleWebMessage);
+    }
+  }, [onSelectPlace]);
 
   // Fly smoothly to new coordinates when city or landmark changes
   useEffect(() => {
@@ -232,6 +250,18 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
       console.warn('MapLibre WebView postMessage parsing error:', err);
     }
   };
+
+  if (Platform.OS === 'web') {
+    return (
+      <View style={styles.container}>
+        <iframe
+          title="MapLibre OpenFreeMap"
+          srcDoc={htmlContent}
+          style={{ width: '100%', height: '100%', border: 'none' } as any}
+        />
+      </View>
+    );
+  }
 
   const WebViewComponent = WebView as any;
 
