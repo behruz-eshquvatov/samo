@@ -16,6 +16,7 @@ import { WebView } from 'react-native-webview';
 import * as Speech from 'expo-speech';
 import { setAudioModeAsync } from 'expo-audio';
 import { useTheme } from '../../context/ThemeContext';
+import { Typography } from '../../theme/typography';
 import { LandmarkDetail, getLandmarkById } from '../../data/landmarksData';
 import { SamoApi, PlaceSummary, PlaceDetail, PlacePhoto, PlaceOffer, resolveBackendLanguage } from '../../api/samoApi';
 import {
@@ -293,8 +294,8 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           </AnimatedPressable>
 
           <View style={styles.navTitleCenter}>
-            <Text style={[styles.navSubtitle, { color: colors.brandSecondary }]}>{displayCity}</Text>
-            <Text style={[styles.navMainTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+            <Text style={[styles.navSubtitle, { color: colors.brandSecondary, fontFamily: Typography.bodyBold }]}>{displayCity}</Text>
+            <Text style={[styles.navMainTitle, { color: colors.textPrimary, fontFamily: Typography.displayBold }]} numberOfLines={1}>
               {displayName}
             </Text>
           </View>
@@ -353,12 +354,12 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           </View>
 
           {/* LANDMARK TITLE & HEADER */}
-          <View style={[styles.titleCard, { backgroundColor: colors.bgSurface, borderColor: colors.bgSubtle }]}>
+          <View style={[styles.titleCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
             <View style={styles.titleRow}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.monumentName, { color: colors.textPrimary }]}>{displayName}</Text>
+                <Text style={[styles.monumentName, { color: colors.textPrimary, fontFamily: Typography.display }]}>{displayName}</Text>
                 {curatedLandmark?.uzbekName && (
-                  <Text style={[styles.uzbekNativeName, { color: colors.brandSecondary }]}>
+                  <Text style={[styles.uzbekNativeName, { color: colors.brandSecondary, fontFamily: Typography.bodySemiBold }]}>
                     {curatedLandmark.uzbekName}
                   </Text>
                 )}
@@ -392,41 +393,41 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
             <View style={[styles.infoDialogBox, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
               <View style={styles.infoDialogHeader}>
                 <InfoIcon size={16} color={colors.brandSecondary} />
-                <Text style={[styles.infoDialogTitle, { color: colors.textPrimary }]}>About this place</Text>
+                <Text style={[styles.infoDialogTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>About this place</Text>
               </View>
-              <Text style={[styles.infoDialogText, { color: colors.textSecondary }]}>{storyBody}</Text>
+              <Text style={[styles.infoDialogText, { color: colors.textSecondary, fontFamily: Typography.body }]}>{storyBody}</Text>
             </View>
           )}
 
           {/* QUICK TRAVELER METRICS STRIP */}
           <View style={styles.metricsGrid}>
-            <View style={[styles.metricCard, { backgroundColor: colors.bgSurface, borderColor: colors.bgSubtle }]}>
+            <View style={[styles.metricCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
               <WalletIcon size={18} color={colors.accentGold} />
-              <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1}>{priceText}</Text>
-              <Text style={[styles.metricSub, { color: colors.textSecondary }]}>
+              <Text style={[styles.metricValue, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{priceText}</Text>
+              <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                 {curatedLandmark?.ticketUsd || 'Admission'}
               </Text>
             </View>
 
-            <View style={[styles.metricCard, { backgroundColor: colors.bgSurface, borderColor: colors.bgSubtle }]}>
+            <View style={[styles.metricCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
               <FootprintsIcon size={18} color={colors.brandSecondary} />
-              <Text style={[styles.metricValue, { color: colors.brandSecondary }]} numberOfLines={1}>{distanceText}</Text>
-              <Text style={[styles.metricSub, { color: colors.textSecondary }]}>
+              <Text style={[styles.metricValue, { color: colors.brandSecondary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{distanceText}</Text>
+              <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                 {activePlace?.road_distance_m ? `${Math.round(activePlace.road_distance_m)}m` : curatedLandmark?.walkDistance || 'Access'}
               </Text>
             </View>
 
-            <View style={[styles.metricCard, { backgroundColor: colors.bgSurface, borderColor: colors.bgSubtle }]}>
+            <View style={[styles.metricCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
               <ClockIcon size={18} color={colors.brandPrimary} />
-              <Text style={[styles.metricValue, { color: colors.textPrimary }]} numberOfLines={1}>{hoursText}</Text>
-              <Text style={[styles.metricSub, { color: colors.textSecondary }]}>
+              <Text style={[styles.metricValue, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{hoursText}</Text>
+              <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                 {activePlace?.opening_hours?.entry_note || (curatedLandmark ? `Best: ${curatedLandmark.bestTime.split('(')[0].trim()}` : 'Hours')}
               </Text>
             </View>
           </View>
 
           {/* SAMO'S VOICE AUDIO STORY */}
-          <View style={[styles.audioStoryCard, { backgroundColor: isNight ? '#1E293B' : '#F0F9FF', borderColor: colors.brandSecondary }]}>
+          <View style={[styles.audioStoryCard, { backgroundColor: isNight ? '#111827' : '#F0F9FF', borderColor: isNight ? '#1E3A5F' : colors.brandSecondary }]}>
             <View style={styles.audioStoryHeader}>
               <View style={styles.samoAvatarHolder}>
                 <SafarMascotAvatar
@@ -440,11 +441,11 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
               <View style={styles.audioStoryInfo}>
                 <View style={styles.samoBadgeRow}>
                   <SparklesIcon size={14} color={colors.accentGold} />
-                  <Text style={[styles.samoBadgeText, { color: colors.brandSecondary }]}>
+                  <Text style={[styles.samoBadgeText, { color: colors.brandSecondary, fontFamily: Typography.bodyBold }]}>
                     SAMO'S VOICE STORY
                   </Text>
                 </View>
-                <Text style={[styles.audioStoryTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                <Text style={[styles.audioStoryTitle, { color: colors.textPrimary, fontFamily: Typography.displayBold }]} numberOfLines={1}>
                   {storyTitle}
                 </Text>
               </View>
@@ -452,12 +453,12 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
               <AnimatedPressable
                 onPress={handleToggleStoryAudio}
                 activeScale={0.92}
-                style={[styles.audioPlayBtn, { backgroundColor: colors.brandPrimary }]}
+                style={[styles.audioPlayBtn, { backgroundColor: colors.primary }]}
               >
                 {isPlayingAudio ? (
-                  <PauseIcon size={16} color="#FFFFFF" />
+                  <PauseIcon size={16} color={colors.onPrimary} />
                 ) : (
-                  <PlayIcon size={16} color="#FFFFFF" />
+                  <PlayIcon size={16} color={colors.onPrimary} />
                 )}
               </AnimatedPressable>
             </View>
@@ -660,10 +661,10 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           <AnimatedPressable
             onPress={() => onAskSamo?.({ id: landmarkId, name: displayName })}
             activeScale={0.94}
-            style={[styles.bottomAskBtn, { backgroundColor: isNight ? '#222F48' : '#EEF2FF', borderColor: colors.primary }]}
+            style={[styles.bottomAskBtn, { backgroundColor: isNight ? '#18181B' : '#F4F4F5', borderColor: colors.border }]}
           >
-            <MicIcon size={20} color={colors.primary} />
-            <Text style={[styles.bottomAskText, { color: colors.primary }]}>Ask Samo</Text>
+            <MicIcon size={20} color={colors.textPrimary} />
+            <Text style={[styles.bottomAskText, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>Ask Samo</Text>
           </AnimatedPressable>
 
           <AnimatedPressable
@@ -671,8 +672,8 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
             activeScale={0.96}
             style={[styles.bottomDirectionsBtn, { backgroundColor: colors.primary }]}
           >
-            <DirectionArrowIcon size={20} color="#FFFFFF" />
-            <Text style={styles.bottomDirectionsText}>Start Directions</Text>
+            <DirectionArrowIcon size={20} color={colors.onPrimary} />
+            <Text style={[styles.bottomDirectionsText, { color: colors.onPrimary, fontFamily: Typography.displayBold }]}>Start Directions</Text>
           </AnimatedPressable>
         </View>
       </View>
