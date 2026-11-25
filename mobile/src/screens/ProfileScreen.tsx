@@ -7,6 +7,7 @@ import {
   ScrollView,
   Platform,
   StatusBar,
+  Switch,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme/colors';
@@ -28,7 +29,7 @@ import { SafarMascotAvatar } from '../components/mascot/SafarMascotAvatar';
 import { AnimatedPressable } from '../components/common/AnimatedPressable';
 
 export const ProfileScreen: React.FC = () => {
-  const { isNight, colors, toggleTheme } = useTheme();
+  const { isNight, colors, toggleTheme, autoThemeByTime, setAutoThemeByTime } = useTheme();
   const insets = useSafeAreaInsets();
   const { preferences, activePlanVariant, resetOnboarding } = useTripPlan();
   const [selectedTip, setSelectedTip] = useState<number | null>(5);
@@ -106,6 +107,27 @@ export const ProfileScreen: React.FC = () => {
             </View>
             <ChevronRightIcon size={18} color={colors.textSecondary} />
           </AnimatedPressable>
+
+          {/* Auto Theme by Device Time */}
+          <View style={[styles.menuItem, { borderBottomColor: colors.bgSubtle }]}>
+            <View style={styles.menuItemLeft}>
+              <SparklesIcon size={20} color={colors.brandSecondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuItemLabel, { color: colors.textPrimary }]}>Auto Theme by Time</Text>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+                  {autoThemeByTime
+                    ? 'On · Kun (06:00) & Oy (19:00) by device clock'
+                    : 'Off · Using manual theme selection'}
+                </Text>
+              </View>
+            </View>
+            <Switch
+              value={autoThemeByTime}
+              onValueChange={setAutoThemeByTime}
+              trackColor={{ false: isNight ? '#3F3F46' : '#E4E4E7', true: colors.brandPrimary }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
 
           {/* Theme Selector (Kun / Oy) */}
           <View style={[styles.menuItem, { borderBottomColor: colors.bgSubtle }]}>
