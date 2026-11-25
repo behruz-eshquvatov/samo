@@ -1,0 +1,275 @@
+import React, { useRef, useEffect } from 'react';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { PlaceSummary } from '../../api/samoApi';
+
+interface NavigableMapViewProps {
+  places: PlaceSummary[];
+  selectedPlaceId: string | null;
+  centerCoordinates: { lat: number; lon: number };
+  isNight: boolean;
+  onSelectPlace: (placeId: string) => void;
+}
+
+export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
+  places,
+  selectedPlaceId,
+  centerCoordinates,
+  isNight,
+  onSelectPlace,
+}) => {
+  const webViewRef = useRef<any>(null);
+
+  // OpenFreeMap vector styles:
+  // Bright / Liberty for day, Dark for night (100% free, unlimited, no API key required)
+  const openFreeMapStyle = isNight
+    ? 'https://tiles.openfreemap.org/styles/dark'
+    : 'https://tiles.openfreemap.org/styles/bright';
+
+  const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body, #map { width: 100%; height: 100%; overflow: hidden; background: ${isNight ? '#0C0C0C' : '#F8F4F0'}; }
+
+    /* Custom Silk Road Interactive Markers */
+    .custom-marker {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .pin-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+      border: 2.5px solid #FFFFFF;
+      transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .pin-icon.selected {
+      transform: scale(1.25);
+      border-color: #2E9B68;
+      box-shadow: 0 0 0 4px rgba(46, 155, 104, 0.4), 0 8px 18px rgba(0,0,0,0.5);
+    }
+    .pin-label {
+      background: ${isNight ? '#1E293B' : '#FFFFFF'};
+      color: ${isNight ? '#F1F5F9' : '#0F172A'};
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-top: 4px;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      border: 1px solid ${isNight ? '#334155' : '#E2E8F0'};
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* MapLibre Popup Styling */
+    .maplibregl-popup-content {
+      background: ${isNight ? '#18181B' : '#FFFFFF'};
+      color: ${isNight ? '#FAFAFA' : '#09090B'};
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+      border: 1px solid ${isNight ? '#27272A' : '#E4E4E7'};
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .maplibregl-popup-tip {
+      border-top-color: ${isNight ? '#18181B' : '#FFFFFF'} !important;
+      border-bottom-color: ${isNight ? '#18181B' : '#FFFFFF'} !important;
+    }
+    .popup-card {
+      min-width: 150px;
+    }
+    .popup-category {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #2E9B68;
+      margin-bottom: 3px;
+    }
+    .popup-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      line-height: 1.25;
+    }
+    .popup-sub {
+      font-size: 11px;
+      opacity: 0.8;
+      margin-bottom: 8px;
+    }
+    .popup-btn {
+      display: block;
+      background: #2E9B68;
+      color: #FFFFFF;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+    const center = [${centerCoordinates.lon}, ${centerCoordinates.lat}];
+
+    // Initialize MapLibre with OpenFreeMap vector style
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: '${openFreeMapStyle}',
+      center: center,
+      zoom: 13.8,
+      pitch: 35, // 3D tilt for Silk Road landmarks
+      bearing: -10,
+      attributionControl: false
+    });
+
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true }), 'bottom-right');
+
+    const categoryConfigs = {
+      landmark: { emoji: '🏛️', bg: '#0284C7' },
+      religious_site: { emoji: '🕌', bg: '#0891B2' },
+      restaurant: { emoji: '🍲', bg: '#D97706' },
+      market: { emoji: '🧺', bg: '#059669' },
+      museum: { emoji: '🏺', bg: '#7C3AED' }
+    };
+
+    const places = ${JSON.stringify(places)};
+    const selectedId = ${JSON.stringify(selectedPlaceId)};
+    const markers = {};
+
+    places.forEach(place => {
+      const isSel = place.place_id === selectedId;
+      const conf = categoryConfigs[place.category] || { emoji: '📍', bg: '#2E9B68' };
+
+      const el = document.createElement('div');
+      el.className = 'custom-marker';
+      el.innerHTML = \`
+        <div class="pin-icon \${isSel ? 'selected' : ''}" style="background: \${conf.bg};">
+          \${conf.emoji}
+        </div>
+        <div class="pin-label">\${place.name}</div>
+      \`;
+
+      const popup = new maplibregl.Popup({ offset: 25, closeButton: false }).setHTML(\`
+        <div class="popup-card">
+          <div class="popup-category">\${place.category.replace('_', ' ')}</div>
+          <div class="popup-title">\${place.name}</div>
+          <div class="popup-sub">\${place.opening_hours ? 'Open · 09:00 - 18:00' : 'Samo Verified Monument'}</div>
+          <div class="popup-btn" onclick="handleMarkerClick('\${place.place_id}')">Open Story & Details →</div>
+        </div>
+      \`);
+
+      el.addEventListener('click', () => {
+        handleMarkerClick(place.place_id);
+      });
+
+      const marker = new maplibregl.Marker({ element: el })
+        .setLngLat([place.coordinates.lon, place.coordinates.lat])
+        .setPopup(popup)
+        .addTo(map);
+
+      markers[place.place_id] = marker;
+      if (isSel) {
+        popup.addTo(map);
+      }
+    });
+
+    window.handleMarkerClick = function(id) {
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'SELECT_PLACE', placeId: id }));
+      }
+    };
+  </script>
+</body>
+</html>
+  `;
+
+  // Fly smoothly to new coordinates when city or landmark changes
+  useEffect(() => {
+    if (webViewRef.current) {
+      const js = `
+        if (typeof map !== 'undefined' && map.flyTo) {
+          map.flyTo({
+            center: [${centerCoordinates.lon}, ${centerCoordinates.lat}],
+            zoom: 14.2,
+            speed: 1.2,
+            curve: 1.4,
+            essential: true
+          });
+        }
+      `;
+      webViewRef.current.injectJavaScript(js);
+    }
+  }, [centerCoordinates.lat, centerCoordinates.lon]);
+
+  const onMessage = (event: any) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === 'SELECT_PLACE' && data.placeId) {
+        onSelectPlace(data.placeId);
+      }
+    } catch (err) {
+      console.warn('MapLibre WebView postMessage parsing error:', err);
+    }
+  };
+
+  const WebViewComponent = WebView as any;
+
+  return (
+    <View style={styles.container}>
+      <WebViewComponent
+        ref={webViewRef}
+        originWhitelist={['*']}
+        source={{ html: htmlContent }}
+        style={styles.webView}
+        scrollEnabled={false}
+        javaScriptEnabled={true}
+        domStorageEnabled={true}
+        onMessage={onMessage}
+        renderLoading={() => (
+          <View style={styles.loader}>
+            <ActivityIndicator size="large" color="#2E9B68" />
+          </View>
+        )}
+        startInLoadingState={true}
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  webView: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  loader: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+});

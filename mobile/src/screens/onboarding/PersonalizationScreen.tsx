@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   cardOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(15, 23, 42, 0.45)',
   },
   cardText: {

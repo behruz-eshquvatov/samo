@@ -426,7 +426,7 @@ export const SubtleVoiceVisualizerBg: React.FC<SubtleVoiceVisualizerBgProps> = (
         {/* Wave Ribbon 1 (Lower Resonant Frequency) */}
         <Animated.View
           style={[
-            StyleSheet.absoluteFillObject,
+            StyleSheet.absoluteFill,
             {
               transform: [{ translateY: wave1Y }],
             },
@@ -453,7 +453,7 @@ export const SubtleVoiceVisualizerBg: React.FC<SubtleVoiceVisualizerBgProps> = (
         {/* Wave Ribbon 2 (Mid-Frequency Voice Harmonic) */}
         <Animated.View
           style={[
-            StyleSheet.absoluteFillObject,
+            StyleSheet.absoluteFill,
             {
               transform: [{ translateY: wave2Y }],
             },
@@ -480,7 +480,7 @@ export const SubtleVoiceVisualizerBg: React.FC<SubtleVoiceVisualizerBgProps> = (
         {/* Wave Ribbon 3 (High Harmonic Treble) */}
         <Animated.View
           style={[
-            StyleSheet.absoluteFillObject,
+            StyleSheet.absoluteFill,
             {
               transform: [{ translateY: wave3Y }],
             },
@@ -551,7 +551,7 @@ export const SubtleVoiceVisualizerBg: React.FC<SubtleVoiceVisualizerBgProps> = (
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     overflow: 'hidden',
     zIndex: 0,
   },
@@ -602,9 +602,9 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   wavesAbsoluteContainer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   starNodesContainer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
 });

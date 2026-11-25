@@ -35,7 +35,7 @@ export const VoiceProfilingScreen: React.FC = () => {
   const recognitionRef = useRef<any>(null);
   const pauseTimerRef = useRef<any>(null);
   const latestTranscriptRef = useRef('');
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<any>(null);
 
   const sheetHeight = useRef(new Animated.Value(COLLAPSED_HEIGHT)).current;
   const currentHeightRef = useRef(COLLAPSED_HEIGHT);

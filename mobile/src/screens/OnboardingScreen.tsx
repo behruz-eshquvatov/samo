@@ -16,7 +16,13 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import * as Location from 'expo-location';
-import { Audio } from 'expo-av';
+import {
+  getRecordingPermissionsAsync,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  AudioModule,
+  RecordingPresets,
+} from 'expo-audio';
 import * as Notifications from 'expo-notifications';
 import { Colors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
@@ -91,7 +97,7 @@ export const OnboardingScreen: React.FC = () => {
     let isMounted = true;
     const checkPermissions = async () => {
       try {
-        const micStatus = await Audio.getPermissionsAsync();
+        const micStatus = await getRecordingPermissionsAsync();
         if (isMounted && micStatus.granted) {
           setMicAllowed(true);
         }
@@ -142,7 +148,7 @@ export const OnboardingScreen: React.FC = () => {
     }
     setIsRequestingPerm('mic');
     try {
-      const response = await Audio.requestPermissionsAsync();
+      const response = await requestRecordingPermissionsAsync();
       const granted = response.granted || response.status === 'granted';
       setMicAllowed(granted);
       if (!granted && !response.canAskAgain) {
@@ -241,7 +247,8 @@ export const OnboardingScreen: React.FC = () => {
 
   // Live Microphone Audio Metering for Circular Shader Voice Visualizer
   const animatedAudioLevel = useRef(new Animated.Value(0)).current;
-  const recordingRef = useRef<Audio.Recording | null>(null);
+  const recordingRef = useRef<any>(null);
+  const meterIntervalRef = useRef<any>(null);
 
   const triggerVoiceWaveTest = () => {
     Animated.sequence([
@@ -256,63 +263,41 @@ export const OnboardingScreen: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    let recordingInstance: Audio.Recording | null = null;
+    let recordingInstance: any = null;
 
     const startMicMonitoring = async () => {
       try {
-        const perm = await Audio.getPermissionsAsync();
+        const perm = await getRecordingPermissionsAsync();
         if (!perm.granted) {
-          const req = await Audio.requestPermissionsAsync();
+          const req = await requestRecordingPermissionsAsync();
           if (!req.granted) return;
         }
 
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS: true,
-          playsInSilentModeIOS: true,
+        await setAudioModeAsync({
+          allowsRecording: true,
+          playsInSilentMode: true,
         });
 
-        const recording = new Audio.Recording();
+        const recording = new AudioModule.AudioRecorder(RecordingPresets.LOW_QUALITY);
         await recording.prepareToRecordAsync({
-          android: {
-            extension: '.m4a',
-            outputFormat: Audio.AndroidOutputFormat.MPEG_4,
-            audioEncoder: Audio.AndroidAudioEncoder.AAC,
-            sampleRate: 44100,
-            numberOfChannels: 1,
-            bitRate: 64000,
-          },
-          ios: {
-            extension: '.m4a',
-            outputFormat: Audio.IOSOutputFormat.MPEG4AAC,
-            audioQuality: Audio.IOSAudioQuality.LOW,
-            sampleRate: 44100,
-            numberOfChannels: 1,
-            bitRate: 64000,
-            linearPCMBitDepth: 16,
-            linearPCMIsBigEndian: false,
-            linearPCMIsFloat: false,
-          },
-          web: {
-            mimeType: 'audio/webm',
-            bitsPerSecond: 64000,
-          },
           isMeteringEnabled: true,
         });
-
-        recording.setProgressUpdateInterval(40);
-        recording.setOnRecordingStatusUpdate((status) => {
-          if (!isMounted) return;
-          if (status.isRecording && typeof status.metering === 'number') {
-            const db = status.metering;
-            // Map -52dB (ambient silence) to -14dB (strong speech) -> 0..1
-            const level = Math.max(0, Math.min(1, (db + 52) / 38));
-            animatedAudioLevel.setValue(level);
-          }
-        });
-
-        await recording.startAsync();
+        recording.record();
         recordingInstance = recording;
         recordingRef.current = recording;
+
+        meterIntervalRef.current = setInterval(() => {
+          if (!isMounted || !recordingRef.current) return;
+          try {
+            const status = recordingRef.current.getStatus();
+            if (status.isRecording && typeof status.metering === 'number') {
+              const db = status.metering;
+              // Map -52dB (ambient silence) to -14dB (strong speech) -> 0..1
+              const level = Math.max(0, Math.min(1, (db + 52) / 38));
+              animatedAudioLevel.setValue(level);
+            }
+          } catch {}
+        }, 50);
       } catch (err) {
         // Fallback gracefully without throwing
       }
@@ -326,11 +311,15 @@ export const OnboardingScreen: React.FC = () => {
 
     return () => {
       isMounted = false;
+      if (meterIntervalRef.current) {
+        clearInterval(meterIntervalRef.current);
+        meterIntervalRef.current = null;
+      }
       if (recordingInstance) {
-        recordingInstance.stopAndUnloadAsync().catch(() => {});
+        recordingInstance.stop().catch(() => {});
       }
       if (recordingRef.current) {
-        recordingRef.current.stopAndUnloadAsync().catch(() => {});
+        recordingRef.current.stop().catch(() => {});
         recordingRef.current = null;
       }
       animatedAudioLevel.setValue(0);

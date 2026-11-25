@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,8 @@ import {
   Dimensions,
   Platform,
   StatusBar,
+  ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme/colors';
@@ -14,8 +16,6 @@ import {
   SunIcon,
   MoonIcon,
   DirectionArrowIcon,
-  TeaCupIcon,
-  MonumentDomeIcon,
   PauseIcon,
   PlayIcon,
 } from '../components/common/SvgIcons';
@@ -24,22 +24,156 @@ import { AnimatedPressable } from '../components/common/AnimatedPressable';
 import { AgentOrbVisualizer } from '../components/audio/AgentOrbVisualizer';
 import { LiveAudioVisualizerBars } from '../components/audio/LiveAudioVisualizerBars';
 import { LocationDetailsModal } from '../components/landmarks/LocationDetailsModal';
+import { SamoApi, Destination, PlaceSummary, PlaceCategory } from '../api/samoApi';
+import { NavigableMapView } from '../components/map/NavigableMapView';
 
 const { width } = Dimensions.get('window');
+
+// Frontend category mapping to Samo Backend place categories
+type FilterCategory = 'All' | 'See' | 'Eat' | 'Shop';
+
+const CATEGORY_MAP: Record<FilterCategory, string | undefined> = {
+  All: undefined,
+  See: 'landmark',
+  Eat: 'restaurant',
+  Shop: 'market',
+};
+
+// Default coordinates for cities in Uzbekistan
+const CITY_COORDINATES: Record<string, { lat: number; lon: number }> = {
+  tashkent: { lat: 41.32677, lon: 69.23506 },
+  samarkand: { lat: 39.655, lon: 66.97557 },
+};
 
 export const ExploreScreen: React.FC = () => {
   const { isNight, colors, toggleTheme } = useTheme();
   const insets = useSafeAreaInsets();
   const [isPlayingAudio, setIsPlayingAudio] = useState(true);
-  const [activeCategory, setActiveCategory] = useState<'See' | 'Eat' | 'Stay' | 'Shop'>('See');
+  const [activeCategory, setActiveCategory] = useState<FilterCategory>('All');
   const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
 
+  // API State
+  const [destinations, setDestinations] = useState<Destination[]>([]);
+  const [selectedDestination, setSelectedDestination] = useState<Destination | null>(null);
+  const [places, setPlaces] = useState<PlaceSummary[]>([]);
+  const [categories, setCategories] = useState<PlaceCategory[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
   const topOffset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44) + 8;
+
+  // Load destinations and initial places
+  useEffect(() => {
+    let isMounted = true;
+    async function loadInitialData() {
+      try {
+        setIsLoading(true);
+        const [dests, cats] = await Promise.all([
+          SamoApi.getDestinations(),
+          SamoApi.getCategories(),
+        ]);
+        if (!isMounted) return;
+        setDestinations(dests);
+        setCategories(cats);
+
+        // Default to Tashkent or first destination
+        const initialDest = dests.find((d: Destination) => d.slug === 'tashkent') || dests[0] || null;
+        setSelectedDestination(initialDest);
+
+        const initialPlaces = await SamoApi.getPlaces({
+          destination_id: initialDest ? initialDest.id : undefined,
+        });
+        if (isMounted) {
+          setPlaces(initialPlaces);
+        }
+      } catch (err) {
+        console.warn('Failed to load initial places:', err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+    loadInitialData();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Fetch places when destination or category changes
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchFilteredPlaces() {
+      try {
+        setIsLoading(true);
+        const backendCat = CATEGORY_MAP[activeCategory];
+        const res = await SamoApi.getPlaces({
+          destination_id: selectedDestination ? selectedDestination.id : undefined,
+          category: backendCat,
+        });
+        if (isMounted) {
+          setPlaces(res);
+        }
+      } catch (err) {
+        console.warn('Failed to filter places:', err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+
+    if (selectedDestination) {
+      fetchFilteredPlaces();
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedDestination, activeCategory]);
+
+  // Center coordinate for the map
+  const mapCenter = useMemo(() => {
+    if (selectedLandmarkId) {
+      const p = places.find((item) => item.place_id === selectedLandmarkId);
+      if (p) return p.coordinates;
+    }
+    const slug = selectedDestination?.slug || 'tashkent';
+    return CITY_COORDINATES[slug] || { lat: 41.32677, lon: 69.23506 };
+  }, [selectedDestination, selectedLandmarkId, places]);
+
+  // Find featured landmark for the live guidance card and audio sheet
+  const activeFocusPlace = useMemo(() => {
+    if (selectedLandmarkId) {
+      const found = places.find((p) => p.place_id === selectedLandmarkId);
+      if (found) return found;
+    }
+    if (places.length === 0) return null;
+    return places.find((p) => p.category === 'landmark' || p.category === 'religious_site') || places[0];
+  }, [places, selectedLandmarkId]);
+
+  const toggleDestination = () => {
+    if (!destinations.length) return;
+    const currentIndex = destinations.findIndex((d) => d.id === selectedDestination?.id);
+    const nextIndex = (currentIndex + 1) % destinations.length;
+    setSelectedDestination(destinations[nextIndex]);
+    setSelectedLandmarkId(null);
+  };
+
+  const handleOpenNavigation = (lat: number, lon: number, name: string) => {
+    // Open in Yandex Maps or Google Maps
+    const yandexUrl = `yandexmaps://maps.yandex.ru/?pt=${lon},${lat}&z=16&l=map`;
+    const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`;
+
+    Linking.canOpenURL(yandexUrl)
+      .then((supported) => {
+        if (supported) {
+          return Linking.openURL(yandexUrl);
+        } else {
+          return Linking.openURL(googleUrl);
+        }
+      })
+      .catch(() => Linking.openURL(googleUrl));
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* =========================================
-          1. TOP FLOATING STATUS, THEME & BUDGET CARD
+          1. TOP FLOATING STATUS, THEME & CITY TOGGLE
       ========================================= */}
       <View
         style={[
@@ -53,34 +187,41 @@ export const ExploreScreen: React.FC = () => {
         ]}
       >
         <AnimatedPressable
-          onPress={toggleTheme}
+          onPress={toggleDestination}
           activeScale={0.97}
           style={styles.weatherLeft}
         >
-          <View style={[styles.sunIconWrapper, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}>
+          <AnimatedPressable
+            onPress={toggleTheme}
+            style={[styles.sunIconWrapper, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}
+          >
             {isNight ? (
               <MoonIcon size={20} color={colors.secondary} />
             ) : (
               <SunIcon size={20} color={colors.tertiary} />
             )}
-          </View>
+          </AnimatedPressable>
           <View>
             <View style={styles.cityRow}>
-              <Text style={[styles.cityTitle, { color: colors.onSurface }]}>Tashkent</Text>
+              <Text style={[styles.cityTitle, { color: colors.onSurface }]}>
+                {selectedDestination?.names?.en || 'Tashkent'}
+              </Text>
               <View style={[styles.themeTag, { backgroundColor: isNight ? '#27272A' : '#F4F4F5', borderColor: colors.border }]}>
                 <Text style={[styles.themeTagText, { color: colors.textSecondary }]}>
-                  {isNight ? 'Oy · Night' : 'Kun · Day'}
+                  {destinations.length > 1 ? 'Switch City' : isNight ? 'Oy · Night' : 'Kun · Day'}
                 </Text>
               </View>
             </View>
             <Text style={[styles.weatherSubtitle, { color: colors.onSurfaceVariant }]}>
-              {isNight ? '22°C starry · Tap toggle' : '31°C sunny · Tap toggle'}
+              {selectedDestination?.slug === 'samarkand' ? '24°C clear · Silk Road Oasis' : '31°C sunny · Capital City'}
             </Text>
           </View>
         </AnimatedPressable>
 
         <View style={styles.budgetRight}>
-          <Text style={[styles.budgetAmount, { color: colors.success }]}>$38 left today</Text>
+          <Text style={[styles.budgetAmount, { color: colors.success }]}>
+            {places.length} Places Live
+          </Text>
           <View style={[styles.progressBarBg, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}>
             <View style={[styles.progressBarFill, { width: 52, backgroundColor: colors.success }]} />
           </View>
@@ -88,10 +229,10 @@ export const ExploreScreen: React.FC = () => {
       </View>
 
       {/* =========================================
-          2. CATEGORY FILTER CHIPS ROW (shadcn tabs style)
+          2. CATEGORY FILTER CHIPS ROW
       ========================================= */}
       <View style={[styles.categoryRow, { top: topOffset + 68 }]}>
-        {(['Eat', 'Stay', 'See', 'Shop'] as const).map((cat) => {
+        {(['All', 'See', 'Eat', 'Shop'] as const).map((cat) => {
           const isActive = activeCategory === cat;
           return (
             <AnimatedPressable
@@ -127,56 +268,31 @@ export const ExploreScreen: React.FC = () => {
       </View>
 
       {/* =========================================
-          3. MAP CANVAS & 3D MONUMENT STAGE
+          3. FULL INTERACTIVE & NAVIGABLE MAP CANVAS
       ========================================= */}
-        <View style={[styles.mapArea, { backgroundColor: isNight ? '#0E1322' : '#E8DCC8' }]}>
-          {/* Stylized River (Ankhor Canal) */}
-          <View style={[styles.canalRiver, { backgroundColor: isNight ? '#162C4E' : '#A8D8E8' }]} />
+      <View style={styles.mapArea}>
+        <NavigableMapView
+          places={places}
+          selectedPlaceId={selectedLandmarkId}
+          centerCoordinates={mapCenter}
+          isNight={isNight}
+          onSelectPlace={(placeId: string) => {
+            setSelectedLandmarkId(placeId);
+          }}
+        />
 
-          {/* Road Grid Lattice */}
-          <View style={[styles.roadLine, { backgroundColor: isNight ? '#1B243B' : '#DFD7C2', top: 90, left: -20, width: 440, transform: [{ rotate: '12deg' }] }]} />
-          <View style={[styles.roadLine, { backgroundColor: isNight ? '#1B243B' : '#DFD7C2', top: 220, left: -20, width: 440, transform: [{ rotate: '12deg' }] }]} />
-          <View style={[styles.roadLine, { backgroundColor: isNight ? '#1B243B' : '#DFD7C2', top: -20, left: 110, width: 10, height: 500, transform: [{ rotate: '-18deg' }] }]} />
-          <View style={[styles.roadLine, { backgroundColor: isNight ? '#1B243B' : '#DFD7C2', top: -20, left: 260, width: 10, height: 500, transform: [{ rotate: '-18deg' }] }]} />
+        {/* Loading overlay badge */}
+        {isLoading && (
+          <View style={styles.loadingOverlay}>
+            <ActivityIndicator size="small" color="#FFFFFF" />
+            <Text style={styles.loadingText}>Updating places...</Text>
+          </View>
+        )}
 
-          {/* Active Navigation Polyline */}
-          <View style={[styles.activeRouteLine, { backgroundColor: colors.brandPrimary }]} />
-
-          {/* 3D Landmark 1: Khast Imam Complex */}
+        {/* Floating Route Guidance: Look Ahead */}
+        {activeFocusPlace && (
           <AnimatedPressable
-            onPress={() => setSelectedLandmarkId('khast-imam')}
-            activeScale={0.92}
-            style={styles.khastImamBox}
-          >
-            <View style={[styles.monumentIconCircle, { backgroundColor: colors.bgSurface }]}>
-              <MonumentDomeIcon size={32} color={colors.brandSecondary} />
-            </View>
-            <View style={[styles.badge3DWrapper, { backgroundColor: colors.accentGold }]}>
-              <Text style={styles.badge3DText}>3D</Text>
-            </View>
-            <View style={[styles.landmarkLabelPill, { backgroundColor: colors.bgSurface }]}>
-              <Text style={[styles.landmarkLabelText, { color: colors.textPrimary }]}>Khast Imam</Text>
-            </View>
-          </AnimatedPressable>
-
-          {/* 3D Landmark 2: Amir Timur Square (Active Focus) */}
-          <AnimatedPressable
-            onPress={() => setSelectedLandmarkId('amir-timur')}
-            activeScale={0.92}
-            style={styles.amirTimurFocus}
-          >
-            <View style={styles.greenFocusHalo} />
-            <View style={styles.monumentPedestal}>
-              <Text style={styles.monumentInitials}>AMIR TIMUR</Text>
-            </View>
-            <View style={[styles.amirSquarePill, { backgroundColor: colors.brandPrimary }]}>
-              <Text style={styles.amirSquareText}>Amir Timur Square</Text>
-            </View>
-          </AnimatedPressable>
-
-          {/* Floating Route Guidance: "Look Ahead · 120 m" */}
-          <AnimatedPressable
-            onPress={() => setSelectedLandmarkId('amir-timur')}
+            onPress={() => setSelectedLandmarkId(activeFocusPlace.place_id)}
             activeScale={0.95}
             style={[styles.lookAheadCard, { backgroundColor: colors.bgSurface }]}
           >
@@ -184,103 +300,120 @@ export const ExploreScreen: React.FC = () => {
               <DirectionArrowIcon size={20} color={colors.brandSecondary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.lookAheadTitle, { color: colors.textPrimary }]}>Look ahead · 120 m</Text>
-              <Text style={[styles.lookAheadSubtitle, { color: colors.textSecondary }]}>Amir Timur on horseback, bronze, 1994 · Tap for details</Text>
+              <Text style={[styles.lookAheadTitle, { color: colors.textPrimary }]}>
+                Selected · {activeFocusPlace.category.toUpperCase()}
+              </Text>
+              <Text style={[styles.lookAheadSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+                {activeFocusPlace.name} · Tap to inspect details
+              </Text>
             </View>
           </AnimatedPressable>
-
-          {/* B2B Partner Pin: Chustiy Chaikhana */}
-          <AnimatedPressable
-            onPress={() => setSelectedLandmarkId('chustiy-chaikhana')}
-            activeScale={0.9}
-            style={[styles.b2bChaikhanaPin, { backgroundColor: colors.accentGold }]}
-          >
-            <TeaCupIcon size={16} color={Colors.day.bgSurface} />
-            <Text style={styles.b2bPinText}>Chustiy Chaikhana · 9 min</Text>
-          </AnimatedPressable>
-
-          {/* GPS User Position Puck */}
-          <View style={styles.userLocationBeacon}>
-            <View style={[styles.userLocationPulse, { borderColor: colors.brandSecondary }]} />
-            <View style={[styles.userLocationDot, { backgroundColor: colors.brandSecondary }]} />
-          </View>
-        </View>
-
-        {/* =========================================
-            4. GPS AUDIO GUIDE BOTTOM SHEET (Tappable Mascot Micro-animation)
-        ========================================= */}
-        <View style={[styles.audioSheet, { backgroundColor: isNight ? '#121215' : '#FFFFFF', borderColor: colors.border, borderWidth: 1 }]}>
-          <AnimatedPressable
-            onPress={() => setSelectedLandmarkId('amir-timur')}
-            activeScale={0.97}
-            style={styles.audioLeft}
-          >
-            {/* Clickable Mascot: Reacts with micro-animations & Voice Visualizer */}
-            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-              <AgentOrbVisualizer isNight={isNight} size={48} isActive={isPlayingAudio} />
-              <SafarMascotAvatar
-                persona={isNight ? 'oy' : 'kun'}
-                emotion="listening"
-                size={46}
-                outfit="doppi"
-                showBubble
-              />
-            </View>
-            <View style={styles.audioTextGroup}>
-              <Text style={[styles.audioTag, { color: colors.brandSecondary }]}>SAFAR IS TELLING A STORY · TAP DETAILS</Text>
-              <Text style={[styles.audioStoryTitle, { color: colors.textPrimary }]}>Amir Timur Square</Text>
-              {/* Live Animated Audio Waveform Visualizer */}
-              <View style={styles.waveformContainer}>
-                <LiveAudioVisualizerBars
-                  isPlaying={isPlayingAudio}
-                  barCount={10}
-                  color={colors.brandSecondary}
-                  maxHeight={16}
-                />
-                <Text style={[styles.audioTime, { color: colors.textSecondary }]}>1:12 / 3:40</Text>
-              </View>
-            </View>
-          </AnimatedPressable>
-
-          <AnimatedPressable
-            onPress={() => setIsPlayingAudio(!isPlayingAudio)}
-            activeScale={0.9}
-            style={[styles.pauseCircleBtn, { backgroundColor: colors.brandPrimary }]}
-          >
-            {isPlayingAudio ? (
-              <PauseIcon size={16} color="#FFFFFF" />
-            ) : (
-              <PlayIcon size={16} color="#FFFFFF" />
-            )}
-          </AnimatedPressable>
-        </View>
-
-        {/* =========================================
-            5. LOCATION & BUILDING DETAILS MODAL / PAGE
-        ========================================= */}
-        <LocationDetailsModal
-          visible={!!selectedLandmarkId}
-          landmarkId={selectedLandmarkId}
-          onClose={() => setSelectedLandmarkId(null)}
-          onStartDirections={(landmark) => {
-            setSelectedLandmarkId(null);
-          }}
-          onAskSamo={(landmark) => {
-            setSelectedLandmarkId(null);
-          }}
-        />
+        )}
       </View>
+
+      {/* =========================================
+          4. GPS AUDIO GUIDE BOTTOM SHEET
+      ========================================= */}
+      <View style={[styles.audioSheet, { backgroundColor: isNight ? '#121215' : '#FFFFFF', borderColor: colors.border, borderWidth: 1 }]}>
+        <AnimatedPressable
+          onPress={() => {
+            if (activeFocusPlace) setSelectedLandmarkId(activeFocusPlace.place_id);
+          }}
+          activeScale={0.97}
+          style={styles.audioLeft}
+        >
+          {/* Clickable Mascot: Reacts with micro-animations & Voice Visualizer */}
+          <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+            <AgentOrbVisualizer isNight={isNight} size={48} isActive={isPlayingAudio} />
+            <SafarMascotAvatar
+              persona={isNight ? 'oy' : 'kun'}
+              emotion="listening"
+              size={46}
+              outfit="doppi"
+              showBubble
+            />
+          </View>
+          <View style={styles.audioTextGroup}>
+            <Text style={[styles.audioTag, { color: colors.brandSecondary }]}>SAMO IS TELLING A STORY · TAP DETAILS</Text>
+            <Text style={[styles.audioStoryTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+              {activeFocusPlace ? activeFocusPlace.name : 'Discovering Silk Road'}
+            </Text>
+            {/* Live Animated Audio Waveform Visualizer */}
+            <View style={styles.waveformContainer}>
+              <LiveAudioVisualizerBars
+                isPlaying={isPlayingAudio}
+                barCount={10}
+                color={colors.brandSecondary}
+                maxHeight={16}
+              />
+              <Text style={[styles.audioTime, { color: colors.textSecondary }]}>
+                {activeFocusPlace?.travel_duration_s ? `${Math.round(activeFocusPlace.travel_duration_s / 60)} min` : '1:12 / 3:40'}
+              </Text>
+            </View>
+          </View>
+        </AnimatedPressable>
+
+        <AnimatedPressable
+          onPress={() => setIsPlayingAudio(!isPlayingAudio)}
+          activeScale={0.9}
+          style={[styles.pauseCircleBtn, { backgroundColor: colors.brandPrimary }]}
+        >
+          {isPlayingAudio ? (
+            <PauseIcon size={16} color="#FFFFFF" />
+          ) : (
+            <PlayIcon size={16} color="#FFFFFF" />
+          )}
+        </AnimatedPressable>
+      </View>
+
+      {/* =========================================
+          5. LOCATION & BUILDING DETAILS MODAL / PAGE
+      ========================================= */}
+      <LocationDetailsModal
+        visible={!!selectedLandmarkId}
+        landmarkId={selectedLandmarkId}
+        onClose={() => setSelectedLandmarkId(null)}
+        onStartDirections={(landmark) => {
+          const matchedPlace = places.find((p) => p.place_id === landmark.id || p.name === landmark.name);
+          if (matchedPlace) {
+            handleOpenNavigation(matchedPlace.coordinates.lat, matchedPlace.coordinates.lon, matchedPlace.name);
+          } else {
+            handleOpenNavigation(41.32677, 69.23506, landmark.name);
+          }
+          setSelectedLandmarkId(null);
+        }}
+        onAskSamo={(landmark) => {
+          setSelectedLandmarkId(null);
+        }}
+      />
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 6 : 0,
-  },
   container: {
     flex: 1,
     backgroundColor: Colors.day.bgPrimary,
+  },
+
+  // Loading overlay
+  loadingOverlay: {
+    position: 'absolute',
+    top: 130,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    zIndex: 30,
+  },
+  loadingText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
   },
 
   // Top Status Card (shadcn style)
@@ -357,7 +490,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
 
-  // Category Filter Row (shadcn segmented control style)
+  // Category Filter Row
   categoryRow: {
     position: 'absolute',
     left: 16,
@@ -395,155 +528,28 @@ const styles = StyleSheet.create({
   // Map Canvas Area
   mapArea: {
     flex: 1,
-    backgroundColor: Colors.map.tileBase,
-    overflow: 'hidden',
     position: 'relative',
   },
-  canalRiver: {
-    position: 'absolute',
-    left: -40,
-    top: 60,
-    width: 60,
-    height: 700,
-    backgroundColor: Colors.map.water,
-    transform: [{ rotate: '-25deg' }],
-    borderRadius: 30,
-  },
-  roadLine: {
-    position: 'absolute',
-    backgroundColor: '#FDFCF9',
-    height: 10,
-    opacity: 0.85,
-  },
-  activeRouteLine: {
-    position: 'absolute',
-    top: 310,
-    left: 180,
-    width: 6,
-    height: 220,
-    backgroundColor: Colors.day.brandPrimary,
-    transform: [{ rotate: '-20deg' }],
-    borderRadius: 3,
-  },
 
-  // Khast Imam Box
-  khastImamBox: {
-    position: 'absolute',
-    top: 165,
-    right: 28,
-    alignItems: 'center',
-  },
-  monumentIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 12,
-    backgroundColor: '#F7EFE1',
-    borderWidth: 2,
-    borderColor: '#DFC69E',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  badge3DWrapper: {
-    position: 'absolute',
-    top: -6,
-    right: -8,
-    backgroundColor: Colors.day.brandPrimary,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  badge3DText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  landmarkLabelPill: {
-    backgroundColor: Colors.day.bgSurface,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginTop: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  landmarkLabelText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.day.textPrimary,
-  },
-
-  // Amir Timur Focus
-  amirTimurFocus: {
-    position: 'absolute',
-    top: 290,
-    left: 110,
-    alignItems: 'center',
-  },
-  greenFocusHalo: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: 'rgba(46, 155, 104, 0.18)',
-    borderWidth: 2,
-    borderColor: 'rgba(46, 155, 104, 0.4)',
-    position: 'absolute',
-    top: -20,
-  },
-  monumentPedestal: {
-    width: 76,
-    height: 60,
-    borderRadius: 8,
-    backgroundColor: '#C8B08A',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#A89066',
-  },
-  monumentInitials: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
-  amirSquarePill: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: '#E4E4E7',
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  amirSquareText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#09090B',
-  },
-
-  // Look Ahead Guidance Card (shadcn alert card style)
+  // Look Ahead Guidance Card
   lookAheadCard: {
     position: 'absolute',
-    top: 210,
+    top: 130,
     left: 16,
-    backgroundColor: '#FFFFFF',
+    right: 16,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E4E4E7',
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 2,
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
+    zIndex: 10,
   },
   directionArrowCircle: {
     width: 28,
@@ -555,65 +561,14 @@ const styles = StyleSheet.create({
   },
   lookAheadTitle: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#09090B',
+    fontWeight: '700',
   },
   lookAheadSubtitle: {
     fontSize: 11,
-    color: '#71717A',
     marginTop: 1,
   },
 
-  // B2B Partner Pin
-  b2bChaikhanaPin: {
-    position: 'absolute',
-    top: 450,
-    left: 20,
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  b2bPinText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#92400E',
-  },
-
-  // GPS User Puck
-  userLocationBeacon: {
-    position: 'absolute',
-    bottom: 120,
-    left: 155,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  userLocationPulse: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(2, 132, 199, 0.15)',
-  },
-  userLocationDot: {
-    position: 'absolute',
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#0284C7',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-
-  // Audio Sheet (shadcn modern player card)
+  // Audio Sheet
   audioSheet: {
     position: 'absolute',
     bottom: 16,
@@ -644,7 +599,6 @@ const styles = StyleSheet.create({
   audioTag: {
     fontSize: 9.5,
     fontWeight: '700',
-    color: '#71717A',
     letterSpacing: 0.5,
   },
   audioStoryTitle: {
@@ -659,10 +613,6 @@ const styles = StyleSheet.create({
     gap: 3,
     marginTop: 4,
   },
-  waveBar: {
-    width: 3,
-    borderRadius: 2,
-  },
   audioTime: {
     fontSize: 11,
     marginLeft: 6,
@@ -676,3 +626,4 @@ const styles = StyleSheet.create({
     marginLeft: 12,
   },
 });
+

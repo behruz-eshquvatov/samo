@@ -459,17 +459,238 @@ export const LANDMARKS_DATA: Record<string, LandmarkDetail> = {
   },
 };
 
-// Map helper to resolve IDs from routes or marker strings
+// Map helper to resolve IDs from routes or marker strings or backend UUIDs
 export const getLandmarkById = (idOrTitle: string): LandmarkDetail | undefined => {
   if (LANDMARKS_DATA[idOrTitle]) {
     return LANDMARKS_DATA[idOrTitle];
   }
   const normalized = idOrTitle.toLowerCase().trim();
-  if (normalized.includes('khast') || normalized.includes('hazrat')) return LANDMARKS_DATA['khast-imam'];
+
+  // Match backend place UUIDs or names
+  if (
+    normalized === 'f9493148-800d-52b6-a25d-d2d4e895960b' ||
+    normalized.includes('khast') ||
+    normalized.includes('hazrat') ||
+    normalized.includes('imam')
+  ) {
+    return LANDMARKS_DATA['khast-imam'];
+  }
+
+  if (
+    normalized === 'aaf19680-7355-5522-bb99-bcc0260eb7c5' ||
+    normalized.includes('chorsu') ||
+    (normalized.includes('bazaar') && !normalized.includes('siyob'))
+  ) {
+    return LANDMARKS_DATA['chorsu-bazaar'];
+  }
+
+  if (
+    normalized === '1270b905-7d5c-5dcb-843f-b0193ae3dbba' ||
+    normalized.includes('registan') ||
+    normalized.includes('registon')
+  ) {
+    return LANDMARKS_DATA['registan-ensemble'];
+  }
+
+  if (
+    normalized === '4ed4c7b5-076e-5877-b49c-ca4eaf7abb2d' ||
+    normalized.includes('bibi')
+  ) {
+    return {
+      id: '4ed4c7b5-076e-5877-b49c-ca4eaf7abb2d',
+      name: 'Bibi-Khanum Mosque',
+      uzbekName: 'Bibi Xonim Masjidi',
+      category: 'Monumental Mosque & Sacred Architecture',
+      city: 'Samarkand, Uzbekistan',
+      era: '14th–15th Century · Timurid Empire',
+      yearBuilt: '1399–1404 AD',
+      badge3D: true,
+      rating: 4.8,
+      reviewsCount: 1650,
+      ticketUzs: '40,000 UZS',
+      ticketUsd: '~$3.20 USD',
+      openHours: '08:30 – 19:00 (Daily)',
+      walkDistance: '150 m',
+      walkMinutes: 2,
+      bestTime: '09:00 – 11:00 (Morning light illuminates facade)',
+      heroType: 'registan',
+      samoStory: {
+        title: 'The Great Mosque of Timur’s Beloved Queen',
+        duration: '3:10',
+        audioExcerpt:
+          'Rising like a mountain at the edge of the old city, Bibi-Khanum Mosque was commissioned by Timur after his victorious campaign in India. Built with the labor of master stonemasons and 95 war elephants, its monumental portal rivaled the Milky Way itself.',
+        keyTakeaway: 'One of the grandest mosques of the Islamic world, commissioned in 1399 by Timur.',
+      },
+      architecturalHighlights: [
+        {
+          title: 'Colossal Pishtaq (Entrance Portal)',
+          desc: 'Over 35 meters tall with magnificent geometric azure tiles, restored to show Timurid monumental scale.',
+          tag: 'Timurid Grandeur',
+        },
+        {
+          title: 'Marble Quran Stand',
+          desc: 'A massive carved marble lectern in the courtyard that once held the giant Othman Quran.',
+          tag: 'Sacred Relic',
+        },
+      ],
+      practicalTips: [
+        {
+          title: 'Modest Dress',
+          desc: 'Shoulders and knees must be covered inside religious grounds.',
+          icon: 'dress',
+        },
+        {
+          title: 'Combine with Siyob Bazaar',
+          desc: 'Located directly adjacent to the bustling Siyob Bazaar.',
+          icon: 'shoes',
+        },
+      ],
+    };
+  }
+
+  if (
+    normalized === '5e6e2801-e2b7-5e7c-b502-49dabcae0167' ||
+    normalized.includes('siyob')
+  ) {
+    return {
+      id: '5e6e2801-e2b7-5e7c-b502-49dabcae0167',
+      name: 'Siyob Bazaar',
+      uzbekName: 'Siyob Bozori',
+      category: 'Historic Silk Road Market',
+      city: 'Samarkand, Uzbekistan',
+      era: 'Centuries-old Trading Post',
+      yearBuilt: 'Ancient',
+      badge3D: false,
+      rating: 4.7,
+      reviewsCount: 2100,
+      ticketUzs: 'Free Entry',
+      ticketUsd: '$0.00',
+      openHours: '06:00 – 19:00 (Tuesday–Sunday)',
+      walkDistance: '50 m',
+      walkMinutes: 1,
+      bestTime: '08:00 – 11:00 (Freshest Samarkand bread and produce)',
+      heroType: 'chorsu',
+      samoStory: {
+        title: 'The Golden Breads of Samarkand & Silk Road Spices',
+        duration: '2:30',
+        audioExcerpt:
+          'Step into Siyob Bazaar and inhale the aromas of cumin, dried mountain barberries, and fresh baked non. The Samarkand bread baked here in clay tandoors is legendary across Central Asia.',
+        keyTakeaway: 'The bustling culinary heart of Samarkand right beside Bibi-Khanum.',
+      },
+      architecturalHighlights: [
+        {
+          title: 'Tandoor Bread Pavilions',
+          desc: 'Scores of bakers selling golden, glossy Samarkand non decorated with traditional patterns.',
+          tag: 'Culinary Heritage',
+        },
+      ],
+      practicalTips: [
+        {
+          title: 'Bring Cash (UZS)',
+          desc: 'Most bazaar vendors prefer cash or local QR payments.',
+          icon: 'cash',
+        },
+      ],
+    };
+  }
+
+  if (
+    normalized === '175c326a-6b9a-5c99-97b7-5f9256c1cbdb' ||
+    normalized.includes('museum') ||
+    normalized.includes('lore')
+  ) {
+    return {
+      id: '175c326a-6b9a-5c99-97b7-5f9256c1cbdb',
+      name: 'Samarkand Regional Museum of Local Lore',
+      uzbekName: 'Samarqand O‘lkani O‘rganish Muzeyi',
+      category: 'Regional History & Culture',
+      city: 'Samarkand, Uzbekistan',
+      era: 'Early 20th Century · Kalantarov House',
+      yearBuilt: '1904 AD',
+      badge3D: false,
+      rating: 4.6,
+      reviewsCount: 420,
+      ticketUzs: '25,000 UZS',
+      ticketUsd: '~$2.00 USD',
+      openHours: '09:00 – 18:00 (Daily)',
+      walkDistance: '600 m',
+      walkMinutes: 8,
+      bestTime: '11:00 – 14:00 (Indoor cool respite during midday sun)',
+      heroType: 'khast_imam',
+      samoStory: {
+        title: 'Preserving Samarkand’s Multilingual Crossroads',
+        duration: '2:15',
+        audioExcerpt:
+          'Housed in the splendid merchant residence of Abram Kalantarov, this museum captures the multi-ethnic fabric of 19th and early 20th century Samarkand, showcasing Jewish merchant rooms, Sogdian artifacts, and traditional textiles.',
+        keyTakeaway: 'Rich historical artifacts inside a preserved merchant palace.',
+      },
+      architecturalHighlights: [
+        {
+          title: 'Ganch Carved Ceilings',
+          desc: 'Elaborately painted carved alabaster plasterwork blending Russian Empire and oriental motifs.',
+          tag: 'Decorative Art',
+        },
+      ],
+      practicalTips: [
+        {
+          title: 'Quiet Observation',
+          desc: 'Modest pace; photography permit may require a small surcharge.',
+          icon: 'camera',
+        },
+      ],
+    };
+  }
+
+  if (
+    normalized === 'd4288643-c05d-5546-96e7-7cd031922a87' ||
+    normalized.includes('besh') ||
+    normalized.includes('qozon')
+  ) {
+    return {
+      id: 'd4288643-c05d-5546-96e7-7cd031922a87',
+      name: 'Besh Qozon (Central Asian Plov Center)',
+      uzbekName: 'Besh Qozon Osh Markazi',
+      category: 'Gastronomy & Plov Hall',
+      city: 'Tashkent, Uzbekistan',
+      era: 'Modern Uzbek Culinary Landmark',
+      yearBuilt: '2010s',
+      badge3D: false,
+      rating: 4.9,
+      reviewsCount: 3800,
+      ticketUzs: 'Free Entry (Plov ~40,000 UZS)',
+      ticketUsd: '~$3.20 per plate',
+      openHours: '10:00 – 16:00 (Daily)',
+      walkDistance: '400 m from TV Tower',
+      walkMinutes: 5,
+      bestTime: '11:30 – 12:45 (Peak freshness when giant cauldrons open)',
+      heroType: 'chaikhana',
+      samoStory: {
+        title: 'The Great Giants: Five Cauldrons of Uzbek Plov',
+        duration: '2:40',
+        audioExcerpt:
+          'Here under the open sky beside the Tashkent TV tower, giant cast-iron cauldrons holding three tons of rice simmer with yellow carrots, tender beef, lamb tail fat, quail eggs, and chickpeas. Every day thousands gather for the ultimate Uzbek ritual.',
+        keyTakeaway: 'The undisputed cathedral of authentic Tashkent wedding plov.',
+      },
+      architecturalHighlights: [
+        {
+          title: 'Open Hearth Cauldron Stage',
+          desc: 'Watch master oshpaz chefs wielding giant steel spoons over wood-fired qozons.',
+          tag: 'Live Gastronomy',
+        },
+      ],
+      practicalTips: [
+        {
+          title: 'Arrive Before 13:00',
+          desc: 'The best wedding plov sells out fast by early afternoon.',
+          icon: 'clock',
+        },
+      ],
+    };
+  }
+
   if (normalized.includes('timur') || normalized.includes('temur')) return LANDMARKS_DATA['amir-timur'];
-  if (normalized.includes('chorsu') || normalized.includes('bazaar') || normalized.includes('bozor')) return LANDMARKS_DATA['chorsu-bazaar'];
   if (normalized.includes('chustiy') || normalized.includes('chaikhana') || normalized.includes('choyxona')) return LANDMARKS_DATA['chustiy-chaikhana'];
-  if (normalized.includes('registan') || normalized.includes('registon')) return LANDMARKS_DATA['registan-ensemble'];
   if (normalized.includes('gur') || normalized.includes("go'r") || normalized.includes('mausoleum')) return LANDMARKS_DATA['gure-amir'];
+
   return undefined;
 };

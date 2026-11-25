@@ -1,0 +1,306 @@
+/**
+ * Samo Backend API Types and Client
+ * Connected to: https://samo-backend-production.up.railway.app
+ */
+
+export interface DestinationNames {
+  uz?: string;
+  ru?: string;
+  en?: string;
+}
+
+export interface Destination {
+  id: string;
+  slug: string;
+  names: DestinationNames;
+  timezone: string;
+  coverage: {
+    places: boolean;
+    transport: boolean;
+    accommodation: boolean;
+  };
+}
+
+export interface DestinationListResponse {
+  items: Destination[];
+  next_cursor: string | null;
+}
+
+export interface Coordinates {
+  lat: number;
+  lon: number;
+}
+
+export interface PlaceCategory {
+  code: 'market' | 'religious_site' | 'restaurant' | 'landmark' | 'museum';
+  names: {
+    uz?: string;
+    ru?: string;
+    en?: string;
+  };
+}
+
+export interface OpeningHours {
+  opens_at?: string | null;
+  closes_at?: string | null;
+  timezone?: string;
+  open_weekdays?: number[] | null;
+  valid_through?: string | null;
+  closed_dates?: string[];
+  entry_note?: string | null;
+}
+
+export interface PriceRange {
+  currency: string;
+  min_price?: number | null;
+  max_price?: number | null;
+}
+
+export interface PlaceSummary {
+  place_id: string;
+  destination_id: string;
+  category: 'market' | 'religious_site' | 'restaurant' | 'landmark' | 'museum';
+  name: string;
+  coordinates: Coordinates;
+  location_source?: {
+    name?: string;
+    url?: string;
+    checked_on?: string;
+    data_status?: string;
+  };
+  wheelchair_accessible?: boolean | null;
+  price_range?: PriceRange | null;
+  opening_hours?: OpeningHours | null;
+  dishes?: Record<string, any>;
+  is_partner?: boolean;
+  is_sponsored?: boolean;
+  travel_duration_s?: number | null;
+  road_distance_m?: number | null;
+  routing_profile?: 'walking' | 'driving' | null;
+  travel_time_status?: 'not_requested' | 'estimated' | 'unreachable' | 'unavailable';
+}
+
+export interface PlaceDetail extends PlaceSummary {
+  description?: string;
+  identity_source?: {
+    name?: string;
+    url?: string;
+    checked_on?: string;
+    data_status?: string;
+  };
+}
+
+export interface PlaceListResponse {
+  items: PlaceSummary[];
+  next_cursor: string | null;
+  ranking_scope?: string;
+}
+
+export interface PlaceOffer {
+  id: string;
+  title: string;
+  description: string;
+  discount_percent?: number | null;
+  promo_code?: string | null;
+  terms?: string | null;
+  valid_from?: string;
+  valid_through?: string;
+  is_sponsored?: boolean;
+  sponsorship_disclosure?: string | null;
+}
+
+export interface PlacePhoto {
+  photo_id: string;
+  place_id: string;
+  url: string;
+  author?: string;
+  license?: string;
+  caption?: string | null;
+}
+
+const BASE_URL = 'https://samo-backend-production.up.railway.app';
+
+export class SamoApi {
+  private static guestToken: string | null = null;
+  private static tokenExpiresAt: number = 0;
+
+  /**
+   * Fetch destinations supported by Samo (e.g. Tashkent, Samarkand)
+   */
+  static async getDestinations(): Promise<Destination[]> {
+    try {
+      const res = await fetch(`${BASE_URL}/api/v1/destinations`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: DestinationListResponse = await res.json();
+      return data.items || [];
+    } catch (err) {
+      console.warn('[SamoApi] Failed to fetch destinations:', err);
+      return [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          slug: 'tashkent',
+          names: { en: 'Tashkent', uz: 'Toshkent', ru: 'Ташкент' },
+          timezone: 'Asia/Tashkent',
+          coverage: { places: true, transport: false, accommodation: true },
+        },
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          slug: 'samarkand',
+          names: { en: 'Samarkand', uz: 'Samarqand', ru: 'Самарканд' },
+          timezone: 'Asia/Tashkent',
+          coverage: { places: true, transport: false, accommodation: true },
+        },
+      ];
+    }
+  }
+
+  /**
+   * Fetch place categories
+   */
+  static async getCategories(): Promise<PlaceCategory[]> {
+    try {
+      const res = await fetch(`${BASE_URL}/api/v1/place-categories`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      console.warn('[SamoApi] Failed to fetch categories:', err);
+      return [
+        { code: 'landmark', names: { en: 'Landmark', uz: 'Diqqatga sazovor joy', ru: 'Достопримечательность' } },
+        { code: 'market', names: { en: 'Market', uz: 'Bozor', ru: 'Базар' } },
+        { code: 'museum', names: { en: 'Museum', uz: 'Muzey', ru: 'Музей' } },
+        { code: 'religious_site', names: { en: 'Religious site', uz: 'Ziyoratgoh', ru: 'Религиозный объект' } },
+        { code: 'restaurant', names: { en: 'Restaurant', uz: 'Restoran', ru: 'Ресторан' } },
+      ];
+    }
+  }
+
+  /**
+   * Browse places filtered by destination and/or category
+   */
+  static async getPlaces(params?: {
+    destination_id?: string;
+    category?: string;
+    limit?: number;
+    cursor?: string;
+  }): Promise<PlaceSummary[]> {
+    try {
+      const query = new URLSearchParams();
+      if (params?.destination_id) query.append('destination_id', params.destination_id);
+      if (params?.category) query.append('category', params.category);
+      if (params?.limit) query.append('limit', String(params.limit));
+      if (params?.cursor) query.append('cursor', params.cursor);
+
+      const qs = query.toString();
+      const url = `${BASE_URL}/api/v1/places${qs ? `?${qs}` : ''}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: PlaceListResponse = await res.json();
+      return data.items || [];
+    } catch (err) {
+      console.warn('[SamoApi] Failed to fetch places:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Get detailed info for a single place
+   */
+  static async getPlaceDetail(placeId: string, language: string = 'en'): Promise<PlaceDetail | null> {
+    try {
+      const res = await fetch(`${BASE_URL}/api/v1/places/${encodeURIComponent(placeId)}?language=${language}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      console.warn(`[SamoApi] Failed to fetch place ${placeId}:`, err);
+      return null;
+    }
+  }
+
+  /**
+   * Get offers for a place
+   */
+  static async getPlaceOffers(placeId: string): Promise<PlaceOffer[]> {
+    try {
+      const res = await fetch(`${BASE_URL}/api/v1/places/${encodeURIComponent(placeId)}/offers`);
+      if (!res.ok) return [];
+      return await res.json();
+    } catch (err) {
+      return [];
+    }
+  }
+
+  /**
+   * Get photos for a place
+   */
+  static async getPlacePhotos(placeId: string): Promise<PlacePhoto[]> {
+    try {
+      const res = await fetch(`${BASE_URL}/api/v1/places/${encodeURIComponent(placeId)}/photos`);
+      if (!res.ok) return [];
+      return await res.json();
+    } catch (err) {
+      return [];
+    }
+  }
+
+  /**
+   * Obtain or refresh guest session token
+   */
+  private static async getGuestToken(): Promise<string | null> {
+    const now = Date.now();
+    if (this.guestToken && this.tokenExpiresAt > now + 60000) {
+      return this.guestToken;
+    }
+
+    try {
+      const res = await fetch(`${BASE_URL}/api/v1/guest-sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      this.guestToken = data.access_token;
+      this.tokenExpiresAt = Date.parse(data.access_expires_at) || now + 14 * 60 * 1000;
+      return this.guestToken;
+    } catch (err) {
+      console.warn('[SamoApi] Failed to obtain guest session:', err);
+      return null;
+    }
+  }
+
+  /**
+   * Query nearby places based on device coordinate
+   */
+  static async getNearbyPlaces(params: {
+    lat: number;
+    lon: number;
+    radius_m?: number;
+    destination_id?: string;
+    category?: string;
+  }): Promise<PlaceSummary[]> {
+    try {
+      const token = await this.getGuestToken();
+      const query = new URLSearchParams();
+      query.append('lat', String(params.lat));
+      query.append('lon', String(params.lon));
+      query.append('consent_location', 'true');
+      if (params.radius_m) query.append('radius_m', String(params.radius_m));
+      if (params.destination_id) query.append('destination_id', params.destination_id);
+      if (params.category) query.append('category', params.category);
+
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`${BASE_URL}/api/v1/places/nearby?${query.toString()}`, { headers });
+      if (!res.ok) {
+        // Fallback to general browse places
+        return this.getPlaces({ destination_id: params.destination_id, category: params.category });
+      }
+      const data: PlaceListResponse = await res.json();
+      return data.items || [];
+    } catch (err) {
+      console.warn('[SamoApi] Failed to fetch nearby places:', err);
+      return this.getPlaces({ destination_id: params.destination_id, category: params.category });
+    }
+  }
+}

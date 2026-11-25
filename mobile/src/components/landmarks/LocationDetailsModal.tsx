@@ -250,7 +250,6 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
       <View style={[styles.root, { backgroundColor: colors.background, paddingTop: topInset }]}>
         <StatusBar
           barStyle={isNight ? 'light-content' : 'dark-content'}
-          backgroundColor={colors.background}
         />
 
         {/* ============================================================== */}

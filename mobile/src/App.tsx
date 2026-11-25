@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, Pressable, Text, Modal, ActivityIndicator, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Audio } from 'expo-av';
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { useFonts, Syne_700Bold, Syne_800ExtraBold } from '@expo-google-fonts/syne';
@@ -84,7 +84,7 @@ function MainApp() {
   useEffect(() => {
     (async () => {
       try {
-        const mic = await Audio.getPermissionsAsync();
+        const mic = await getRecordingPermissionsAsync();
         if (mic.status === 'granted') setMicAllowed(true);
       } catch {}
       try {
@@ -100,7 +100,7 @@ function MainApp() {
 
   const requestMic = async () => {
     try {
-      const { status } = await Audio.requestPermissionsAsync();
+      const { status } = await requestRecordingPermissionsAsync();
       setMicAllowed(status === 'granted');
     } catch {
       setMicAllowed(true);

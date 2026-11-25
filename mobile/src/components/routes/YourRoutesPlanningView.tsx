@@ -95,7 +95,7 @@ export const YourRoutesPlanningView: React.FC<YourRoutesPlanningViewProps> = ({
   const [activeVariant, setActiveVariant] = useState<'A' | 'B' | 'C'>(initialVariant);
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<any>(null);
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offsetX = event.nativeEvent.contentOffset.x;
