@@ -26,6 +26,10 @@ import { LanguageScreen, LANGUAGES } from './screens/onboarding/LanguageScreen';
 import { PermissionsScreen } from './screens/onboarding/PermissionsScreen';
 import { InstructionScreen } from './screens/onboarding/InstructionScreen';
 import { PersonalizationScreen } from './screens/onboarding/PersonalizationScreen';
+import { DurationScreen } from './screens/onboarding/DurationScreen';
+import { BudgetScreen } from './screens/onboarding/BudgetScreen';
+import { VariantsScreen } from './screens/onboarding/VariantsScreen';
+import { HotelsScreen } from './screens/onboarding/HotelsScreen';
 import { ExploreScreen } from './screens/ExploreScreen';
 import { RoutesScreen } from './screens/RoutesScreen';
 import { BazaarScreen } from './screens/BazaarScreen';
@@ -41,12 +45,12 @@ import { SafarMascotAvatar } from './components/mascot/SafarMascotAvatar';
 import { AnimatedPressable } from './components/common/AnimatedPressable';
 import { FadeTransition } from './components/common/FadeTransition';
 
-type AppRoute = '/language' | '/permissions' | '/personalization' | '/instruction' | '/chat' | '/app';
+type AppRoute = '/language' | '/permissions' | '/personalization' | '/duration' | '/budget' | '/variants' | '/hotels' | '/instruction' | '/chat' | '/app';
 
 function getInitialRoute(): AppRoute {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const path = window.location.pathname as AppRoute;
-    if (['/language', '/permissions', '/personalization', '/instruction', '/chat', '/app'].includes(path)) {
+    if (['/language', '/permissions', '/personalization', '/duration', '/budget', '/variants', '/hotels', '/instruction', '/chat', '/app'].includes(path)) {
       return path;
     }
   }
@@ -55,13 +59,14 @@ function getInitialRoute(): AppRoute {
 
 function MainApp() {
   const { isNight, colors } = useTheme();
-  const { completeOnboarding, updatePreferences } = useTripPlan();
+  const { completeOnboarding, updatePreferences, setActivePlanVariant } = useTripPlan();
   const insets = useSafeAreaInsets();
   const [route, setRoute] = useState<AppRoute>(getInitialRoute);
   const [selectedLangCode, setSelectedLangCode] = useState('EN');
   const [micAllowed, setMicAllowed] = useState(false);
   const [locationAllowed, setLocationAllowed] = useState(false);
   const [notificationsAllowed, setNotificationsAllowed] = useState(false);
+  const [wokenByVoice, setWokenByVoice] = useState(false);
   const [activeTab, setActiveTab] = useState<'explore' | 'routes' | 'bazaar' | 'profile'>('explore');
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
 
@@ -137,11 +142,7 @@ function MainApp() {
           if (lang) updatePreferences({ language: lang.enName });
         }}
         onContinue={() => {
-          if (micAllowed && locationAllowed && notificationsAllowed) {
-            navigate('/instruction');
-          } else {
-            navigate('/permissions');
-          }
+          navigate('/personalization');
         }}
       />
     );
@@ -170,7 +171,52 @@ function MainApp() {
             selectedTastes: [...categories, ...places],
             selectedCities: cities,
           });
-          navigate('/instruction');
+          navigate('/duration');
+        }}
+      />
+    );
+  }
+
+  if (route === '/duration') {
+    return (
+      <DurationScreen
+        onContinue={(durationDays) => {
+          updatePreferences({ durationDays });
+          navigate('/budget');
+        }}
+      />
+    );
+  }
+
+  if (route === '/budget') {
+    return (
+      <BudgetScreen
+        onComplete={({ totalBudget }) => {
+          updatePreferences({ totalBudget });
+          navigate('/variants');
+        }}
+      />
+    );
+  }
+
+  if (route === '/variants') {
+    return (
+      <VariantsScreen
+        onSelectVariant={({ variantId }) => {
+          setActivePlanVariant(variantId);
+          navigate('/hotels');
+        }}
+      />
+    );
+  }
+
+  if (route === '/hotels') {
+    return (
+      <HotelsScreen
+        onComplete={({ originCountry }) => {
+          updatePreferences({ originCountry });
+          completeOnboarding();
+          navigate('/app');
         }}
       />
     );
@@ -179,7 +225,10 @@ function MainApp() {
   if (route === '/instruction') {
     return (
       <InstructionScreen
-        onStartTalking={() => navigate('/chat')}
+        onStartTalking={(byVoice = false) => {
+          setWokenByVoice(byVoice);
+          navigate('/chat');
+        }}
         onContinueToApp={() => {
           completeOnboarding();
           navigate('/app');
@@ -192,7 +241,7 @@ function MainApp() {
     return (
       <View style={[styles.container, { backgroundColor: '#121624' }]}>
         <StatusBar style="light" />
-        <VoiceProfilingScreen />
+        <VoiceProfilingScreen autoGreetAndListen={wokenByVoice} />
       </View>
     );
   }
@@ -432,6 +481,21 @@ function MainApp() {
 
 export default function App() {
   const [fontsTimedOut, setFontsTimedOut] = useState(false);
+
+  // Inject Google Fonts (Syne, Unbounded, Inter) at the root for all web routes
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const id = 'samo-cylinder-fonts';
+      if (!document.getElementById(id)) {
+        const link = document.createElement('link');
+        link.id = id;
+        link.rel = 'stylesheet';
+        link.href =
+          'https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800;900&family=Syne:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap';
+        document.head.appendChild(link);
+      }
+    }
+  }, []);
 
   const [syneLoaded, syneError] = useFonts({
     Syne_700Bold,

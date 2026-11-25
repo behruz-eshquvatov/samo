@@ -123,7 +123,7 @@ export const PermissionsScreen: React.FC<PermissionsScreenProps> = ({
               ))}
             </View>
 
-            {/* Bottom: Continue Button */}
+            {/* Bottom: Continue Button + Maybe later */}
             <View style={{ alignItems: 'center', width: '100%' }}>
               <AnimatedPressable
                 onPress={() => {
@@ -136,6 +136,9 @@ export const PermissionsScreen: React.FC<PermissionsScreenProps> = ({
                 <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
                   {continueText}
                 </Text>
+              </AnimatedPressable>
+              <AnimatedPressable onPress={onContinue} activeScale={0.96}>
+                <Text style={[styles.skipText, { fontFamily: syneFont }]}>Maybe later</Text>
               </AnimatedPressable>
             </View>
           </View>
@@ -236,5 +239,11 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     color: '#0F172A',
+  },
+  skipText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748B',
+    paddingVertical: 10,
   },
 });

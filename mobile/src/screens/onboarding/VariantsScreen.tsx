@@ -1,0 +1,845 @@
+import React, { useState, useRef } from 'react';
+import {
+  View,
+  Text,
+  SafeAreaView,
+  StatusBar,
+  Platform,
+  StyleSheet,
+  ScrollView,
+  Modal,
+  TextInput,
+  Image,
+  Pressable,
+} from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { useTripPlan } from '../../context/TripPlanContext';
+import { AnimatedPressable } from '../../components/common/AnimatedPressable';
+import { FadeTransition } from '../../components/common/FadeTransition';
+
+const SAMARKAND_IMG = require('../../assets/samarkand.jpg');
+const TASHKENT_IMG = require('../../assets/tashkent.jpg');
+const HISTORICAL_IMG = require('../../assets/historical.jpg');
+const CHOYXONA_IMG = require('../../assets/choyxona.jpg');
+const MOSQUE_IMG = require('../../assets/mosque.jpg');
+const SILK_ROAD_IMG = require('../../assets/silk_road.jpg');
+
+const COUNTRIES = [
+  'United States', 'United Kingdom', 'Germany', 'France', 'Italy', 'Spain',
+  'Japan', 'South Korea', 'China', 'India', 'Turkey', 'UAE', 'Russia',
+  'Kazakhstan', 'Uzbekistan', 'Canada', 'Australia', 'Netherlands', 'Switzerland',
+  'Poland', 'Malaysia', 'Indonesia', 'Singapore', 'Saudi Arabia', 'Brazil',
+];
+
+function getCityImage(city: string, dayIndex: number) {
+  const c = city.toLowerCase();
+  if (c.includes('samarkand')) return SAMARKAND_IMG;
+  if (c.includes('tashkent')) return TASHKENT_IMG;
+  if (c.includes('khiva')) return HISTORICAL_IMG;
+  return dayIndex % 2 === 0 ? MOSQUE_IMG : CHOYXONA_IMG;
+}
+
+function getHotelForCity(city: string, variantId: 'A' | 'B' | 'C') {
+  const c = city.toLowerCase();
+  if (c.includes('samarkand')) {
+    return variantId === 'A'
+      ? 'Registan Plaza Hotel'
+      : variantId === 'B'
+      ? 'Bibikhanum Boutique'
+      : 'Zarafshon Parkside';
+  }
+  if (c.includes('bukhara')) {
+    return variantId === 'A'
+      ? 'Minzifa Boutique Hotel'
+      : variantId === 'B'
+      ? 'Lyabi House Hotel'
+      : 'Omar Khayyam Hotel';
+  }
+  return variantId === 'A'
+    ? 'Lotte City Hotel Tashkent'
+    : variantId === 'B'
+    ? 'Hyatt Regency Tashkent'
+    : 'Ichan Qal’a Premium';
+}
+
+interface DraggableHorizontalScrollProps {
+  children: React.ReactNode;
+  snapToInterval?: number;
+  contentContainerStyle?: any;
+  style?: any;
+}
+
+const DraggableHorizontalScroll: React.FC<DraggableHorizontalScrollProps> = ({
+  children,
+  snapToInterval,
+  contentContainerStyle,
+  style,
+}) => {
+  const scrollRef = useRef<ScrollView>(null);
+  const isDragging = useRef(false);
+  const startX = useRef(0);
+  const currentScrollX = useRef(0);
+  const startScrollX = useRef(0);
+
+  const snapToNearest = () => {
+    if (!snapToInterval) return;
+    const snappedX = Math.round(currentScrollX.current / snapToInterval) * snapToInterval;
+    currentScrollX.current = snappedX;
+    scrollRef.current?.scrollTo({ x: snappedX, animated: true });
+  };
+
+  const webProps =
+    Platform.OS === 'web'
+      ? {
+          onMouseDown: (e: any) => {
+            isDragging.current = true;
+            startX.current = e.pageX;
+            startScrollX.current = currentScrollX.current;
+          },
+          onMouseMove: (e: any) => {
+            if (!isDragging.current) return;
+            const dx = e.pageX - startX.current;
+            const nextX = Math.max(0, startScrollX.current - dx);
+            currentScrollX.current = nextX;
+            scrollRef.current?.scrollTo({ x: nextX, animated: false });
+          },
+          onMouseUp: () => {
+            if (isDragging.current) {
+              isDragging.current = false;
+              snapToNearest();
+            }
+          },
+          onMouseLeave: () => {
+            if (isDragging.current) {
+              isDragging.current = false;
+              snapToNearest();
+            }
+          },
+        }
+      : {};
+
+  return (
+    <View style={style} {...(webProps as any)}>
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={snapToInterval}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        scrollEventThrottle={16}
+        onScrollEndDrag={snapToNearest}
+        onMomentumScrollEnd={snapToNearest}
+        onScroll={(e) => {
+          currentScrollX.current = e.nativeEvent.contentOffset.x;
+        }}
+        contentContainerStyle={contentContainerStyle}
+      >
+        {children}
+      </ScrollView>
+    </View>
+  );
+};
+
+interface VariantsScreenProps {
+  onSelectVariant: (data: {
+    variantId: 'A' | 'B' | 'C';
+    name: string;
+    originCountry: string;
+  }) => void;
+}
+
+export const VariantsScreen: React.FC<VariantsScreenProps> = ({ onSelectVariant }) => {
+  const { variants, preferences } = useTripPlan();
+  const [detailItem, setDetailItem] = useState<{
+    type: 'place' | 'hotel';
+    name: string;
+    city: string;
+    image: any;
+  } | null>(null);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+
+  const syneFont = Platform.select({
+    web: "'Syne', 'Inter', system-ui, sans-serif",
+    default: 'Syne_800ExtraBold',
+  });
+
+  const interFont = Platform.select({
+    web: "'Inter', system-ui, sans-serif",
+    default: 'Inter_500Medium',
+  });
+
+  const targetDays = Math.max(1, preferences.durationDays || 5);
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+      <SafeAreaView style={styles.safeArea}>
+        <FadeTransition transitionKey="variants" style={{ flex: 1 }}>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.header}>
+              <Text style={[styles.title, { fontFamily: syneFont }]}>
+                Choose trip you liked
+              </Text>
+            </View>
+
+            <View style={styles.list}>
+              {variants.map((v) => {
+                    // Build day slides + separate Road/Train transfer slides between cities
+                    const slides: {
+                      id: string;
+                      badge: string;
+                      title: string;
+                      desc: string;
+                      cost: number;
+                      city: string;
+                      image: any;
+                      type: 'place' | 'hotel';
+                    }[] = [];
+
+                    for (let i = 0; i < targetDays; i++) {
+                      const template = v.days[i % v.days.length];
+                      const prevTemplate = i > 0 ? v.days[(i - 1) % v.days.length] : null;
+                      const isTransfer = prevTemplate && prevTemplate.city !== template.city;
+
+                      if (isTransfer && prevTemplate) {
+                        slides.push({
+                          id: `transfer-${i}`,
+                          badge: `Day ${i + 1} · Transfer`,
+                          title: `${prevTemplate.city} → ${template.city}`,
+                          desc: `High-speed Afrosiyob train or private road transfer from ${prevTemplate.city} to ${template.city} (~2h 15m). Includes station pickup and luggage assistance.`,
+                          cost: 25,
+                          city: `${prevTemplate.city} → ${template.city}`,
+                          image: SILK_ROAD_IMG,
+                          type: 'place',
+                        });
+                      }
+
+                      const travelCost = Math.round(template.budgetEst * 0.45);
+                      slides.push({
+                        id: `day-${i}`,
+                        badge: `Day ${i + 1} · ${template.city}`,
+                        title: template.title,
+                        desc: `Explore ${template.monuments.join(', ')} with guided local stories, artisan workshops, and stay overnight at ${getHotelForCity(template.city, v.id)}.`,
+                        cost: travelCost,
+                        city: template.city,
+                        image: getCityImage(template.city, i),
+                        type: 'place',
+                      });
+                    }
+
+                    return (
+                      <View key={v.id} style={styles.card}>
+                        {/* Top of container: Option badge + summary */}
+                        <View style={styles.optionHeaderRow}>
+                          <Text style={[styles.cardBadge, { fontFamily: syneFont }]}>
+                            OPTION {v.id}
+                          </Text>
+                          <View style={styles.metaBadge}>
+                            <Text style={styles.metaText}>
+                              {targetDays} days ·{' '}
+                              <Text style={{ color: '#EF4444', fontWeight: '700' }}>
+                                ~${v.totalBudget} total
+                              </Text>
+                            </Text>
+                          </View>
+                        </View>
+
+                        {/* Horizontal Day-by-Day Slider */}
+                        <DraggableHorizontalScroll
+                          snapToInterval={252}
+                          contentContainerStyle={styles.daySliderContent}
+                          style={styles.daySlider}
+                        >
+                          {slides.map((slide) => (
+                            <View key={slide.id} style={styles.dayCard}>
+                              <View style={styles.dayImageWrap}>
+                                <Image
+                                  source={slide.image}
+                                  style={styles.dayImage}
+                                  resizeMode="cover"
+                                />
+                                <View style={styles.dayBadge}>
+                                  <Text style={[styles.dayBadgeText, { fontFamily: interFont }]}>
+                                    {slide.badge}
+                                  </Text>
+                                </View>
+                              </View>
+                              <View style={styles.dayBody}>
+                                <View>
+                                  <Text style={[styles.dayTitle, { fontFamily: interFont }]} numberOfLines={2}>
+                                    {slide.title}
+                                  </Text>
+                                  <Text style={[styles.dayDesc, { fontFamily: interFont }]} numberOfLines={3}>
+                                    {slide.desc}
+                                  </Text>
+                                </View>
+
+                                {/* Single Travelling Price + Centered Bigger Explore Button */}
+                                <View style={styles.dayFooter}>
+                                  <Text style={[styles.costBreakdown, { fontFamily: interFont }]}>
+                                    ~${slide.cost}
+                                  </Text>
+
+                                  <AnimatedPressable
+                                    onPress={() =>
+                                      setDetailItem({
+                                        type: slide.type,
+                                        name: slide.title,
+                                        city: slide.city,
+                                        image: slide.image,
+                                      })
+                                    }
+                                    activeScale={0.96}
+                                    style={styles.exploreBtn}
+                                  >
+                                    <Text style={[styles.exploreBtnText, { fontFamily: interFont }]}>
+                                      Explore
+                                    </Text>
+                                    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+                                      <Path
+                                        d="M7 17L17 7M17 7H7M17 7V17"
+                                        stroke="#0F172A"
+                                        strokeWidth={2.4}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
+                                    </Svg>
+                                  </AnimatedPressable>
+                                </View>
+                              </View>
+                            </View>
+                          ))}
+                        </DraggableHorizontalScroll>
+
+                        {/* Select Button under each slider */}
+                        <AnimatedPressable
+                          onPress={() =>
+                            onSelectVariant({
+                              variantId: v.id,
+                              name: '',
+                              originCountry: '',
+                            })
+                          }
+                          activeScale={0.96}
+                          style={styles.selectBtn}
+                        >
+                          <Text style={[styles.selectBtnText, { fontFamily: syneFont }]}>
+                            Select Option {v.id}
+                          </Text>
+                        </AnimatedPressable>
+                      </View>
+                    );
+                  })}
+            </View>
+          </ScrollView>
+        </FadeTransition>
+      </SafeAreaView>
+
+      {/* 85% Height Bottom Sheet for Place / Hotel Details */}
+      <Modal
+        visible={detailItem !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setIsAudioPlaying(false);
+          setDetailItem(null);
+        }}
+      >
+        <Pressable
+          style={styles.sheetBackdrop}
+          onPress={() => {
+            setIsAudioPlaying(false);
+            setDetailItem(null);
+          }}
+        >
+          <Pressable style={styles.sheetContainer} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.sheetHandle} />
+            {detailItem && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {/* Horizontal Image Slider */}
+                <DraggableHorizontalScroll
+                  snapToInterval={348}
+                  contentContainerStyle={{ paddingHorizontal: 20 }}
+                  style={styles.sheetSlider}
+                >
+                  {[detailItem.image, SAMARKAND_IMG, TASHKENT_IMG].map((img, i) => (
+                    <Image key={i} source={img} style={styles.sheetImage} resizeMode="cover" />
+                  ))}
+                </DraggableHorizontalScroll>
+
+                <View style={styles.sheetBody}>
+                  <Text style={styles.sheetType}>
+                    {detailItem.type === 'hotel' ? 'ACCOMMODATION' : 'LANDMARK & PLACE'} · {detailItem.city.toUpperCase()}
+                  </Text>
+                  <Text style={[styles.sheetTitle, { fontFamily: syneFont }]}>
+                    {detailItem.name}
+                  </Text>
+                  <Text style={styles.sheetDesc}>
+                    {detailItem.type === 'hotel'
+                      ? `Comfortable stay in the heart of ${detailItem.city}. Includes traditional Uzbek breakfast, high-speed Wi-Fi, and easy walking access to major Silk Road landmarks.`
+                      : `One of ${detailItem.city}'s iconic highlights. Explore centuries of Silk Road history, intricate tilework, and local culture.`}
+                  </Text>
+
+                  {/* Hours & Working Days */}
+                  <View style={styles.infoBox}>
+                    <Text style={styles.infoRow}>
+                      <Text style={styles.infoLabel}>Working Days: </Text>
+                      {detailItem.type === 'hotel' ? 'Open 24/7 (Mon – Sun)' : 'Monday – Sunday'}
+                    </Text>
+                    <Text style={styles.infoRow}>
+                      <Text style={styles.infoLabel}>
+                        {detailItem.type === 'hotel' ? 'Check-in / Out: ' : 'Opening Hours: '}
+                      </Text>
+                      {detailItem.type === 'hotel' ? '14:00 · Check-out 12:00' : '09:00 – 19:00'}
+                    </Text>
+                    <Text style={styles.infoRow}>
+                      <Text style={styles.infoLabel}>Plans: </Text>
+                      {detailItem.type === 'hotel'
+                        ? 'Luggage drop-off, courtyard tea, airport transfer'
+                        : 'Guided walk, photo spots, local artisan market'}
+                    </Text>
+                  </View>
+
+                  {/* Telegram-style Audio Player */}
+                  {detailItem.type === 'place' && (
+                    <Pressable
+                      onPress={() => setIsAudioPlaying(!isAudioPlaying)}
+                      style={styles.audioPlayerCard}
+                    >
+                      <View style={styles.audioPlayCircle}>
+                        <Text style={styles.audioPlayIcon}>{isAudioPlaying ? '❚❚' : '▶'}</Text>
+                      </View>
+                      <View style={styles.audioWaveWrap}>
+                        <View style={styles.waveformRow}>
+                          {[10, 18, 12, 24, 16, 22, 10, 20, 26, 14, 18, 24, 12, 16, 22, 14, 10, 18].map(
+                            (h, idx) => (
+                              <View
+                                key={idx}
+                                style={[
+                                  styles.waveBar,
+                                  {
+                                    height: h,
+                                    backgroundColor:
+                                      isAudioPlaying && idx < 9 ? '#2DD4BF' : '#64748B',
+                                  },
+                                ]}
+                              />
+                            )
+                          )}
+                        </View>
+                        <Text style={styles.audioMeta}>
+                          {isAudioPlaying ? 'Playing… ' : ''}01:24 · Audio Story
+                        </Text>
+                      </View>
+                    </Pressable>
+                  )}
+                </View>
+              </ScrollView>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  safeArea: { flex: 1 },
+  scroll: { flex: 1 },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 56,
+    paddingBottom: 36,
+  },
+  header: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+    letterSpacing: -0.5,
+  },
+  list: { gap: 0 },
+  skeletonCard: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 20,
+    padding: 18,
+    gap: 10,
+  },
+  skeletonLineShort: {
+    width: 80,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#E2E8F0',
+  },
+  skeletonLineTitle: {
+    width: '70%',
+    height: 20,
+    borderRadius: 8,
+    backgroundColor: '#E2E8F0',
+  },
+  skeletonLineBody: {
+    width: '90%',
+    height: 14,
+    borderRadius: 6,
+    backgroundColor: '#F1F5F9',
+  },
+  card: {
+    paddingTop: 24,
+    paddingBottom: 24,
+    borderBottomWidth: 1.5,
+    borderBottomColor: '#CBD5E1',
+  },
+  optionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cardBadge: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#D4AF37',
+    letterSpacing: 1,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 4,
+  },
+  cardTagline: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#64748B',
+    marginBottom: 10,
+  },
+  cardMeta: {
+    flexDirection: 'row',
+    gap: 16,
+    marginBottom: 14,
+  },
+  metaBadge: {
+    backgroundColor: '#F1F5F9',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  metaText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  daySlider: {
+    marginBottom: 14,
+  },
+  daySliderContent: {
+    gap: 12,
+  },
+  dayCard: {
+    width: 240,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    overflow: 'hidden',
+  },
+  dayImageWrap: {
+    position: 'relative',
+    width: '100%',
+    height: 168,
+  },
+  dayImage: {
+    width: '100%',
+    height: '100%',
+  },
+  dayBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  dayBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  dayBody: {
+    flex: 1,
+    padding: 12,
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  dayLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  transferPill: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    alignSelf: 'flex-start',
+  },
+  transferText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#1D4ED8',
+  },
+  dayTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginBottom: 6,
+  },
+  dayDesc: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#64748B',
+  },
+  dayFooter: {
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    paddingTop: 8,
+    marginTop: 4,
+    gap: 8,
+  },
+  costBreakdown: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#EF4444',
+  },
+  exploreBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  exploreBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  selectBtn: {
+    width: '100%',
+    height: 46,
+    borderRadius: 999,
+    backgroundColor: '#D4AF37',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  selectBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 24,
+    gap: 12,
+  },
+  modalTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+  },
+  modalDesc: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#64748B',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  input: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: '#0F172A',
+  },
+  suggestionsBox: {
+    position: 'absolute',
+    top: 52,
+    left: 0,
+    right: 0,
+    zIndex: 30,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    overflow: 'hidden',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  suggestionItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  suggestionText: {
+    fontSize: 14,
+    color: '#0F172A',
+    fontWeight: '500',
+  },
+  continueBtn: {
+    width: '100%',
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: '#D4AF37',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  continueBtnText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  sheetContainer: {
+    height: '85%',
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    overflow: 'hidden',
+  },
+  sheetHandle: {
+    width: 44,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: '#CBD5E1',
+    alignSelf: 'center',
+    marginVertical: 12,
+  },
+  sheetSlider: {
+    width: '100%',
+    height: 220,
+  },
+  sheetImage: {
+    width: 340,
+    height: 220,
+    marginRight: 8,
+    borderRadius: 16,
+  },
+  sheetBody: {
+    padding: 20,
+    gap: 10,
+  },
+  sheetType: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#D4AF37',
+    letterSpacing: 1,
+  },
+  sheetTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  sheetDesc: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#475569',
+  },
+  infoBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    padding: 14,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  infoRow: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#334155',
+  },
+  infoLabel: {
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  audioPlayerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: '#1E293B',
+    borderRadius: 18,
+    padding: 14,
+    marginTop: 6,
+  },
+  audioPlayCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#2DD4BF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  audioPlayIcon: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  audioWaveWrap: {
+    flex: 1,
+    gap: 6,
+  },
+  waveformRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 26,
+  },
+  waveBar: {
+    width: 3,
+    borderRadius: 2,
+  },
+  audioMeta: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontWeight: '500',
+  },
+});

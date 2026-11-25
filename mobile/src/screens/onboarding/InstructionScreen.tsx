@@ -4,7 +4,7 @@ import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 import { FadeTransition } from '../../components/common/FadeTransition';
 
 interface InstructionScreenProps {
-  onStartTalking: () => void;
+  onStartTalking: (wokenByVoice?: boolean) => void;
   onContinueToApp: () => void;
 }
 
@@ -31,16 +31,48 @@ export const InstructionScreen: React.FC<InstructionScreenProps> = ({
     recognition.interimResults = true;
     recognition.lang = 'en-US';
 
+    let active = true;
+    let mediaStream: MediaStream | null = null;
+
+    if (navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        })
+        .then((stream) => {
+          if (!active) {
+            stream.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          mediaStream = stream;
+        })
+        .catch(() => {});
+    }
+
     recognition.onresult = (event: any) => {
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      for (let i = 0; i < event.results.length; i++) {
         const transcript = event.results[i][0].transcript.toLowerCase();
-        if (/\b(samo|sammo|само)\b/i.test(transcript)) {
+        console.log('[Samo WakeWord] heard:', transcript);
+        if (/samo|sammo|soma|samu|samoa|summer|osama|\bsam\b|\bsome\b|say more|само/i.test(transcript)) {
+          active = false;
           try {
             recognition.stop();
           } catch {}
-          onStartTalking();
+          onStartTalking(true);
           return;
         }
+      }
+    };
+
+    recognition.onend = () => {
+      if (active) {
+        try {
+          recognition.start();
+        } catch {}
       }
     };
 
@@ -50,6 +82,11 @@ export const InstructionScreen: React.FC<InstructionScreenProps> = ({
     } catch {}
 
     return () => {
+      active = false;
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
@@ -100,13 +137,16 @@ export const InstructionScreen: React.FC<InstructionScreenProps> = ({
               </View>
 
               <AnimatedPressable
-                onPress={onStartTalking}
+                onPress={() => onStartTalking(false)}
                 activeScale={0.96}
                 style={styles.continueBtn}
               >
                 <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
                   Start Talking
                 </Text>
+              </AnimatedPressable>
+              <AnimatedPressable onPress={onContinueToApp} activeScale={0.96}>
+                <Text style={[styles.skipText, { fontFamily: syneFont }]}>Maybe later</Text>
               </AnimatedPressable>
             </View>
           </View>

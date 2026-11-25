@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   ImageBackground,
   Dimensions,
+  Animated,
 } from 'react-native';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 
@@ -19,15 +20,22 @@ interface PersonalizationItem {
   id: string;
   label: string;
   color: string;
-  image: string;
+  image: string | number;
 }
+
+const SAMARKAND_IMG = require('../../assets/samarkand.jpg');
+const TASHKENT_IMG = require('../../assets/tashkent.jpg');
+const HISTORICAL_IMG = require('../../assets/historical.jpg');
+const SILK_ROAD_IMG = require('../../assets/silk_road.jpg');
+const CHOYXONA_IMG = require('../../assets/choyxona.jpg');
+const MOSQUE_IMG = require('../../assets/mosque.jpg');
 
 const CATEGORIES: PersonalizationItem[] = [
   {
     id: 'historical',
     label: 'Historical',
     color: '#1E293B',
-    image: 'https://images.unsplash.com/photo-1596484552834-6a58f850e0a1?auto=format&fit=crop&w=500&q=75',
+    image: HISTORICAL_IMG,
   },
   {
     id: 'nature',
@@ -39,19 +47,19 @@ const CATEGORIES: PersonalizationItem[] = [
     id: 'silk_road',
     label: 'Silk Road Legends',
     color: '#78350F',
-    image: 'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=500&q=75',
+    image: SILK_ROAD_IMG,
   },
   {
     id: 'food',
     label: 'Chaikhanas & Plov',
     color: '#7C2D12',
-    image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=500&q=75',
+    image: CHOYXONA_IMG,
   },
   {
     id: 'bazaars',
     label: 'Ancient Bazaars',
     color: '#4C1D95',
-    image: 'https://images.unsplash.com/photo-1533900298318-6b8da08a523e?auto=format&fit=crop&w=500&q=75',
+    image: TASHKENT_IMG,
   },
   {
     id: 'crafts',
@@ -72,13 +80,7 @@ const PLACES: PersonalizationItem[] = [
     id: 'madrasahs',
     label: 'Mosques & Madrasahs',
     color: '#1E3A8A',
-    image: 'https://images.unsplash.com/photo-1564769625905-50e93615e769?auto=format&fit=crop&w=500&q=75',
-  },
-  {
-    id: 'fortresses',
-    label: 'Fortresses',
-    color: '#3F3F46',
-    image: 'https://images.unsplash.com/photo-1590073242678-70ee3fc28e8e?auto=format&fit=crop&w=500&q=75',
+    image: MOSQUE_IMG,
   },
   {
     id: 'galleries',
@@ -92,12 +94,6 @@ const PLACES: PersonalizationItem[] = [
     color: '#166534',
     image: 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=500&q=75',
   },
-  {
-    id: 'observatories',
-    label: 'Observatories',
-    color: '#0C4A6E',
-    image: 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?auto=format&fit=crop&w=500&q=75',
-  },
 ];
 
 const CITIES: PersonalizationItem[] = [
@@ -105,37 +101,13 @@ const CITIES: PersonalizationItem[] = [
     id: 'Samarkand',
     label: 'Samarkand',
     color: '#0369A1',
-    image: 'https://images.unsplash.com/photo-1596484552834-6a58f850e0a1?auto=format&fit=crop&w=500&q=75',
-  },
-  {
-    id: 'Bukhara',
-    label: 'Bukhara',
-    color: '#92400E',
-    image: 'https://images.unsplash.com/photo-1580674285054-bed31e145f59?auto=format&fit=crop&w=500&q=75',
+    image: SAMARKAND_IMG,
   },
   {
     id: 'Tashkent',
     label: 'Tashkent',
     color: '#334155',
-    image: 'https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=500&q=75',
-  },
-  {
-    id: 'Khiva',
-    label: 'Khiva',
-    color: '#B45309',
-    image: 'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=500&q=75',
-  },
-  {
-    id: 'Shahrisabz',
-    label: 'Shahrisabz',
-    color: '#15803D',
-    image: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=500&q=75',
-  },
-  {
-    id: 'Fergana',
-    label: 'Fergana',
-    color: '#0F766E',
-    image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=500&q=75',
+    image: TASHKENT_IMG,
   },
 ];
 
@@ -150,9 +122,16 @@ interface PersonalizationScreenProps {
 export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
   onContinue,
 }) => {
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(['historical']);
-  const [selectedPlaces, setSelectedPlaces] = useState<string[]>(['museums']);
-  const [selectedCities, setSelectedCities] = useState<string[]>(['Samarkand', 'Bukhara']);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedPlaces, setSelectedPlaces] = useState<string[]>([]);
+  const [selectedCities, setSelectedCities] = useState<string[]>([]);
+  const canContinue = selectedCategories.length > 0;
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const headerGap = scrollY.interpolate({
+    inputRange: [0, 120],
+    outputRange: [48, 12],
+    extrapolate: 'clamp',
+  });
 
   const syneFont = Platform.select({
     web: "'Syne', 'Inter', system-ui, sans-serif",
@@ -192,9 +171,9 @@ export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
             ]}
           >
             <ImageBackground
-              source={{ uri: item.image }}
+              source={typeof item.image === 'string' ? { uri: item.image } : item.image}
               style={styles.cardBg}
-              imageStyle={{ borderRadius: 16 }}
+              imageStyle={{ width: '100%', height: '100%', borderRadius: 16, resizeMode: 'cover' }}
               resizeMode="cover"
             >
               <View style={styles.cardOverlay} />
@@ -218,37 +197,42 @@ export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.safeArea}>
-        <ScrollView
+        <Animated.ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: false }
+          )}
         >
           {/* Header: Logo + Title + Description */}
-          <View style={styles.header}>
+          <Animated.View style={[styles.header, { marginBottom: headerGap }]}>
             <Text style={[styles.brandText, { fontFamily: syneFont }]}>Samo</Text>
             <View style={styles.divider} />
             <Text style={[styles.title, { fontFamily: syneFont }]}>
               Personalize Your Trip
             </Text>
             <Text style={styles.subtitle}>
-              Pick your favorite themes, places, and cities across Uzbekistan.
+              Pick your favorite themes, places, and cities across Uzbekistan so Samo can craft a route tailored just for you.
             </Text>
-          </View>
+          </Animated.View>
 
           {/* Section 1: Categories */}
-          <Text style={[styles.sectionTitle, { fontFamily: interFont }]}>
+          <Text style={[styles.sectionTitle, { fontFamily: syneFont }]}>
             Categories for you
           </Text>
           {renderGrid(CATEGORIES, selectedCategories, setSelectedCategories)}
 
           {/* Section 2: Places to Add */}
-          <Text style={[styles.sectionTitle, { fontFamily: interFont }]}>
+          <Text style={[styles.sectionTitle, { fontFamily: syneFont }]}>
             Places to visit
           </Text>
           {renderGrid(PLACES, selectedPlaces, setSelectedPlaces)}
 
           {/* Section 3: Cities to Include */}
-          <Text style={[styles.sectionTitle, { fontFamily: interFont }]}>
+          <Text style={[styles.sectionTitle, { fontFamily: syneFont }]}>
             Cities to include
           </Text>
           {renderGrid(CITIES, selectedCities, setSelectedCities)}
@@ -256,22 +240,25 @@ export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
           {/* Bottom Continue Button (scrolls at the very bottom) */}
           <View style={styles.footer}>
             <AnimatedPressable
-              onPress={() =>
-                onContinue({
-                  categories: selectedCategories,
-                  places: selectedPlaces,
-                  cities: selectedCities,
-                })
-              }
+              onPress={() => {
+                if (canContinue) {
+                  onContinue({
+                    categories: selectedCategories,
+                    places: selectedPlaces,
+                    cities: selectedCities,
+                  });
+                }
+              }}
+              disabled={!canContinue}
               activeScale={0.96}
-              style={styles.continueBtn}
+              style={[styles.continueBtn, !canContinue && { opacity: 0.45 }]}
             >
               <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
                 Continue
               </Text>
             </AnimatedPressable>
           </View>
-        </ScrollView>
+        </Animated.ScrollView>
       </SafeAreaView>
     </View>
   );
@@ -290,12 +277,12 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 24,
-    paddingTop: 32,
-    paddingBottom: 24,
+    paddingTop: 56,
+    paddingBottom: 36,
   },
   header: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 28,
   },
   brandText: {
     fontSize: 15,
@@ -331,8 +318,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0F172A',
     textAlign: 'left',
-    marginTop: 20,
-    marginBottom: 10,
+    marginTop: 28,
+    marginBottom: 14,
   },
   grid: {
     flexDirection: 'row',
@@ -341,8 +328,8 @@ const styles = StyleSheet.create({
     rowGap: 10,
   },
   card: {
-    width: CARD_WIDTH,
-    height: 92,
+    width: '48.5%',
+    height: 104,
     borderRadius: 18,
     overflow: 'hidden',
   },
