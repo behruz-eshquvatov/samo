@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,19 +15,35 @@ import {
   Dimensions,
   Image,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { StopSquareIcon, MicIcon } from '../components/common/SvgIcons';
+import { VoiceRibbonWave } from '../components/audio/VoiceRibbonWave';
 import { askGemma, ChatMessage } from '../services/openrouter';
+import { fetchElevenLabsAudio } from '../services/elevenlabs';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const COLLAPSED_HEIGHT = Math.round(SCREEN_HEIGHT * 0.48);
 const EXPANDED_HEIGHT = Math.round(SCREEN_HEIGHT * 0.88);
 
-export const VoiceProfilingScreen: React.FC = () => {
+// Persists chat history in memory for the current app session until app restart
+let sessionChatHistory: ChatMessage[] = [];
+
+interface VoiceProfilingScreenProps {
+  autoGreetAndListen?: boolean;
+}
+
+export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
+  autoGreetAndListen = false,
+}) => {
   const [isRecording, setIsRecording] = useState(false);
   const [persona, setPersona] = useState<'kun' | 'oy'>('kun');
   const [inputText, setInputText] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(sessionChatHistory);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    sessionChatHistory = messages;
+  }, [messages]);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -36,6 +52,19 @@ export const VoiceProfilingScreen: React.FC = () => {
   const pauseTimerRef = useRef<any>(null);
   const latestTranscriptRef = useRef('');
   const scrollViewRef = useRef<ScrollView>(null);
+  const hasAutoGreetedRef = useRef(false);
+
+  useEffect(() => {
+    if (autoGreetAndListen && !hasAutoGreetedRef.current) {
+      hasAutoGreetedRef.current = true;
+      const greeting = 'Hello, I am Samo, how can I help you?';
+      setMessages([{ role: 'assistant', content: greeting }]);
+      speakText(greeting, () => {
+        // Turn microphone on automatically after greeting finishes
+        toggleMic();
+      });
+    }
+  }, [autoGreetAndListen]);
 
   const sheetHeight = useRef(new Animated.Value(COLLAPSED_HEIGHT)).current;
   const currentHeightRef = useRef(COLLAPSED_HEIGHT);
@@ -86,33 +115,58 @@ export const VoiceProfilingScreen: React.FC = () => {
     })
   ).current;
 
-  const speakText = (text: string) => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const speakText = async (text: string, onDone?: () => void) => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      onDone?.();
       return;
     }
-    try {
+
+    // Stop any currently playing audio
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
-      const clean = text.replace(/\*\*/g, '').replace(/[#*_`]/g, '');
-      const utterance = new SpeechSynthesisUtterance(clean);
+    }
 
-      const voices = window.speechSynthesis.getVoices();
-      const preferred =
-        voices.find((v) => /natural|online/i.test(v.name) && v.lang.startsWith('en')) ||
-        voices.find((v) => /google/i.test(v.name) && v.lang.startsWith('en')) ||
-        voices.find((v) => /aria|jenny|samantha|daniel/i.test(v.name)) ||
-        voices.find((v) => v.lang.startsWith('en'));
-
-      if (preferred) {
-        utterance.voice = preferred;
-      }
-      utterance.rate = 1.02;
-      utterance.pitch = 1.0;
-      utterance.onstart = () => setIsSpeaking(true);
-      utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => setIsSpeaking(false);
-      window.speechSynthesis.speak(utterance);
+    try {
+      setIsSpeaking(true);
+      const audioUrl = await fetchElevenLabsAudio(text);
+      const audio = new window.Audio(audioUrl);
+      audioRef.current = audio;
+      audio.onended = () => {
+        setIsSpeaking(false);
+        URL.revokeObjectURL(audioUrl);
+        onDone?.();
+      };
+      audio.onerror = () => {
+        setIsSpeaking(false);
+        URL.revokeObjectURL(audioUrl);
+        onDone?.();
+      };
+      await audio.play();
     } catch {
+      // Fallback to browser speechSynthesis if ElevenLabs fails
       setIsSpeaking(false);
+      if ('speechSynthesis' in window) {
+        const clean = text.replace(/\*\*/g, '').replace(/[#*_`]/g, '');
+        const utterance = new SpeechSynthesisUtterance(clean);
+        utterance.onstart = () => setIsSpeaking(true);
+        utterance.onend = () => {
+          setIsSpeaking(false);
+          onDone?.();
+        };
+        utterance.onerror = () => {
+          setIsSpeaking(false);
+          onDone?.();
+        };
+        window.speechSynthesis.speak(utterance);
+      } else {
+        onDone?.();
+      }
     }
   };
 
@@ -219,11 +273,19 @@ export const VoiceProfilingScreen: React.FC = () => {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.safeArea}>
-        {/* Top Half: Static Mascot (no bg, no animation) */}
+        {/* Top Half: Dynamic State Mascot */}
         <View style={styles.topHalf}>
           <View style={styles.mascotWrap}>
             <Image
-              source={require('../assets/agent/agent_happy.png')}
+              source={
+                isRecording
+                  ? require('../assets/agent/agent_listening.png')
+                  : isLoading
+                  ? require('../assets/agent/agent_thinking.png')
+                  : isSpeaking
+                  ? require('../assets/agent/agent_guiding.png')
+                  : require('../assets/agent/agent_happy.png')
+              }
               style={{ width: 250, height: 250 }}
               resizeMode="contain"
             />
@@ -326,7 +388,15 @@ export const VoiceProfilingScreen: React.FC = () => {
                 (isLoading || !inputText.trim()) && { opacity: 0.45 },
               ]}
             >
-              <Text style={[styles.sendBtnText, { fontFamily: syneFont }]}>Send</Text>
+              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13"
+                  stroke="#0F172A"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
             </Pressable>
           </View>
         </Animated.View>
@@ -383,6 +453,21 @@ const styles = StyleSheet.create({
   mascotWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  waveCircleOuter: {
+    position: 'absolute',
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    zIndex: 0,
+  },
+  waveCircleInner: {
+    position: 'absolute',
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    zIndex: 1,
   },
   chatSheet: {
     position: 'absolute',
@@ -503,10 +588,12 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   sendBtn: {
+    width: 44,
+    height: 44,
     backgroundColor: '#D4AF37',
-    borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   sendBtnText: {
     color: '#0F172A',
