@@ -9,6 +9,7 @@ interface NavigableMapViewProps {
   centerCoordinates: { lat: number; lon: number };
   userLocation?: { lat: number; lon: number } | null;
   recenterNonce?: number;
+  controlsBottomOffset?: number;
   isNight: boolean;
   onSelectPlace: (placeId: string) => void;
 }
@@ -19,6 +20,7 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
   centerCoordinates,
   userLocation = null,
   recenterNonce = 0,
+  controlsBottomOffset = 0,
   isNight,
   onSelectPlace,
 }) => {
@@ -159,6 +161,10 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
     @keyframes gpsPulse {
       0% { transform: scale(0.7); opacity: 0.9; }
       100% { transform: scale(1.9); opacity: 0; }
+    }
+    .maplibregl-ctrl-bottom-right {
+      margin-bottom: ${controlsBottomOffset}px;
+      transition: margin-bottom 0.2s ease;
     }
   </style>
 </head>

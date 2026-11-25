@@ -373,6 +373,7 @@ export const ExploreScreen: React.FC = () => {
           centerCoordinates={mapCenter}
           userLocation={userLocation}
           recenterNonce={recenterNonce}
+          controlsBottomOffset={isSpeaking ? 92 : 0}
           isNight={isNight}
           onSelectPlace={(placeId: string) => {
             setSelectedLandmarkId(placeId);
@@ -391,7 +392,7 @@ export const ExploreScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Recenter to User's Current GPS Location Button */}
+        {/* Recenter to User's Current GPS Location Button (stacked cleanly above MapLibre controls) */}
         {userLocation && (
           <AnimatedPressable
             onPress={() => setRecenterNonce((n) => n + 1)}
@@ -399,7 +400,7 @@ export const ExploreScreen: React.FC = () => {
             style={[
               styles.locateMeBtn,
               {
-                bottom: isSpeaking ? 104 : 20,
+                bottom: isSpeaking ? 214 : 122,
                 backgroundColor: isNight ? '#121215' : '#FFFFFF',
                 borderColor: colors.border,
               },
@@ -818,24 +819,24 @@ const styles = StyleSheet.create({
   },
   locateMeBtn: {
     position: 'absolute',
-    right: 16,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    right: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.12,
-    shadowRadius: 6,
+    shadowRadius: 4,
     elevation: 5,
     zIndex: 25,
   },
   locateMeIcon: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
-    lineHeight: 24,
+    lineHeight: 22,
   },
   directionArrowCircle: {
     width: 28,
