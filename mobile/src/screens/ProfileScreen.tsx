@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme/colors';
+import { Typography } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
 import { useTripPlan } from '../context/TripPlanContext';
 import {
@@ -41,7 +42,7 @@ export const ProfileScreen: React.FC = () => {
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: topInset + 8 }]}>
       <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
         {/* Profile Header */}
-        <View style={[styles.profileCard, { backgroundColor: colors.bgSurface }]}>
+        <View style={[styles.profileCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
           <SafarMascotAvatar
             persona={isNight ? 'oy' : 'kun'}
             size={60}
@@ -50,12 +51,12 @@ export const ProfileScreen: React.FC = () => {
             showBubble
           />
           <View style={styles.profileInfo}>
-            <Text style={[styles.userName, { color: colors.textPrimary }]}>Alex Miller</Text>
-            <Text style={[styles.userOrigin, { color: colors.textSecondary }]}>
+            <Text style={[styles.userName, { color: colors.textPrimary, fontFamily: Typography.display }]}>Alex Miller</Text>
+            <Text style={[styles.userOrigin, { color: colors.textSecondary, fontFamily: Typography.body }]}>
               {preferences.originCountry} • {preferences.durationDays}-Day Trip
             </Text>
-            <View style={[styles.tripBadge, { backgroundColor: isNight ? '#2A3654' : '#E8F5F7' }]}>
-              <Text style={[styles.tripBadgeText, { color: colors.brandSecondary }]}>
+            <View style={[styles.tripBadge, { backgroundColor: isNight ? '#1E293B' : '#F4F4F5', borderColor: colors.border }]}>
+              <Text style={[styles.tripBadgeText, { color: colors.brandSecondary, fontFamily: Typography.bodySemiBold }]}>
                 Active: {preferences.selectedCities.join(' & ')}
               </Text>
             </View>
@@ -63,44 +64,44 @@ export const ProfileScreen: React.FC = () => {
         </View>
 
         {/* Budget Overview */}
-        <View style={[styles.budgetCard, { backgroundColor: colors.bgSurface }]}>
-          <Text style={[styles.sectionHeader, { color: colors.textPrimary }]}>Trip Budget Tracker</Text>
+        <View style={[styles.budgetCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
+          <Text style={[styles.sectionHeader, { color: colors.textSecondary, fontFamily: Typography.bodyBold }]}>Trip Budget Tracker</Text>
           <View style={styles.budgetRow}>
             <View>
-              <Text style={[styles.budgetBigVal, { color: colors.brandPrimary }]}>$486</Text>
-              <Text style={[styles.budgetSub, { color: colors.textSecondary }]}>
+              <Text style={[styles.budgetBigVal, { color: colors.success, fontFamily: Typography.display }]}>$486</Text>
+              <Text style={[styles.budgetSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                 Remaining of ${preferences.totalBudget}
               </Text>
             </View>
             <View style={styles.budgetRightAlign}>
-              <Text style={[styles.spentText, { color: colors.textSecondary }]}>Spent: $114</Text>
-              <Text style={[styles.spentText, { color: colors.textSecondary }]}>
+              <Text style={[styles.spentText, { color: colors.textSecondary, fontFamily: Typography.bodyMedium }]}>Spent: $114</Text>
+              <Text style={[styles.spentText, { color: colors.textSecondary, fontFamily: Typography.bodyMedium }]}>
                 Avg ~${Math.round(preferences.totalBudget / preferences.durationDays)}/day
               </Text>
             </View>
           </View>
           <View style={[styles.progressBar, { backgroundColor: colors.bgSubtle }]}>
-            <View style={[styles.progressFill, { width: '81%', backgroundColor: Colors.status.success }]} />
+            <View style={[styles.progressFill, { width: '81%', backgroundColor: colors.success }]} />
           </View>
         </View>
 
         {/* Settings Sections */}
-        <View style={[styles.menuGroup, { backgroundColor: colors.bgSurface }]}>
-          <Text style={[styles.menuGroupTitle, { color: colors.brandSecondary }]}>Preferences & Cache</Text>
+        <View style={[styles.menuGroup, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
+          <Text style={[styles.menuGroupTitle, { color: colors.brandSecondary, fontFamily: Typography.bodyBold }]}>Preferences & Cache</Text>
 
           {/* Retune Preferences & Trip Plan */}
           <AnimatedPressable
             onPress={resetOnboarding}
             activeScale={0.96}
-            style={[styles.menuItem, { borderBottomColor: colors.bgSubtle }]}
+            style={[styles.menuItem, { borderBottomColor: colors.border }]}
           >
             <View style={styles.menuItemLeft}>
               <SparklesIcon size={22} color={colors.accentGold} />
-              <View>
-                <Text style={[styles.menuItemLabel, { color: colors.textPrimary }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>
                   Retune Preferences & Plan
                 </Text>
-                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                   Variant {activePlanVariant} · {preferences.selectedCities.join(', ')} ({preferences.durationDays} days)
                 </Text>
               </View>
@@ -109,12 +110,12 @@ export const ProfileScreen: React.FC = () => {
           </AnimatedPressable>
 
           {/* Auto Theme by Device Time */}
-          <View style={[styles.menuItem, { borderBottomColor: colors.bgSubtle }]}>
+          <View style={[styles.menuItem, { borderBottomColor: colors.border }]}>
             <View style={styles.menuItemLeft}>
               <SparklesIcon size={20} color={colors.brandSecondary} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.menuItemLabel, { color: colors.textPrimary }]}>Auto Theme by Time</Text>
-                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>Auto Theme by Time</Text>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                   {autoThemeByTime
                     ? 'On · Kun (06:00) & Oy (19:00) by device clock'
                     : 'Off · Using manual theme selection'}
@@ -124,22 +125,22 @@ export const ProfileScreen: React.FC = () => {
             <Switch
               value={autoThemeByTime}
               onValueChange={setAutoThemeByTime}
-              trackColor={{ false: isNight ? '#3F3F46' : '#E4E4E7', true: colors.brandPrimary }}
+              trackColor={{ false: isNight ? '#3F3F46' : '#E4E4E7', true: colors.brandSecondary }}
               thumbColor="#FFFFFF"
             />
           </View>
 
           {/* Theme Selector (Kun / Oy) */}
-          <View style={[styles.menuItem, { borderBottomColor: colors.bgSubtle }]}>
+          <View style={[styles.menuItem, { borderBottomColor: colors.border }]}>
             <View style={styles.menuItemLeft}>
               {isNight ? (
                 <MoonIcon size={22} color={colors.accentGold} />
               ) : (
                 <SunIcon size={22} color={colors.accentGold} />
               )}
-              <View>
-                <Text style={[styles.menuItemLabel, { color: colors.textPrimary }]}>Appearance Theme</Text>
-                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>Appearance Theme</Text>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                   {isNight ? 'Oy (Moon / Night Silk)' : 'Kun (Sun / Warm Ivory)'}
                 </Text>
               </View>
@@ -147,22 +148,26 @@ export const ProfileScreen: React.FC = () => {
             <AnimatedPressable
               onPress={toggleTheme}
               activeScale={0.92}
-              style={[styles.themeToggleBtn, { backgroundColor: isNight ? colors.brandPrimary : colors.accentGold }]}
+              style={[styles.themeToggleBtn, { backgroundColor: colors.primary }]}
             >
-              <Text style={styles.themeToggleBtnText}>{isNight ? 'Switch to Kun' : 'Switch to Oy'}</Text>
+              <Text style={[styles.themeToggleBtnText, { color: colors.onPrimary, fontFamily: Typography.bodySemiBold }]}>
+                {isNight ? 'Switch to Kun' : 'Switch to Oy'}
+              </Text>
             </AnimatedPressable>
           </View>
 
           {/* Language Item */}
           <AnimatedPressable
             activeScale={0.97}
-            style={[styles.menuItem, { borderBottomColor: colors.bgSubtle }]}
+            style={[styles.menuItem, { borderBottomColor: colors.border }]}
           >
             <View style={styles.menuItemLeft}>
-              <GlobeIcon size={20} color={colors.brandPrimary} />
-              <View>
-                <Text style={[styles.menuItemLabel, { color: colors.textPrimary }]}>App Language</Text>
-                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>English (US)</Text>
+              <GlobeIcon size={20} color={colors.brandSecondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>App Language</Text>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
+                  {preferences.language || 'English (US)'}
+                </Text>
               </View>
             </View>
             <ChevronRightIcon size={18} color={colors.textSecondary} />
@@ -176,15 +181,15 @@ export const ProfileScreen: React.FC = () => {
           >
             <View style={styles.menuItemLeft}>
               <DownloadIcon size={20} color={colors.brandSecondary} />
-              <View>
-                <Text style={[styles.menuItemLabel, { color: colors.textPrimary }]}>Offline GPS Audio Stories</Text>
-                <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>Offline GPS Audio Stories</Text>
+                <Text style={[styles.menuItemSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                   {offlineDownloaded ? 'Tashkent & Samarkand (300 MB cached)' : 'Download for offline use'}
                 </Text>
               </View>
             </View>
             {offlineDownloaded ? (
-              <CheckCircleIcon size={20} color={Colors.status.success} />
+              <CheckCircleIcon size={20} color={colors.success} />
             ) : (
               <ChevronRightIcon size={18} color={colors.textSecondary} />
             )}
@@ -192,18 +197,30 @@ export const ProfileScreen: React.FC = () => {
         </View>
 
         {/* HOSPITALITY TIP JAR ("Buy Safar a Cup of Tea") */}
-        <View style={[styles.tipJarCard, { backgroundColor: isNight ? '#1A2238' : '#FFFAF2', borderColor: colors.accentGold }]}>
+        <View
+          style={[
+            styles.tipJarCard,
+            {
+              backgroundColor: isNight ? '#171412' : '#FFFBEB',
+              borderColor: isNight ? '#451A03' : '#FDE68A',
+            },
+          ]}
+        >
           <View style={styles.tipJarHeader}>
-            <View style={[styles.teaIconCircle, { backgroundColor: isNight ? '#3D3118' : '#FFF1D6' }]}>
+            <View style={[styles.teaIconCircle, { backgroundColor: isNight ? '#2D1B02' : '#FEF3C7' }]}>
               <TeaCupIcon size={24} color={colors.accentGold} />
             </View>
             <View style={styles.tipTitleGroup}>
-              <Text style={[styles.tipJarTitle, { color: colors.textPrimary }]}>Buy Safar a Cup of Green Tea</Text>
-              <Text style={[styles.tipJarSub, { color: colors.textSecondary }]}>True Uzbek Hospitality — 100% Free for Tourists</Text>
+              <Text style={[styles.tipJarTitle, { color: colors.textPrimary, fontFamily: Typography.displayBold }]}>
+                Buy Safar a Cup of Green Tea
+              </Text>
+              <Text style={[styles.tipJarSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
+                True Uzbek Hospitality — 100% Free for Tourists
+              </Text>
             </View>
           </View>
 
-          <Text style={[styles.tipMessage, { color: colors.textPrimary }]}>
+          <Text style={[styles.tipMessage, { color: colors.textSecondary, fontFamily: Typography.body }]}>
             “I hope I helped you fall in love with Uzbekistan! If you enjoyed your guided tour and bazaar bargaining, you can leave a small voluntary tip for the team.”
           </Text>
 
@@ -223,11 +240,19 @@ export const ProfileScreen: React.FC = () => {
                     styles.tipTierBtn,
                     {
                       backgroundColor: isSelected ? colors.accentGold : colors.bgSurface,
-                      borderColor: isSelected ? colors.accentGold : colors.bgSubtle,
+                      borderColor: isSelected ? colors.accentGold : colors.border,
                     },
                   ]}
                 >
-                  <Text style={[styles.tipTierText, { color: isSelected ? '#FFFFFF' : colors.textPrimary }]}>
+                  <Text
+                    style={[
+                      styles.tipTierText,
+                      {
+                        color: isSelected ? '#FFFFFF' : colors.textPrimary,
+                        fontFamily: Typography.bodySemiBold,
+                      },
+                    ]}
+                  >
                     {t.label}
                   </Text>
                 </AnimatedPressable>
@@ -237,10 +262,10 @@ export const ProfileScreen: React.FC = () => {
 
           <AnimatedPressable
             activeScale={0.96}
-            style={[styles.tipSubmitBtn, { backgroundColor: colors.brandPrimary }]}
+            style={[styles.tipSubmitBtn, { backgroundColor: colors.primary }]}
           >
-            <HeartIcon size={18} color="#FFFFFF" />
-            <Text style={styles.tipSubmitText}>
+            <HeartIcon size={18} color={colors.onPrimary} />
+            <Text style={[styles.tipSubmitText, { color: colors.onPrimary, fontFamily: Typography.displayBold }]}>
               Treat Safar to {selectedTip ? `$${selectedTip}` : 'Tea'}
             </Text>
           </AnimatedPressable>
@@ -391,9 +416,11 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F4F4F5',
   },
   menuItemLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    paddingRight: 12,
   },
   menuItemLabel: {
     fontSize: 13,

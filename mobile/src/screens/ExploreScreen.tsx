@@ -14,6 +14,7 @@ import * as Location from 'expo-location';
 import * as Speech from 'expo-speech';
 import { setAudioModeAsync } from 'expo-audio';
 import { Colors } from '../theme/colors';
+import { Typography } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
 import { useTripPlan } from '../context/TripPlanContext';
 import {
@@ -458,16 +459,16 @@ export const ExploreScreen: React.FC = () => {
             </AnimatedPressable>
             <View>
               <View style={styles.cityRow}>
-                <Text style={[styles.cityTitle, { color: colors.onSurface }]}>
+                <Text style={[styles.cityTitle, { color: colors.onSurface, fontFamily: Typography.display }]}>
                   {selectedDestination?.names?.[apiLang] || selectedDestination?.names?.en || 'Tashkent'}
                 </Text>
                 <View style={[styles.themeTag, { backgroundColor: isNight ? '#27272A' : '#F4F4F5', borderColor: colors.border }]}>
-                  <Text style={[styles.themeTagText, { color: colors.textSecondary }]}>
+                  <Text style={[styles.themeTagText, { color: colors.textSecondary, fontFamily: Typography.bodySemiBold }]}>
                     {destinations.length > 1 ? 'Switch City' : isNight ? 'Oy · Night' : 'Kun · Day'}
                   </Text>
                 </View>
               </View>
-              <Text style={[styles.weatherSubtitle, { color: colors.onSurfaceVariant }]}>
+              <Text style={[styles.weatherSubtitle, { color: colors.onSurfaceVariant, fontFamily: Typography.body }]}>
                 {selectedDestination?.slug === 'samarkand' ? '24°C clear · Silk Road Oasis' : '31°C sunny · Capital City'}
               </Text>
             </View>
@@ -532,10 +533,10 @@ export const ExploreScreen: React.FC = () => {
                 <DirectionArrowIcon size={20} color={colors.brandSecondary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.lookAheadTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                <Text style={[styles.lookAheadTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>
                   {activeFocusPlace.name}
                 </Text>
-                <Text style={[styles.lookAheadSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+                <Text style={[styles.lookAheadSubtitle, { color: colors.textSecondary, fontFamily: Typography.body }]} numberOfLines={1}>
                   {activeFocusPlace.category.replace('_', ' ').toUpperCase()} · Tap to inspect
                 </Text>
               </View>
@@ -557,11 +558,22 @@ export const ExploreScreen: React.FC = () => {
                   backgroundColor:
                     isSpeaking && activeStoryPlace?.place_id === activeFocusPlace.place_id
                       ? colors.brandSecondary
-                      : colors.brandPrimary,
+                      : colors.primary,
                 },
               ]}
             >
-              <Text style={styles.listenPillText}>
+              <Text
+                style={[
+                  styles.listenPillText,
+                  {
+                    color:
+                      isSpeaking && activeStoryPlace?.place_id === activeFocusPlace.place_id
+                        ? '#FFFFFF'
+                        : colors.onPrimary,
+                    fontFamily: Typography.bodyBold,
+                  },
+                ]}
+              >
                 {isSpeaking && activeStoryPlace?.place_id === activeFocusPlace.place_id
                   ? isPaused
                     ? '▶ Resume'
@@ -604,10 +616,10 @@ export const ExploreScreen: React.FC = () => {
               />
             </View>
             <View style={styles.audioTextGroup}>
-              <Text style={[styles.audioTag, { color: colors.brandSecondary }]}>
+              <Text style={[styles.audioTag, { color: colors.brandSecondary, fontFamily: Typography.bodyBold }]}>
                 SAMO IS TELLING A STORY · TAP DETAILS
               </Text>
-              <Text style={[styles.audioStoryTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+              <Text style={[styles.audioStoryTitle, { color: colors.textPrimary, fontFamily: Typography.displayBold }]} numberOfLines={1}>
                 {activeStoryDetail?.name || activeStoryPlace.name}
               </Text>
               {/* Live Animated Audio Waveform Visualizer */}
@@ -618,7 +630,7 @@ export const ExploreScreen: React.FC = () => {
                   color={colors.brandSecondary}
                   maxHeight={16}
                 />
-                <Text style={[styles.audioTime, { color: colors.textSecondary }]}>
+                <Text style={[styles.audioTime, { color: colors.textSecondary, fontFamily: Typography.bodyMedium }]}>
                   {formatTime(storyElapsedSec)} / {formatTime(storyTotalSec)}
                 </Text>
               </View>
@@ -629,12 +641,12 @@ export const ExploreScreen: React.FC = () => {
             <AnimatedPressable
               onPress={togglePauseNarration}
               activeScale={0.9}
-              style={[styles.pauseCircleBtn, { backgroundColor: colors.brandPrimary }]}
+              style={[styles.pauseCircleBtn, { backgroundColor: colors.primary }]}
             >
               {!isPaused ? (
-                <PauseIcon size={16} color="#FFFFFF" />
+                <PauseIcon size={16} color={colors.onPrimary} />
               ) : (
-                <PlayIcon size={16} color="#FFFFFF" />
+                <PlayIcon size={16} color={colors.onPrimary} />
               )}
             </AnimatedPressable>
 

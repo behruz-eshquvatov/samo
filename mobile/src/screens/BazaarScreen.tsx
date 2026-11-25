@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme/colors';
+import { Typography } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
 import {
   MicIcon,
@@ -35,12 +36,12 @@ export const BazaarScreen: React.FC = () => {
         <View style={styles.headerLeft}>
           <SafarMascotAvatar persona={isNight ? 'oy' : 'kun'} size={44} outfit="merchant" emotion="happy" />
           <View>
-            <Text style={[styles.headerTitle, { color: colors.onSurface }]}>Bazaar Mode</Text>
-            <Text style={[styles.headerSubtitle, { color: colors.onSurfaceVariant }]}>English ⇄ O'zbekcha • Safar speaks</Text>
+            <Text style={[styles.headerTitle, { color: colors.onSurface, fontFamily: Typography.display }]}>Bazaar Mode</Text>
+            <Text style={[styles.headerSubtitle, { color: colors.onSurfaceVariant, fontFamily: Typography.body }]}>English ⇄ O'zbekcha • Safar speaks</Text>
           </View>
         </View>
-        <View style={[styles.locationPill, { backgroundColor: colors.secondaryContainer }]}>
-          <Text style={[styles.locationText, { color: colors.onSecondaryContainer }]}>Chorsu Bazaar</Text>
+        <View style={[styles.locationPill, { backgroundColor: colors.secondaryContainer, borderColor: colors.border, borderWidth: 1 }]}>
+          <Text style={[styles.locationText, { color: colors.onSecondaryContainer, fontFamily: Typography.bodySemiBold }]}>Chorsu Bazaar</Text>
         </View>
       </View>
 
@@ -51,35 +52,35 @@ export const BazaarScreen: React.FC = () => {
             styles.cardTourist,
             {
               backgroundColor: colors.surfaceContainerLowest,
-              borderColor: isNight ? colors.outlineVariant : 'transparent',
-              borderWidth: isNight ? 1 : 0,
+              borderColor: colors.border,
+              borderWidth: 1,
             },
           ]}
         >
           <View style={styles.cardHeaderRow}>
             <View style={[styles.langBadge, { backgroundColor: colors.secondary }]}>
-              <Text style={styles.langBadgeText}>EN</Text>
+              <Text style={[styles.langBadgeText, { color: colors.onSecondary, fontFamily: Typography.bodyBold }]}>EN</Text>
             </View>
-            <Text style={[styles.cardRoleText, { color: colors.onSurfaceVariant }]}>YOU SAID</Text>
+            <Text style={[styles.cardRoleText, { color: colors.onSurfaceVariant, fontFamily: Typography.bodyBold }]}>YOU SAID</Text>
           </View>
 
-          <Text style={[styles.quoteText, { color: colors.onSurface }]}>
+          <Text style={[styles.quoteText, { color: colors.onSurface, fontFamily: Typography.bodyMedium }]}>
             “How much is this ceramic plate, and can you give me a discount?”
           </Text>
 
-          <View style={[styles.cardDivider, { backgroundColor: colors.outlineVariant }]} />
+          <View style={[styles.cardDivider, { backgroundColor: colors.border }]} />
 
           <View style={styles.cardHeaderRow}>
             <View style={[styles.langBadge, { backgroundColor: colors.primary }]}>
-              <Text style={styles.langBadgeText}>UZ</Text>
+              <Text style={[styles.langBadgeText, { color: colors.onPrimary, fontFamily: Typography.bodyBold }]}>UZ</Text>
             </View>
-            <Text style={[styles.cardRoleText, { color: colors.primary }]}>SAFAR SAYS ALOUD</Text>
+            <Text style={[styles.cardRoleText, { color: colors.primary, fontFamily: Typography.bodyBold }]}>SAFAR SAYS ALOUD</Text>
             <Pressable style={styles.speakerBtn}>
               <SpeakerIcon size={18} color={colors.primary} />
             </Pressable>
           </View>
 
-          <Text style={[styles.uzbekBigText, { color: colors.primary }]}>
+          <Text style={[styles.uzbekBigText, { color: colors.primary, fontFamily: Typography.displayBold }]}>
             Bu sopol lagan qancha turadi, aka? Chegirma qila olasizmi?
           </Text>
         </View>
@@ -89,43 +90,43 @@ export const BazaarScreen: React.FC = () => {
           style={[
             styles.cardVendor,
             {
-              backgroundColor: colors.surfaceContainerHigh,
-              borderColor: isNight ? colors.outlineVariant : 'transparent',
-              borderWidth: isNight ? 1 : 0,
+              backgroundColor: colors.surfaceContainerLow,
+              borderColor: colors.border,
+              borderWidth: 1,
             },
           ]}
         >
           <View style={styles.cardHeaderRow}>
-            <View style={[styles.langBadge, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
-              <Text style={styles.langBadgeText}>UZ</Text>
+            <View style={[styles.langBadge, { backgroundColor: colors.surfaceContainerHigh }]}>
+              <Text style={[styles.langBadgeText, { color: colors.onSurface, fontFamily: Typography.bodyBold }]}>UZ</Text>
             </View>
-            <Text style={[styles.cardRoleText, { color: colors.onSurfaceVariant }]}>SELLER SAID</Text>
+            <Text style={[styles.cardRoleText, { color: colors.onSurfaceVariant, fontFamily: Typography.bodyBold }]}>SELLER SAID</Text>
           </View>
 
-          <Text style={[styles.vendorQuoteText, { color: colors.onSurface }]}>
+          <Text style={[styles.vendorQuoteText, { color: colors.onSurface, fontFamily: Typography.body }]}>
             “Ikki yuz ellik ming so'm. Ikkitasini olsangiz, ikki yuz mingga beraman.”
           </Text>
 
-          <View style={[styles.cardDivider, { backgroundColor: colors.outlineVariant }]} />
+          <View style={[styles.cardDivider, { backgroundColor: colors.border }]} />
 
           <View style={styles.cardHeaderRow}>
             <View style={[styles.langBadge, { backgroundColor: colors.secondary }]}>
-              <Text style={styles.langBadgeText}>EN</Text>
+              <Text style={[styles.langBadgeText, { color: colors.onSecondary, fontFamily: Typography.bodyBold }]}>EN</Text>
             </View>
-            <Text style={[styles.cardRoleText, { color: colors.secondary }]}>FOR YOU</Text>
+            <Text style={[styles.cardRoleText, { color: colors.secondary, fontFamily: Typography.bodyBold }]}>FOR YOU</Text>
           </View>
 
-          <Text style={[styles.englishSummaryText, { color: colors.onSurface }]}>
+          <Text style={[styles.englishSummaryText, { color: colors.onSurface, fontFamily: Typography.bodyMedium }]}>
             He says 250,000 soums, but if you buy two he'll give them for 200,000.
           </Text>
 
           {/* Price Tags & Bargaining Intelligence */}
           <View style={styles.badgeRow}>
-            <View style={[styles.pricePill, { backgroundColor: colors.surfaceContainerLowest }]}>
-              <Text style={[styles.pricePillText, { color: colors.onSurface }]}>250,000 UZS ≈ $19.60</Text>
+            <View style={[styles.pricePill, { backgroundColor: colors.surfaceContainerLowest, borderColor: colors.border, borderWidth: 1 }]}>
+              <Text style={[styles.pricePillText, { color: colors.onSurface, fontFamily: Typography.bodySemiBold }]}>250,000 UZS ≈ $19.60</Text>
             </View>
             <View style={[styles.bargainPill, { backgroundColor: colors.tertiary }]}>
-              <Text style={styles.bargainPillText}>Fair price here: 150–180k. Bargain.</Text>
+              <Text style={[styles.bargainPillText, { color: colors.onTertiary, fontFamily: Typography.bodyBold }]}>Fair price here: 150–180k. Bargain.</Text>
             </View>
           </View>
         </View>
@@ -140,11 +141,11 @@ export const BazaarScreen: React.FC = () => {
                 styles.quickChip,
                 {
                   backgroundColor: colors.surfaceContainerLowest,
-                  borderColor: colors.outlineVariant,
+                  borderColor: colors.border,
                 },
               ]}
             >
-              <Text style={[styles.quickChipText, { color: colors.onSurface }]}>{text}</Text>
+              <Text style={[styles.quickChipText, { color: colors.onSurface, fontFamily: Typography.bodySemiBold }]}>{text}</Text>
             </AnimatedPressable>
           ))}
         </View>
@@ -162,10 +163,10 @@ export const BazaarScreen: React.FC = () => {
             activeMic === 'tourist' && styles.micBtnActive,
           ]}
         >
-          <MicIcon size={22} color="#FFFFFF" />
+          <MicIcon size={22} color={colors.onSecondary} />
           <View style={styles.micTextContainer}>
-            <Text style={styles.micBtnTitle}>I speak</Text>
-            <Text style={styles.micBtnSubtitle}>English → Uzbek</Text>
+            <Text style={[styles.micBtnTitle, { color: colors.onSecondary, fontFamily: Typography.displayBold }]}>I speak</Text>
+            <Text style={[styles.micBtnSubtitle, { color: colors.onSecondary, fontFamily: Typography.body }]}>English → Uzbek</Text>
           </View>
         </AnimatedPressable>
 
@@ -179,10 +180,10 @@ export const BazaarScreen: React.FC = () => {
             activeMic === 'vendor' && styles.micBtnActive,
           ]}
         >
-          <MicIcon size={22} color="#FFFFFF" />
+          <MicIcon size={22} color={colors.onPrimary} />
           <View style={styles.micTextContainer}>
-            <Text style={styles.micBtnTitle}>Sotuvchi gapiradi</Text>
-            <Text style={styles.micBtnSubtitle}>Uzbek → English</Text>
+            <Text style={[styles.micBtnTitle, { color: colors.onPrimary, fontFamily: Typography.displayBold }]}>Sotuvchi gapiradi</Text>
+            <Text style={[styles.micBtnSubtitle, { color: colors.onPrimary, fontFamily: Typography.body }]}>Uzbek → English</Text>
           </View>
         </AnimatedPressable>
       </View>

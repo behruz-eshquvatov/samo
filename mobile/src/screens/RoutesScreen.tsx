@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme/colors';
+import { Typography } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
 import { useTripPlan } from '../context/TripPlanContext';
 import { YourRoutesPlanningView } from '../components/routes/YourRoutesPlanningView';
@@ -227,10 +228,10 @@ export const RoutesScreen: React.FC = () => {
                   activeScale={0.97}
                   style={[
                     styles.stopCard,
-                    { backgroundColor: colors.bgSurface, borderColor: colors.bgSubtle },
+                    { backgroundColor: colors.bgSurface, borderColor: colors.border },
                     stop.isB2BPartner && {
                       borderColor: colors.accentGold,
-                      backgroundColor: isNight ? '#262215' : '#FFFCF7',
+                      backgroundColor: isNight ? '#1E1912' : '#FFFCF7',
                     },
                   ]}
                 >
@@ -241,11 +242,11 @@ export const RoutesScreen: React.FC = () => {
                       {stop.category === 'bazaar' && <BazaarIcon size={20} color={colors.brandPrimary} />}
                     </View>
                     <View style={styles.stopTitleGroup}>
-                      <Text style={[styles.stopTitle, { color: colors.textPrimary }]}>{stop.title}</Text>
+                      <Text style={[styles.stopTitle, { color: colors.textPrimary, fontFamily: Typography.displayBold }]}>{stop.title}</Text>
                       <View style={styles.metaRow}>
-                        <Text style={[styles.metaText, { color: colors.textSecondary }]}>{stop.costUzs} ({stop.costUsd})</Text>
+                        <Text style={[styles.metaText, { color: colors.textSecondary, fontFamily: Typography.body }]}>{stop.costUzs} ({stop.costUsd})</Text>
                         <Text style={[styles.metaBullet, { color: colors.textSecondary }]}>•</Text>
-                        <Text style={[styles.metaText, { color: colors.textSecondary }]}>{stop.walkMinutes} min walk</Text>
+                        <Text style={[styles.metaText, { color: colors.textSecondary, fontFamily: Typography.body }]}>{stop.walkMinutes} min walk</Text>
                       </View>
                     </View>
                     {stop.status === 'visited' && (
