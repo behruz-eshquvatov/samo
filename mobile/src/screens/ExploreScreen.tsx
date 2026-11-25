@@ -639,11 +639,15 @@ export const ExploreScreen: React.FC = () => {
       <LocationDetailsModal
         visible={!!selectedLandmarkId}
         landmarkId={selectedLandmarkId}
+        placeSummary={places.find((p) => p.place_id === selectedLandmarkId) || null}
+        cityName={selectedDestination?.names?.en || 'Uzbekistan'}
         onClose={() => setSelectedLandmarkId(null)}
         onStartDirections={(landmark) => {
           const matchedPlace = places.find((p) => p.place_id === landmark.id || p.name === landmark.name);
           if (matchedPlace) {
             handleOpenNavigation(matchedPlace.coordinates.lat, matchedPlace.coordinates.lon, matchedPlace.name);
+          } else if (landmark.coordinates) {
+            handleOpenNavigation(landmark.coordinates.lat, landmark.coordinates.lon, landmark.name);
           } else {
             handleOpenNavigation(41.32677, 69.23506, landmark.name);
           }
