@@ -38,7 +38,6 @@ import {
   ProfileIcon,
 } from './components/common/SvgIcons';
 import { SafarMascotAvatar } from './components/mascot/SafarMascotAvatar';
-import { AgentOrbVisualizer } from './components/audio/AgentOrbVisualizer';
 import { AnimatedPressable } from './components/common/AnimatedPressable';
 import { FadeTransition } from './components/common/FadeTransition';
 
@@ -289,9 +288,8 @@ function MainApp() {
           </Text>
         </AnimatedPressable>
 
-        {/* Center Mascot Floating Orb (Interactive Agent with Micro-Animations & Voice Visualizer) */}
+        {/* Center Mascot Floating Orb */}
         <View style={styles.centerOrbWrapper}>
-          <AgentOrbVisualizer isNight={isNight} size={56} />
           <View
             style={[
               styles.centerOrbRing,

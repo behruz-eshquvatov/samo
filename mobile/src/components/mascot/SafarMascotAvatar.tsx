@@ -62,32 +62,10 @@ export const SafarMascotAvatar: React.FC<MascotProps> = ({
 
   // Micro-Animations using Animated API
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const floatAnim = useRef(new Animated.Value(0)).current;
   const rotateAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(0)).current;
   const bubbleOpacity = useRef(new Animated.Value(0)).current;
   const bubbleTranslateY = useRef(new Animated.Value(6)).current;
-
-  // Idle Floating Hover Animation (Gentle floating up and down)
-  useEffect(() => {
-    const floatLoop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(floatAnim, {
-          toValue: -4,
-          duration: 1600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(floatAnim, {
-          toValue: 4,
-          duration: 1600,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    floatLoop.start();
-
-    return () => floatLoop.stop();
-  }, [floatAnim]);
 
   // Mascot Click Interaction: Elastic Spring + Wobble + Aura Pulse + Cultural Voice Reaction
   const handlePress = () => {
@@ -247,7 +225,6 @@ export const SafarMascotAvatar: React.FC<MascotProps> = ({
               width: size,
               height: size,
               transform: [
-                { translateY: floatAnim },
                 { scale: scaleAnim },
                 { rotate: spin },
               ],
