@@ -10,6 +10,7 @@ interface NavigableMapViewProps {
   userLocation?: { lat: number; lon: number } | null;
   recenterNonce?: number;
   controlsBottomOffset?: number;
+  mapLanguage?: string;
   isNight: boolean;
   onSelectPlace: (placeId: string) => void;
 }
@@ -21,6 +22,7 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
   userLocation = null,
   recenterNonce = 0,
   controlsBottomOffset = 0,
+  mapLanguage = 'en',
   isNight,
   onSelectPlace,
 }) => {
@@ -186,6 +188,24 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
     });
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true }), 'bottom-right');
+
+    // Translate OpenFreeMap vector tile labels to the user's selected language
+    const targetLang = ${JSON.stringify(mapLanguage)};
+    map.on('style.load', function() {
+      try {
+        const layers = map.getStyle().layers || [];
+        layers.forEach(function(layer) {
+          if (layer.type === 'symbol' && layer.layout && layer.layout['text-field']) {
+            map.setLayoutProperty(layer.id, 'text-field', [
+              'coalesce',
+              ['get', 'name:' + targetLang],
+              ['get', 'name:latin'],
+              ['get', 'name']
+            ]);
+          }
+        });
+      } catch (e) {}
+    });
 
     const categoryConfigs = {
       landmark: { emoji: '🏛️', bg: '#0284C7' },

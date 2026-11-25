@@ -17,7 +17,7 @@ import * as Speech from 'expo-speech';
 import { setAudioModeAsync } from 'expo-audio';
 import { useTheme } from '../../context/ThemeContext';
 import { LandmarkDetail, getLandmarkById } from '../../data/landmarksData';
-import { SamoApi, PlaceSummary, PlaceDetail, PlacePhoto, PlaceOffer } from '../../api/samoApi';
+import { SamoApi, PlaceSummary, PlaceDetail, PlacePhoto, PlaceOffer, resolveBackendLanguage } from '../../api/samoApi';
 import {
   CloseIcon,
   BookmarkIcon,
@@ -48,6 +48,7 @@ interface LocationDetailsModalProps {
   landmarkId: string | null;
   placeSummary?: PlaceSummary | null;
   cityName?: string;
+  language?: string;
   onClose: () => void;
   onStartDirections?: (landmark: { id: string; name: string; coordinates?: { lat: number; lon: number } }) => void;
   onAskSamo?: (landmark: { id: string; name: string }) => void;
@@ -58,6 +59,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
   landmarkId,
   placeSummary = null,
   cityName = 'Uzbekistan',
+  language = 'en',
   onClose,
   onStartDirections,
   onAskSamo,
@@ -91,8 +93,9 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
     async function fetchPlaceData() {
       setIsLoadingApi(true);
       try {
+        const apiLang = resolveBackendLanguage(language);
         const [detail, photos, offers] = await Promise.all([
-          SamoApi.getPlaceDetail(landmarkId!),
+          SamoApi.getPlaceDetail(landmarkId!, apiLang),
           SamoApi.getPlacePhotos(landmarkId!),
           SamoApi.getPlaceOffers(landmarkId!),
         ]);

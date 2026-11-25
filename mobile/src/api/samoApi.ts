@@ -120,6 +120,25 @@ export interface PlacePhoto {
 
 const BASE_URL = 'https://samo-backend-production.up.railway.app';
 
+export function resolveBackendLanguage(language?: string): 'en' | 'uz' | 'ru' {
+  const norm = (language || '').toLowerCase();
+  if (norm.includes('uzbek') || norm === 'uz' || norm.includes('oʻzbek')) return 'uz';
+  if (norm.includes('russian') || norm === 'ru' || norm.includes('рус')) return 'ru';
+  return 'en';
+}
+
+export function resolveMapLanguage(language?: string): string {
+  const norm = (language || '').toLowerCase();
+  if (norm.includes('uzbek') || norm === 'uz' || norm.includes('oʻzbek')) return 'uz';
+  if (norm.includes('russian') || norm === 'ru' || norm.includes('рус')) return 'ru';
+  if (norm.includes('german') || norm === 'de' || norm.includes('deutsch')) return 'de';
+  if (norm.includes('french') || norm === 'fr' || norm.includes('français')) return 'fr';
+  if (norm.includes('spanish') || norm === 'es' || norm.includes('español')) return 'es';
+  if (norm.includes('italian') || norm === 'it' || norm.includes('italiano')) return 'it';
+  if (norm.includes('japanese') || norm === 'ja' || norm.includes('日本')) return 'ja';
+  return 'en';
+}
+
 export class SamoApi {
   private static guestToken: string | null = null;
   private static tokenExpiresAt: number = 0;
@@ -180,6 +199,7 @@ export class SamoApi {
   static async getPlaces(params?: {
     destination_id?: string;
     category?: string;
+    language?: string;
     limit?: number;
     cursor?: string;
   }): Promise<PlaceSummary[]> {
@@ -187,6 +207,7 @@ export class SamoApi {
       const query = new URLSearchParams();
       if (params?.destination_id) query.append('destination_id', params.destination_id);
       if (params?.category) query.append('category', params.category);
+      if (params?.language) query.append('language', resolveBackendLanguage(params.language));
       if (params?.limit) query.append('limit', String(params.limit));
       if (params?.cursor) query.append('cursor', params.cursor);
 

@@ -15,6 +15,7 @@ import * as Speech from 'expo-speech';
 import { setAudioModeAsync } from 'expo-audio';
 import { Colors } from '../theme/colors';
 import { useTheme } from '../context/ThemeContext';
+import { useTripPlan } from '../context/TripPlanContext';
 import {
   SunIcon,
   MoonIcon,
@@ -26,7 +27,15 @@ import { SafarMascotAvatar } from '../components/mascot/SafarMascotAvatar';
 import { AnimatedPressable } from '../components/common/AnimatedPressable';
 import { LiveAudioVisualizerBars } from '../components/audio/LiveAudioVisualizerBars';
 import { LocationDetailsModal } from '../components/landmarks/LocationDetailsModal';
-import { SamoApi, Destination, PlaceSummary, PlaceDetail, PlaceCategory } from '../api/samoApi';
+import {
+  SamoApi,
+  Destination,
+  PlaceSummary,
+  PlaceDetail,
+  PlaceCategory,
+  resolveBackendLanguage,
+  resolveMapLanguage,
+} from '../api/samoApi';
 import { NavigableMapView } from '../components/map/NavigableMapView';
 
 const { width } = Dimensions.get('window');
@@ -49,6 +58,9 @@ const CITY_COORDINATES: Record<string, { lat: number; lon: number }> = {
 
 export const ExploreScreen: React.FC = () => {
   const { isNight, colors, toggleTheme } = useTheme();
+  const { preferences } = useTripPlan();
+  const apiLang = resolveBackendLanguage(preferences.language);
+  const mapLang = resolveMapLanguage(preferences.language);
   const insets = useSafeAreaInsets();
   const [activeCategory, setActiveCategory] = useState<FilterCategory>('All');
   const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
@@ -147,6 +159,7 @@ export const ExploreScreen: React.FC = () => {
 
         const initialPlaces = await SamoApi.getPlaces({
           destination_id: initialDest ? initialDest.id : undefined,
+          language: apiLang,
         });
         if (isMounted) {
           setPlaces(initialPlaces);
@@ -173,6 +186,7 @@ export const ExploreScreen: React.FC = () => {
         const res = await SamoApi.getPlaces({
           destination_id: selectedDestination ? selectedDestination.id : undefined,
           category: backendCat,
+          language: apiLang,
         });
         if (isMounted) {
           setPlaces(res);
@@ -190,7 +204,7 @@ export const ExploreScreen: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [selectedDestination, activeCategory]);
+  }, [selectedDestination, activeCategory, apiLang]);
 
   // Center coordinate for the map
   const mapCenter = useMemo(() => {
@@ -272,7 +286,7 @@ export const ExploreScreen: React.FC = () => {
     setStoryTotalSec(Math.max(8, Math.round(initialWords / 2.3)));
 
     try {
-      const detail = await SamoApi.getPlaceDetail(place.place_id);
+      const detail = await SamoApi.getPlaceDetail(place.place_id, apiLang);
       if (speechSessionRef.current !== sessionId) return;
 
       if (detail) {
@@ -374,6 +388,7 @@ export const ExploreScreen: React.FC = () => {
           userLocation={userLocation}
           recenterNonce={recenterNonce}
           controlsBottomOffset={isSpeaking ? 92 : 0}
+          mapLanguage={mapLang}
           isNight={isNight}
           onSelectPlace={(placeId: string) => {
             setSelectedLandmarkId(placeId);
@@ -444,7 +459,7 @@ export const ExploreScreen: React.FC = () => {
             <View>
               <View style={styles.cityRow}>
                 <Text style={[styles.cityTitle, { color: colors.onSurface }]}>
-                  {selectedDestination?.names?.en || 'Tashkent'}
+                  {selectedDestination?.names?.[apiLang] || selectedDestination?.names?.en || 'Tashkent'}
                 </Text>
                 <View style={[styles.themeTag, { backgroundColor: isNight ? '#27272A' : '#F4F4F5', borderColor: colors.border }]}>
                   <Text style={[styles.themeTagText, { color: colors.textSecondary }]}>
@@ -641,7 +656,8 @@ export const ExploreScreen: React.FC = () => {
         visible={!!selectedLandmarkId}
         landmarkId={selectedLandmarkId}
         placeSummary={places.find((p) => p.place_id === selectedLandmarkId) || null}
-        cityName={selectedDestination?.names?.en || 'Uzbekistan'}
+        cityName={selectedDestination?.names?.[apiLang] || selectedDestination?.names?.en || 'Uzbekistan'}
+        language={preferences.language}
         onClose={() => setSelectedLandmarkId(null)}
         onStartDirections={(landmark) => {
           const matchedPlace = places.find((p) => p.place_id === landmark.id || p.name === landmark.name);
