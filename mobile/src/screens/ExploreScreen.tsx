@@ -21,10 +21,9 @@ import {
 } from '../components/common/SvgIcons';
 import { SafarMascotAvatar } from '../components/mascot/SafarMascotAvatar';
 import { AnimatedPressable } from '../components/common/AnimatedPressable';
-import { AgentOrbVisualizer } from '../components/audio/AgentOrbVisualizer';
 import { LiveAudioVisualizerBars } from '../components/audio/LiveAudioVisualizerBars';
 import { LocationDetailsModal } from '../components/landmarks/LocationDetailsModal';
-import { SamoApi, Destination, PlaceSummary, PlaceCategory } from '../api/samoApi';
+import { SamoApi, Destination, PlaceSummary, PlaceDetail, PlaceCategory } from '../api/samoApi';
 import { NavigableMapView } from '../components/map/NavigableMapView';
 
 const { width } = Dimensions.get('window');
@@ -48,9 +47,16 @@ const CITY_COORDINATES: Record<string, { lat: number; lon: number }> = {
 export const ExploreScreen: React.FC = () => {
   const { isNight, colors, toggleTheme } = useTheme();
   const insets = useSafeAreaInsets();
-  const [isPlayingAudio, setIsPlayingAudio] = useState(true);
   const [activeCategory, setActiveCategory] = useState<FilterCategory>('All');
   const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
+
+  // Active Voice Narration State (Only visible when actually talking)
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [activeStoryPlace, setActiveStoryPlace] = useState<PlaceSummary | null>(null);
+  const [activeStoryDetail, setActiveStoryDetail] = useState<PlaceDetail | null>(null);
+  const [storyElapsedSec, setStoryElapsedSec] = useState(0);
+  const [storyTotalSec, setStoryTotalSec] = useState(0);
 
   // API State
   const [destinations, setDestinations] = useState<Destination[]>([]);
@@ -152,6 +158,66 @@ export const ExploreScreen: React.FC = () => {
     const nextIndex = (currentIndex + 1) % destinations.length;
     setSelectedDestination(destinations[nextIndex]);
     setSelectedLandmarkId(null);
+  };
+
+  // Trigger voice narration for a place using real backend API data
+  const startVoiceNarration = async (place: PlaceSummary) => {
+    setActiveStoryPlace(place);
+    setIsSpeaking(true);
+    setIsPaused(false);
+    setStoryElapsedSec(0);
+
+    // Initial estimation: travel duration or 105s default
+    let totalSec = place.travel_duration_s ? Math.max(45, Math.min(300, place.travel_duration_s)) : 105;
+    setStoryTotalSec(totalSec);
+
+    try {
+      const detail = await SamoApi.getPlaceDetail(place.place_id);
+      if (detail) {
+        setActiveStoryDetail(detail);
+        if (detail.description) {
+          const words = detail.description.split(/\s+/).filter(Boolean).length;
+          const calculatedSec = Math.max(40, Math.min(240, Math.round(words * 2.2 + 25)));
+          setStoryTotalSec(calculatedSec);
+        }
+      }
+    } catch (e) {
+      // Fallback gracefully
+    }
+  };
+
+  const stopVoiceNarration = () => {
+    setIsSpeaking(false);
+    setIsPaused(false);
+    setStoryElapsedSec(0);
+    setActiveStoryPlace(null);
+    setActiveStoryDetail(null);
+  };
+
+  // Live second-by-second countdown for talking duration
+  useEffect(() => {
+    let timer: any = null;
+    if (isSpeaking && !isPaused) {
+      timer = setInterval(() => {
+        setStoryElapsedSec((prev) => {
+          if (prev + 1 >= storyTotalSec) {
+            setIsSpeaking(false);
+            setIsPaused(false);
+            return 0;
+          }
+          return prev + 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [isSpeaking, isPaused, storyTotalSec]);
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   };
 
   const handleOpenNavigation = (lat: number, lon: number, name: string) => {
@@ -278,6 +344,10 @@ export const ExploreScreen: React.FC = () => {
           isNight={isNight}
           onSelectPlace={(placeId: string) => {
             setSelectedLandmarkId(placeId);
+            const found = places.find((p) => p.place_id === placeId);
+            if (found) {
+              startVoiceNarration(found);
+            }
           }}
         />
 
@@ -291,80 +361,132 @@ export const ExploreScreen: React.FC = () => {
 
         {/* Floating Route Guidance: Look Ahead */}
         {activeFocusPlace && (
-          <AnimatedPressable
-            onPress={() => setSelectedLandmarkId(activeFocusPlace.place_id)}
-            activeScale={0.95}
-            style={[styles.lookAheadCard, { backgroundColor: colors.bgSurface }]}
-          >
-            <View style={[styles.directionArrowCircle, { backgroundColor: isNight ? '#253252' : '#E8F5F7' }]}>
-              <DirectionArrowIcon size={20} color={colors.brandSecondary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.lookAheadTitle, { color: colors.textPrimary }]}>
-                Selected · {activeFocusPlace.category.toUpperCase()}
+          <View style={[styles.lookAheadCard, { backgroundColor: colors.bgSurface }]}>
+            <AnimatedPressable
+              onPress={() => setSelectedLandmarkId(activeFocusPlace.place_id)}
+              activeScale={0.97}
+              style={styles.lookAheadMain}
+            >
+              <View style={[styles.directionArrowCircle, { backgroundColor: isNight ? '#253252' : '#E8F5F7' }]}>
+                <DirectionArrowIcon size={20} color={colors.brandSecondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.lookAheadTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                  {activeFocusPlace.name}
+                </Text>
+                <Text style={[styles.lookAheadSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {activeFocusPlace.category.toUpperCase()} · Tap to inspect details
+                </Text>
+              </View>
+            </AnimatedPressable>
+
+            {/* Quick Listen Button */}
+            <AnimatedPressable
+              onPress={() => {
+                if (isSpeaking && activeStoryPlace?.place_id === activeFocusPlace.place_id) {
+                  setIsPaused(!isPaused);
+                } else {
+                  startVoiceNarration(activeFocusPlace);
+                }
+              }}
+              activeScale={0.92}
+              style={[
+                styles.listenPillBtn,
+                {
+                  backgroundColor:
+                    isSpeaking && activeStoryPlace?.place_id === activeFocusPlace.place_id
+                      ? colors.brandSecondary
+                      : colors.brandPrimary,
+                },
+              ]}
+            >
+              <Text style={styles.listenPillText}>
+                {isSpeaking && activeStoryPlace?.place_id === activeFocusPlace.place_id
+                  ? isPaused
+                    ? '▶ Resume'
+                    : '❚❚ Talking'
+                  : '▶ Listen'}
               </Text>
-              <Text style={[styles.lookAheadSubtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-                {activeFocusPlace.name} · Tap to inspect details
-              </Text>
-            </View>
-          </AnimatedPressable>
+            </AnimatedPressable>
+          </View>
         )}
       </View>
 
       {/* =========================================
-          4. GPS AUDIO GUIDE BOTTOM SHEET
+          4. GPS AUDIO GUIDE BOTTOM SHEET (ONLY VISIBLE WHEN ACTUALLY TALKING)
       ========================================= */}
-      <View style={[styles.audioSheet, { backgroundColor: isNight ? '#121215' : '#FFFFFF', borderColor: colors.border, borderWidth: 1 }]}>
-        <AnimatedPressable
-          onPress={() => {
-            if (activeFocusPlace) setSelectedLandmarkId(activeFocusPlace.place_id);
-          }}
-          activeScale={0.97}
-          style={styles.audioLeft}
+      {isSpeaking && activeStoryPlace && (
+        <View
+          style={[
+            styles.audioSheet,
+            {
+              backgroundColor: isNight ? '#121215' : '#FFFFFF',
+              borderColor: colors.border,
+              borderWidth: 1,
+            },
+          ]}
         >
-          {/* Clickable Mascot: Reacts with micro-animations & Voice Visualizer */}
-          <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-            <AgentOrbVisualizer isNight={isNight} size={48} isActive={isPlayingAudio} />
-            <SafarMascotAvatar
-              persona={isNight ? 'oy' : 'kun'}
-              emotion="listening"
-              size={46}
-              outfit="doppi"
-              showBubble
-            />
-          </View>
-          <View style={styles.audioTextGroup}>
-            <Text style={[styles.audioTag, { color: colors.brandSecondary }]}>SAMO IS TELLING A STORY · TAP DETAILS</Text>
-            <Text style={[styles.audioStoryTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-              {activeFocusPlace ? activeFocusPlace.name : 'Discovering Silk Road'}
-            </Text>
-            {/* Live Animated Audio Waveform Visualizer */}
-            <View style={styles.waveformContainer}>
-              <LiveAudioVisualizerBars
-                isPlaying={isPlayingAudio}
-                barCount={10}
-                color={colors.brandSecondary}
-                maxHeight={16}
+          <AnimatedPressable
+            onPress={() => {
+              setSelectedLandmarkId(activeStoryPlace.place_id);
+            }}
+            activeScale={0.97}
+            style={styles.audioLeft}
+          >
+            {/* Clickable Mascot without ring looped animation */}
+            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+              <SafarMascotAvatar
+                persona={isNight ? 'oy' : 'kun'}
+                emotion={isPaused ? 'idle' : 'listening'}
+                size={46}
+                outfit="doppi"
               />
-              <Text style={[styles.audioTime, { color: colors.textSecondary }]}>
-                {activeFocusPlace?.travel_duration_s ? `${Math.round(activeFocusPlace.travel_duration_s / 60)} min` : '1:12 / 3:40'}
-              </Text>
             </View>
-          </View>
-        </AnimatedPressable>
+            <View style={styles.audioTextGroup}>
+              <Text style={[styles.audioTag, { color: colors.brandSecondary }]}>
+                SAMO IS TELLING A STORY · TAP DETAILS
+              </Text>
+              <Text style={[styles.audioStoryTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+                {activeStoryDetail?.name || activeStoryPlace.name}
+              </Text>
+              {/* Live Animated Audio Waveform Visualizer */}
+              <View style={styles.waveformContainer}>
+                <LiveAudioVisualizerBars
+                  isPlaying={!isPaused}
+                  barCount={10}
+                  color={colors.brandSecondary}
+                  maxHeight={16}
+                />
+                <Text style={[styles.audioTime, { color: colors.textSecondary }]}>
+                  {formatTime(storyElapsedSec)} / {formatTime(storyTotalSec)}
+                </Text>
+              </View>
+            </View>
+          </AnimatedPressable>
 
-        <AnimatedPressable
-          onPress={() => setIsPlayingAudio(!isPlayingAudio)}
-          activeScale={0.9}
-          style={[styles.pauseCircleBtn, { backgroundColor: colors.brandPrimary }]}
-        >
-          {isPlayingAudio ? (
-            <PauseIcon size={16} color="#FFFFFF" />
-          ) : (
-            <PlayIcon size={16} color="#FFFFFF" />
-          )}
-        </AnimatedPressable>
-      </View>
+          <View style={styles.audioRightControls}>
+            <AnimatedPressable
+              onPress={() => setIsPaused(!isPaused)}
+              activeScale={0.9}
+              style={[styles.pauseCircleBtn, { backgroundColor: colors.brandPrimary }]}
+            >
+              {!isPaused ? (
+                <PauseIcon size={16} color="#FFFFFF" />
+              ) : (
+                <PlayIcon size={16} color="#FFFFFF" />
+              )}
+            </AnimatedPressable>
+
+            <AnimatedPressable
+              onPress={stopVoiceNarration}
+              activeScale={0.9}
+              style={[styles.closeVoiceBtn, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}
+            >
+              <Text style={[styles.closeVoiceText, { color: colors.textSecondary }]}>✕</Text>
+            </AnimatedPressable>
+          </View>
+        </View>
+      )}
 
       {/* =========================================
           5. LOCATION & BUILDING DETAILS MODAL / PAGE
@@ -567,11 +689,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 1,
   },
+  lookAheadMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  listenPillBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  listenPillText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
 
   // Audio Sheet
   audioSheet: {
     position: 'absolute',
-    bottom: 16,
+    bottom: 20,
     left: 16,
     right: 16,
     borderRadius: 14,
@@ -617,13 +757,29 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginLeft: 6,
   },
+  audioRightControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginLeft: 10,
+  },
   pauseCircleBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 12,
+  },
+  closeVoiceBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  closeVoiceText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });
 

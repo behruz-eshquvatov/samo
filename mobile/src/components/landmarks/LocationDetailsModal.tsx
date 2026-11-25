@@ -36,7 +36,6 @@ import {
 } from '../common/SvgIcons';
 import { AnimatedPressable } from '../common/AnimatedPressable';
 import { SafarMascotAvatar } from '../mascot/SafarMascotAvatar';
-import { AgentOrbVisualizer } from '../audio/AgentOrbVisualizer';
 import { LiveAudioVisualizerBars } from '../audio/LiveAudioVisualizerBars';
 
 const { width, height } = Dimensions.get('window');
@@ -374,7 +373,6 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           <View style={[styles.audioStoryCard, { backgroundColor: isNight ? '#1E293B' : '#F0F9FF', borderColor: colors.brandSecondary }]}>
             <View style={styles.audioStoryHeader}>
               <View style={styles.samoAvatarHolder}>
-                <AgentOrbVisualizer isNight={isNight} size={46} isActive={isPlayingAudio} />
                 <SafarMascotAvatar
                   persona={isNight ? 'oy' : 'kun'}
                   emotion={isPlayingAudio ? 'listening' : 'guiding'}
