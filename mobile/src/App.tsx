@@ -1,11 +1,31 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, Pressable, Text, Modal } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, Pressable, Text, Modal, ActivityIndicator, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Audio } from 'expo-av';
+import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
+import { useFonts, Syne_700Bold, Syne_800ExtraBold } from '@expo-google-fonts/syne';
+import {
+  useFonts as useUnboundedFonts,
+  Unbounded_700Bold,
+  Unbounded_800ExtraBold,
+} from '@expo-google-fonts/unbounded';
+import {
+  useFonts as useInterFonts,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+} from '@expo-google-fonts/inter';
 import { Colors } from './theme/colors';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { TripPlanProvider, useTripPlan } from './context/TripPlanContext';
-import { OnboardingScreen } from './screens/OnboardingScreen';
+import { LanguageScreen, LANGUAGES } from './screens/onboarding/LanguageScreen';
+import { PermissionsScreen } from './screens/onboarding/PermissionsScreen';
+import { InstructionScreen } from './screens/onboarding/InstructionScreen';
+import { PersonalizationScreen } from './screens/onboarding/PersonalizationScreen';
 import { ExploreScreen } from './screens/ExploreScreen';
 import { RoutesScreen } from './screens/RoutesScreen';
 import { BazaarScreen } from './screens/BazaarScreen';
@@ -22,19 +42,157 @@ import { AgentOrbVisualizer } from './components/audio/AgentOrbVisualizer';
 import { AnimatedPressable } from './components/common/AnimatedPressable';
 import { FadeTransition } from './components/common/FadeTransition';
 
+type AppRoute = '/language' | '/permissions' | '/personalization' | '/instruction' | '/chat' | '/app';
+
+function getInitialRoute(): AppRoute {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const path = window.location.pathname as AppRoute;
+    if (['/language', '/permissions', '/personalization', '/instruction', '/chat', '/app'].includes(path)) {
+      return path;
+    }
+  }
+  return '/language';
+}
+
 function MainApp() {
   const { isNight, colors } = useTheme();
-  const { hasCompletedOnboarding } = useTripPlan();
+  const { completeOnboarding, updatePreferences } = useTripPlan();
   const insets = useSafeAreaInsets();
+  const [route, setRoute] = useState<AppRoute>(getInitialRoute);
+  const [selectedLangCode, setSelectedLangCode] = useState('EN');
+  const [micAllowed, setMicAllowed] = useState(false);
+  const [locationAllowed, setLocationAllowed] = useState(false);
+  const [notificationsAllowed, setNotificationsAllowed] = useState(false);
   const [activeTab, setActiveTab] = useState<'explore' | 'routes' | 'bazaar' | 'profile'>('explore');
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
 
-  // If user has not completed onboarding, display the Startup Flow
-  if (!hasCompletedOnboarding) {
+  const navigate = (nextRoute: AppRoute) => {
+    setRoute(nextRoute);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.history.pushState({}, '', nextRoute);
+    }
+  };
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const onPopState = () => setRoute(getInitialRoute());
+      window.addEventListener('popstate', onPopState);
+      return () => window.removeEventListener('popstate', onPopState);
+    }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const mic = await Audio.getPermissionsAsync();
+        if (mic.status === 'granted') setMicAllowed(true);
+      } catch {}
+      try {
+        const loc = await Location.getForegroundPermissionsAsync();
+        if (loc.status === 'granted') setLocationAllowed(true);
+      } catch {}
+      try {
+        const notif = await Notifications.getPermissionsAsync();
+        if (notif.status === 'granted') setNotificationsAllowed(true);
+      } catch {}
+    })();
+  }, []);
+
+  const requestMic = async () => {
+    try {
+      const { status } = await Audio.requestPermissionsAsync();
+      setMicAllowed(status === 'granted');
+    } catch {
+      setMicAllowed(true);
+    }
+  };
+
+  const requestLocation = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      setLocationAllowed(status === 'granted');
+    } catch {
+      setLocationAllowed(true);
+    }
+  };
+
+  const requestNotifications = async () => {
+    try {
+      const { status } = await Notifications.requestPermissionsAsync();
+      setNotificationsAllowed(status === 'granted');
+    } catch {
+      setNotificationsAllowed(true);
+    }
+  };
+
+  const activeLang = LANGUAGES.find((l) => l.code === selectedLangCode) || LANGUAGES[1];
+
+  if (route === '/language') {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <StatusBar style={isNight ? 'light' : 'dark'} />
-        <OnboardingScreen />
+      <LanguageScreen
+        selectedLangCode={selectedLangCode}
+        onSelectLanguage={(code) => {
+          setSelectedLangCode(code);
+          const lang = LANGUAGES.find((l) => l.code === code);
+          if (lang) updatePreferences({ language: lang.enName });
+        }}
+        onContinue={() => {
+          if (micAllowed && locationAllowed && notificationsAllowed) {
+            navigate('/instruction');
+          } else {
+            navigate('/permissions');
+          }
+        }}
+      />
+    );
+  }
+
+  if (route === '/permissions') {
+    return (
+      <PermissionsScreen
+        micAllowed={micAllowed}
+        locationAllowed={locationAllowed}
+        notificationsAllowed={notificationsAllowed}
+        onRequestMic={requestMic}
+        onRequestLocation={requestLocation}
+        onRequestNotifications={requestNotifications}
+        continueText={activeLang.continueText}
+        onContinue={() => navigate('/instruction')}
+      />
+    );
+  }
+
+  if (route === '/personalization') {
+    return (
+      <PersonalizationScreen
+        onContinue={({ categories, places, cities }) => {
+          updatePreferences({
+            selectedTastes: [...categories, ...places],
+            selectedCities: cities,
+          });
+          navigate('/instruction');
+        }}
+      />
+    );
+  }
+
+  if (route === '/instruction') {
+    return (
+      <InstructionScreen
+        onStartTalking={() => navigate('/chat')}
+        onContinueToApp={() => {
+          completeOnboarding();
+          navigate('/app');
+        }}
+      />
+    );
+  }
+
+  if (route === '/chat') {
+    return (
+      <View style={[styles.container, { backgroundColor: '#121624' }]}>
+        <StatusBar style="light" />
+        <VoiceProfilingScreen />
       </View>
     );
   }
@@ -245,6 +403,44 @@ function MainApp() {
 }
 
 export default function App() {
+  const [fontsTimedOut, setFontsTimedOut] = useState(false);
+
+  const [syneLoaded, syneError] = useFonts({
+    Syne_700Bold,
+    Syne_800ExtraBold,
+  });
+
+  const [unboundedLoaded, unboundedError] = useUnboundedFonts({
+    Unbounded_700Bold,
+    Unbounded_800ExtraBold,
+  });
+
+  const [interLoaded, interError] = useInterFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+  });
+
+  // Safety fallback: Never freeze on loading screen if network or font fetch delays
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setFontsTimedOut(true);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const ready = (syneLoaded && interLoaded) || fontsTimedOut || syneError || interError;
+
+  if (!ready) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF' }}>
+        <ActivityIndicator size="large" color="#09090B" />
+      </View>
+    );
+  }
+
   return (
     <SafeAreaProvider>
       <ThemeProvider>

@@ -1,0 +1,199 @@
+import React, { useEffect, useRef } from 'react';
+import { View, Text, SafeAreaView, StatusBar, Platform, StyleSheet, Image } from 'react-native';
+import { AnimatedPressable } from '../../components/common/AnimatedPressable';
+import { FadeTransition } from '../../components/common/FadeTransition';
+
+interface InstructionScreenProps {
+  onStartTalking: () => void;
+  onContinueToApp: () => void;
+}
+
+export const InstructionScreen: React.FC<InstructionScreenProps> = ({
+  onStartTalking,
+  onContinueToApp,
+}) => {
+  const syneFont = Platform.select({
+    web: "'Syne', 'Inter', system-ui, sans-serif",
+    default: 'Syne_800ExtraBold',
+  });
+
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onresult = (event: any) => {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript.toLowerCase();
+        if (/\b(samo|sammo|само)\b/i.test(transcript)) {
+          try {
+            recognition.stop();
+          } catch {}
+          onStartTalking();
+          return;
+        }
+      }
+    };
+
+    try {
+      recognition.start();
+      recognitionRef.current = recognition;
+    } catch {}
+
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+        recognitionRef.current = null;
+      }
+    };
+  }, [onStartTalking]);
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+      <SafeAreaView style={styles.safeArea}>
+        <FadeTransition transitionKey="instruction" style={{ flex: 1 }}>
+          <View style={styles.inner}>
+            {/* Top: Samo + Light Line + Quick Instructions */}
+            <View style={{ alignItems: 'center' }}>
+              <Text style={[styles.brandText, { fontFamily: syneFont }]}>Samo</Text>
+              <View style={styles.divider} />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.title, { fontFamily: syneFont }]}
+              >
+                Quick Instructions
+              </Text>
+            </View>
+
+            {/* Center: Static Mascot Image (no bg, no animation) */}
+            <View style={{ alignItems: 'center', justifyContent: 'center', marginTop: 18 }}>
+              <Image
+                source={require('../../assets/agent/agent_happy.png')}
+                style={{ width: 280, height: 280 }}
+                resizeMode="contain"
+              />
+            </View>
+
+            {/* Bottom: Text + OR divider + Start Talking Button */}
+            <View style={{ alignItems: 'center', width: '100%' }}>
+              <Text style={[styles.subtitle, { marginBottom: 24 }]}>
+                Say “Samo” anytime to wake your virtual guide up—even in noisy bazaars or while your phone is in your pocket.
+              </Text>
+
+              <View style={styles.orRow}>
+                <View style={styles.orLine} />
+                <Text style={styles.orText}>or</Text>
+                <View style={styles.orLine} />
+              </View>
+
+              <AnimatedPressable
+                onPress={onStartTalking}
+                activeScale={0.96}
+                style={styles.continueBtn}
+              >
+                <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
+                  Start Talking
+                </Text>
+              </AnimatedPressable>
+            </View>
+          </View>
+        </FadeTransition>
+      </SafeAreaView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  safeArea: { flex: 1 },
+  inner: {
+    flex: 1,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 68,
+    paddingBottom: 36,
+  },
+  brandText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    marginBottom: 14,
+  },
+  divider: {
+    width: 36,
+    height: 1.5,
+    backgroundColor: '#E2E8F0',
+    marginBottom: 16,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+    letterSpacing: -0.5,
+    marginBottom: 10,
+  },
+  subtitle: {
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '500',
+    color: '#334155',
+    textAlign: 'center',
+    maxWidth: 320,
+  },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    marginBottom: 24,
+    gap: 12,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#E2E8F0',
+  },
+  orText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#94A3B8',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  continueBtn: {
+    width: '100%',
+    height: 56,
+    borderRadius: 999,
+    backgroundColor: '#D4AF37',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  continueBtnText: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  skipText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748B',
+    paddingVertical: 6,
+  },
+});

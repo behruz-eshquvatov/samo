@@ -44,19 +44,19 @@ import { AnimatedPressable } from '../components/common/AnimatedPressable';
 import { FadeTransition } from '../components/common/FadeTransition';
 import { YourRoutesPlanningView } from '../components/routes/YourRoutesPlanningView';
 import { CircularShaderVoiceVisualizer } from '../components/audio/CircularShaderVoiceVisualizer';
+import { CylinderLanguagePicker, LanguageItem } from '../components/common/CylinderLanguagePicker';
 
 const { width } = Dimensions.get('window');
 
-// 8 Languages matching the exact Samo setup screen
-const LANGUAGES = [
-  { code: 'EN', name: 'English', enName: 'English' },
-  { code: 'RU', name: 'Русский', enName: 'Russian' },
-  { code: 'DE', name: 'Deutsch', enName: 'German' },
-  { code: 'FR', name: 'Français', enName: 'French' },
-  { code: 'ZH', name: '中文', enName: 'Chinese' },
-  { code: 'ES', name: 'Español', enName: 'Spanish' },
-  { code: 'IT', name: 'Italiano', enName: 'Italian' },
-  { code: 'JA', name: '日本語', enName: 'Japanese' },
+// 7 Languages (no Russian), each with localized title & continue label
+const LANGUAGES: (LanguageItem & { chooseTitle: string; continueText: string })[] = [
+  { code: 'UZ', name: 'Oʻzbekcha', enName: 'Uzbek', greeting: 'Assalomu alaykum', chooseTitle: 'Tilni tanlang', continueText: 'Davom etish' },
+  { code: 'EN', name: 'English', enName: 'English', greeting: 'Hello', chooseTitle: 'Select Language', continueText: 'Continue' },
+  { code: 'DE', name: 'Deutsch', enName: 'German', greeting: 'Hallo', chooseTitle: 'Sprache wählen', continueText: 'Weiter' },
+  { code: 'FR', name: 'Français', enName: 'French', greeting: 'Bonjour', chooseTitle: 'Choisir la langue', continueText: 'Continuer' },
+  { code: 'ES', name: 'Español', enName: 'Spanish', greeting: 'Hola', chooseTitle: 'Elige tu idioma', continueText: 'Continuar' },
+  { code: 'IT', name: 'Italiano', enName: 'Italian', greeting: 'Ciao', chooseTitle: 'Scegli la lingua', continueText: 'Continua' },
+  { code: 'JA', name: '日本語', enName: 'Japanese', greeting: 'こんにちは', chooseTitle: '言語を選択', continueText: '続ける' },
 ];
 
 const CITIES = ['Tashkent', 'Samarkand', 'Bukhara', 'Khiva'];
@@ -471,6 +471,310 @@ export const OnboardingScreen: React.FC = () => {
     );
   }
 
+  const activeLang = LANGUAGES.find((l) => l.code === selectedLangCode) || LANGUAGES[1];
+
+  if (step === 'welcome') {
+    const syneFont = Platform.select({
+      web: "'Syne', 'Inter', system-ui, sans-serif",
+      default: 'Syne_800ExtraBold',
+    });
+
+    return (
+      <View style={[styles.bgImage, { backgroundColor: '#FFFFFF' }]}>
+        <StatusBar barStyle="dark-content" />
+        <SafeAreaView style={styles.safeArea}>
+          <FadeTransition transitionKey="welcome" style={{ flex: 1 }}>
+            <View
+              style={{
+                flex: 1,
+                justifyContent: 'space-between',
+                paddingHorizontal: 24,
+                paddingTop: 68,
+                paddingBottom: 24,
+              }}
+            >
+              {/* Top: Samo + Light Line + Centered Title + 2 Sentences */}
+              <View style={{ alignItems: 'center' }}>
+                <Text
+                  style={{
+                    fontFamily: syneFont,
+                    fontSize: 15,
+                    fontWeight: '800',
+                    color: '#0F172A',
+                    letterSpacing: 2,
+                    textTransform: 'uppercase',
+                    marginBottom: 14,
+                  }}
+                >
+                  Samo
+                </Text>
+                <View
+                  style={{
+                    width: 36,
+                    height: 1.5,
+                    backgroundColor: '#E2E8F0',
+                    marginBottom: 16,
+                  }}
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[
+                    styles.chooseTitle,
+                    {
+                      fontFamily: syneFont,
+                      fontSize: 24,
+                      color: '#0F172A',
+                      textAlign: 'center',
+                      marginBottom: 10,
+                    },
+                  ]}
+                >
+                  {activeLang.chooseTitle}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    lineHeight: 20,
+                    color: '#64748B',
+                    textAlign: 'center',
+                    maxWidth: 320,
+                  }}
+                >
+                  Your personal AI guide for Uzbekistan. Your guide will speak and listen in this language.
+                </Text>
+              </View>
+
+              {/* Center: 3D Cylinder Language Picker */}
+              <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+                <CylinderLanguagePicker
+                  languages={LANGUAGES}
+                  selectedCode={selectedLangCode}
+                  onSelectLanguage={(code) => setSelectedLangCode(code)}
+                  isDark={false}
+                />
+              </View>
+
+              {/* Bottom: Continue Button + Samo text */}
+              <View style={{ alignItems: 'center', width: '100%' }}>
+                <AnimatedPressable
+                  onPress={() => setStep('permissions')}
+                  activeScale={0.96}
+                  style={[styles.continueBtn, { marginBottom: 14 }]}
+                >
+                  <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
+                    {activeLang.continueText}
+                  </Text>
+                </AnimatedPressable>
+                <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center' }}>
+                  Samo is free for guests of Uzbekistan. Mehmon bo'ling.
+                </Text>
+              </View>
+            </View>
+          </FadeTransition>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
+  if (step === 'permissions') {
+    const syneFont = Platform.select({
+      web: "'Syne', 'Inter', system-ui, sans-serif",
+      default: 'Syne_800ExtraBold',
+    });
+
+    const permItems = [
+      {
+        key: 'mic',
+        title: 'Microphone',
+        desc: 'So you can talk to me and so vendors can answer in Uzbek. Audio leaves your phone only after you say “Samo” or tap the mic.',
+        allowed: micAllowed,
+        onToggle: requestMicPermission,
+        icon: <MicIcon size={20} color={micAllowed ? '#0F172A' : '#64748B'} />,
+      },
+      {
+        key: 'location',
+        title: 'Location · always',
+        desc: '“Always” lets me whisper “look to your left, that dome is…” while your phone is in your pocket. I never store where you have been.',
+        allowed: locationAllowed,
+        onToggle: requestLocationPermission,
+        icon: <MapPinIcon size={20} color={locationAllowed ? '#0F172A' : '#64748B'} />,
+      },
+      {
+        key: 'notifications',
+        title: 'Notifications',
+        desc: 'One morning briefing a day with your route, budget and weather, plus a nudge when a story or a partner deal is right next to you.',
+        allowed: notificationsAllowed,
+        onToggle: requestNotificationsPermission,
+        icon: <BellIcon size={20} color={notificationsAllowed ? '#0F172A' : '#64748B'} />,
+      },
+    ];
+
+    return (
+      <View style={[styles.bgImage, { backgroundColor: '#FFFFFF' }]}>
+        <StatusBar barStyle="dark-content" />
+        <SafeAreaView style={styles.safeArea}>
+          <FadeTransition transitionKey="permissions" style={{ flex: 1 }}>
+            <View
+              style={{
+                flex: 1,
+                justifyContent: 'space-between',
+                paddingHorizontal: 24,
+                paddingTop: 68,
+                paddingBottom: 24,
+              }}
+            >
+              {/* Top: Samo + Light Line + Centered Title + Subtitle */}
+              <View style={{ alignItems: 'center' }}>
+                <Text
+                  style={{
+                    fontFamily: syneFont,
+                    fontSize: 15,
+                    fontWeight: '800',
+                    color: '#0F172A',
+                    letterSpacing: 2,
+                    textTransform: 'uppercase',
+                    marginBottom: 14,
+                  }}
+                >
+                  Samo
+                </Text>
+                <View
+                  style={{
+                    width: 36,
+                    height: 1.5,
+                    backgroundColor: '#E2E8F0',
+                    marginBottom: 16,
+                  }}
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[
+                    styles.chooseTitle,
+                    {
+                      fontFamily: syneFont,
+                      fontSize: 24,
+                      color: '#0F172A',
+                      textAlign: 'center',
+                      marginBottom: 8,
+                    },
+                  ]}
+                >
+                  Permissions
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    lineHeight: 20,
+                    color: '#64748B',
+                    textAlign: 'center',
+                    maxWidth: 320,
+                  }}
+                >
+                  Enable these so Samo can guide you. You can change each one later in Settings.
+                </Text>
+              </View>
+
+              {/* Center: Simple Permission Rows (No Inner Container) */}
+              <View style={{ width: '100%' }}>
+                {permItems.map((item, idx) => (
+                  <View
+                    key={item.key}
+                    style={{
+                      paddingVertical: 16,
+                      borderBottomWidth: idx < permItems.length - 1 ? 1 : 0,
+                      borderBottomColor: '#E2E8F0',
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 6,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        {item.icon}
+                        <Text
+                          style={{
+                            fontFamily: syneFont,
+                            fontSize: 16,
+                            fontWeight: '700',
+                            color: '#0F172A',
+                          }}
+                        >
+                          {item.title}
+                        </Text>
+                      </View>
+
+                      {/* Teal Toggle Switch */}
+                      <AnimatedPressable
+                        onPress={item.onToggle}
+                        activeScale={0.92}
+                        style={{
+                          width: 48,
+                          height: 28,
+                          borderRadius: 999,
+                          backgroundColor: item.allowed ? '#2DD4BF' : '#E2E8F0',
+                          padding: 3,
+                          justifyContent: 'center',
+                          alignItems: item.allowed ? 'flex-end' : 'flex-start',
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: 11,
+                            backgroundColor: item.allowed ? '#0F172A' : '#FFFFFF',
+                          }}
+                        />
+                      </AnimatedPressable>
+                    </View>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        lineHeight: 18,
+                        color: '#64748B',
+                      }}
+                    >
+                      {item.desc}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* Bottom: Continue Button (disabled until all 3 permissions are allowed) */}
+              <View style={{ alignItems: 'center', width: '100%' }}>
+                <AnimatedPressable
+                  onPress={() => {
+                    if (micAllowed && locationAllowed && notificationsAllowed) {
+                      setStep('wake_word');
+                    }
+                  }}
+                  disabled={!(micAllowed && locationAllowed && notificationsAllowed)}
+                  activeScale={0.96}
+                  style={[
+                    styles.continueBtn,
+                    !(micAllowed && locationAllowed && notificationsAllowed) && {
+                      opacity: 0.45,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
+                    {activeLang.continueText}
+                  </Text>
+                </AnimatedPressable>
+              </View>
+            </View>
+          </FadeTransition>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
   return (
     <ImageBackground
       source={require('../assets/samo_setup_bg.png')}
@@ -485,335 +789,6 @@ export const OnboardingScreen: React.FC = () => {
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
-          {/* ============================================================== */}
-          {/* STAGE 1: CHOOSE YOUR LANGUAGE (MATCHING EXACT SAMO DESIGN)     */}
-          {/* ============================================================== */}
-          {step === 'welcome' && (
-            <FadeTransition transitionKey="welcome">
-              <View style={styles.stepBox}>
-                {/* 1. Header: Mascot character (1.6x enlarged) + Samo Brand Title */}
-                <View style={styles.brandHeader}>
-                  <Image
-                    source={require('../assets/agent/agent_happy.png')}
-                    style={styles.welcomeMascot}
-                    resizeMode="contain"
-                  />
-                  <Text style={styles.brandTitle}>Samo</Text>
-                </View>
-
-                {/* 2. Headings: Choose your language */}
-                <Text style={styles.chooseTitle}>Choose your language</Text>
-                <Text style={styles.chooseSubtitle}>
-                  Tilni tanlang · Выберите язык. Your guide will speak and listen in this language.
-                </Text>
-
-                {/* 3. 8 Language Cards: 2 Columns x 4 Rows */}
-                <View style={styles.langGrid}>
-                  {LANGUAGES.map((lang) => {
-                    const isSelected = selectedLangCode === lang.code;
-                    return (
-                      <AnimatedPressable
-                        key={lang.code}
-                        onPress={() => setSelectedLangCode(lang.code)}
-                        activeScale={0.96}
-                        style={[
-                          styles.langCard,
-                          isSelected ? styles.langCardSelected : styles.langCardUnselected,
-                        ]}
-                      >
-                        {/* Circle Badge (Royal Cobalt when selected, softer darker porcelain when unselected) */}
-                        <View
-                          style={[
-                            styles.langBadge,
-                            { backgroundColor: isSelected ? '#1E3A8A' : '#C5D2E3' },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.langBadgeText,
-                              { color: isSelected ? '#FFFFFF' : '#1E3A8A' },
-                            ]}
-                          >
-                            {lang.code}
-                          </Text>
-                        </View>
-
-                        {/* Language Text Details */}
-                        <View style={styles.langTextCol}>
-                          <Text
-                            style={[
-                              styles.langNameText,
-                              { color: isSelected ? '#0F172A' : '#1E293B' },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {lang.name}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.langSubText,
-                              {
-                                color: isSelected ? '#1E3A8A' : '#64748B',
-                                fontWeight: isSelected ? '700' : '500',
-                              },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {isSelected ? 'Selected' : lang.enName}
-                          </Text>
-                        </View>
-                      </AnimatedPressable>
-                    );
-                  })}
-                </View>
-
-                {/* 4. Hospitality Note */}
-                <Text style={styles.hospitalityNote}>
-                  Samo is free for guests of Uzbekistan. Mehmon bo'ling.
-                </Text>
-
-                {/* 5. Continue Button (Fully Round Pill) */}
-                <AnimatedPressable
-                  onPress={() => setStep('permissions')}
-                  activeScale={0.96}
-                  style={styles.continueBtn}
-                >
-                  <Text style={styles.continueBtnText}>Continue</Text>
-                </AnimatedPressable>
-              </View>
-            </FadeTransition>
-          )}
-
-          {/* ============================================================== */}
-          {/* STAGE 2: THREE THINGS I NEED TO BE A GOOD GUIDE (PERMISSIONS)  */}
-          {/* ============================================================== */}
-          {step === 'permissions' && (
-            <FadeTransition transitionKey="permissions">
-              <View style={styles.stepBox}>
-                {/* 1. Header: Guide Mascot (agent_guiding) + Bold Title */}
-                <View style={styles.permHeader}>
-                  <Image
-                    source={require('../assets/agent/agent_guiding.png')}
-                    style={styles.permMascot}
-                    resizeMode="contain"
-                  />
-                  <View style={styles.permHeaderCol}>
-                    <Text style={styles.permHeading}>
-                      Three things I need{'\n'}to be a good guide
-                    </Text>
-                    <Text style={styles.permSubtitle}>
-                      You can change each one later in Settings.
-                    </Text>
-                  </View>
-                </View>
-
-                {/* 2. Unified Permissions Container: All 3 permissions in 1 card with toned down completed items */}
-                <View style={styles.unifiedPermContainer}>
-                  {/* Permission 1: Microphone */}
-                  <View
-                    style={[
-                      styles.permItemRow,
-                      micAllowed && styles.permItemRowTonedDown,
-                    ]}
-                  >
-                    <View style={styles.permTopRow}>
-                      <View style={styles.permTitleLeft}>
-                        <View
-                          style={[
-                            styles.permIconBadge,
-                            micAllowed
-                              ? styles.permIconBadgeTonedDown
-                              : { backgroundColor: '#DCFCE7' },
-                          ]}
-                        >
-                          <MicIcon size={20} color={micAllowed ? '#64748B' : '#16A34A'} />
-                        </View>
-                        <Text
-                          style={[
-                            styles.permCardTitle,
-                            micAllowed && styles.permCardTitleTonedDown,
-                          ]}
-                        >
-                          Microphone
-                        </Text>
-                      </View>
-                      <AnimatedPressable
-                        onPress={requestMicPermission}
-                        activeScale={0.94}
-                        style={[
-                          styles.permPillBtn,
-                          micAllowed ? styles.permPillAllowed : styles.permPillAction,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.permPillText,
-                            micAllowed ? styles.permPillAllowedText : styles.permPillActionText,
-                          ]}
-                        >
-                          {micAllowed ? '✓ Allowed' : 'Allow'}
-                        </Text>
-                      </AnimatedPressable>
-                    </View>
-                    <Text
-                      style={[
-                        styles.permCardDesc,
-                        micAllowed && styles.permCardDescTonedDown,
-                      ]}
-                    >
-                      So you can talk to me and so vendors can answer in Uzbek. Audio leaves your phone only after you say “Samo” or tap the mic.
-                    </Text>
-                  </View>
-
-                  <View style={styles.permRowDivider} />
-
-                  {/* Permission 2: Location · always */}
-                  <View
-                    style={[
-                      styles.permItemRow,
-                      locationAllowed && styles.permItemRowTonedDown,
-                    ]}
-                  >
-                    <View style={styles.permTopRow}>
-                      <View style={styles.permTitleLeft}>
-                        <View
-                          style={[
-                            styles.permIconBadge,
-                            locationAllowed
-                              ? styles.permIconBadgeTonedDown
-                              : { backgroundColor: '#E0F2FE' },
-                          ]}
-                        >
-                          <MapPinIcon size={20} color={locationAllowed ? '#64748B' : '#0284C7'} />
-                        </View>
-                        <Text
-                          style={[
-                            styles.permCardTitle,
-                            locationAllowed && styles.permCardTitleTonedDown,
-                          ]}
-                        >
-                          Location · always
-                        </Text>
-                      </View>
-                      <AnimatedPressable
-                        onPress={requestLocationPermission}
-                        activeScale={0.94}
-                        style={[
-                          styles.permPillBtn,
-                          locationAllowed ? styles.permPillAllowed : styles.permPillAction,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.permPillText,
-                            locationAllowed ? styles.permPillAllowedText : styles.permPillActionText,
-                          ]}
-                        >
-                          {locationAllowed ? '✓ Allowed' : 'Allow'}
-                        </Text>
-                      </AnimatedPressable>
-                    </View>
-                    <Text
-                      style={[
-                        styles.permCardDesc,
-                        locationAllowed && styles.permCardDescTonedDown,
-                      ]}
-                    >
-                      “Always” lets me whisper “look to your left, that dome is…” while your phone is in your pocket. I never store where you have been.
-                    </Text>
-                  </View>
-
-                  <View style={styles.permRowDivider} />
-
-                  {/* Permission 3: Notifications */}
-                  <View
-                    style={[
-                      styles.permItemRow,
-                      notificationsAllowed && styles.permItemRowTonedDown,
-                    ]}
-                  >
-                    <View style={styles.permTopRow}>
-                      <View style={styles.permTitleLeft}>
-                        <View
-                          style={[
-                            styles.permIconBadge,
-                            notificationsAllowed
-                              ? styles.permIconBadgeTonedDown
-                              : { backgroundColor: '#FEF3C7' },
-                          ]}
-                        >
-                          <BellIcon size={20} color={notificationsAllowed ? '#64748B' : '#D97706'} />
-                        </View>
-                        <Text
-                          style={[
-                            styles.permCardTitle,
-                            notificationsAllowed && styles.permCardTitleTonedDown,
-                          ]}
-                        >
-                          Notifications
-                        </Text>
-                      </View>
-                      <AnimatedPressable
-                        onPress={requestNotificationsPermission}
-                        activeScale={0.94}
-                        style={[
-                          styles.permPillBtn,
-                          notificationsAllowed ? styles.permPillAllowed : styles.permPillAction,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.permPillText,
-                            notificationsAllowed ? styles.permPillAllowedText : styles.permPillActionText,
-                          ]}
-                        >
-                          {notificationsAllowed ? '✓ Allowed' : 'Allow'}
-                        </Text>
-                      </AnimatedPressable>
-                    </View>
-                    <Text
-                      style={[
-                        styles.permCardDesc,
-                        notificationsAllowed && styles.permCardDescTonedDown,
-                      ]}
-                    >
-                      One morning briefing a day with your route, budget and weather, plus a nudge when a story or a partner deal is right next to you. Nothing else.
-                    </Text>
-                  </View>
-                </View>
-
-                {/* 3. Wake Word Offline Security Note */}
-                <View style={styles.wakeWordCard}>
-                  <View style={{ marginTop: 2 }}>
-                    <LockIcon size={20} color="#9FB2E8" />
-                  </View>
-                  <Text style={styles.wakeWordText}>
-                    The wake word “Samo” is detected on your phone, offline. No audio is uploaded while I am just listening for my name.
-                  </Text>
-                </View>
-
-                {/* 4. Continue Button */}
-                <AnimatedPressable
-                  onPress={() => setStep('wake_word')}
-                  activeScale={0.96}
-                  style={styles.continueBtn}
-                >
-                  <Text style={styles.continueBtnText}>Continue</Text>
-                </AnimatedPressable>
-
-                {/* 5. Skip Action */}
-                <AnimatedPressable
-                  onPress={() => setStep('wake_word')}
-                  activeScale={0.97}
-                  style={styles.decideLaterBtn}
-                >
-                  <Text style={styles.decideLaterText}>
-                    Decide later, I will tap instead of talking
-                  </Text>
-                </AnimatedPressable>
-              </View>
-            </FadeTransition>
-          )}
 
           {/* ============================================================== */}
           {/* STAGE 3: SAY MY NAME ONCE (WAKE-WORD ACTIVATION TUTORIAL)      */}

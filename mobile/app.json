@@ -20,11 +20,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#F8F8F5"
       },
-      "package": "com.safar.travel",
-      "permissions": [
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
-      ]
+      "package": "com.safar.travel"
     },
     "plugins": [
       [
@@ -32,12 +28,8 @@
         {
           "locationAlwaysAndWhenInUsePermission": "Safar needs location access to trigger historical audio stories as you walk through Uzbekistan."
         }
-      ]
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "bcb8d164-a719-4997-96c2-5f3a80a50afb"
-      }
-    }
+      ],
+      "expo-font"
+    ]
   }
 }
