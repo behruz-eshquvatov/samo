@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from samo.core.errors import ApiError
 from samo.modules.guests.schemas import Money
 from samo.modules.platform.catalog import DESTINATIONS_BY_ID
-from samo.modules.platform.schemas import LanguageCode
 from samo.modules.stays.models import StayListing
 from samo.modules.stays.schemas import (
     Coordinates,
@@ -34,13 +33,15 @@ def summarize(stay: StayListing) -> StaySummary:
     return StaySummary(
         stay_id=stay.id,
         destination_id=stay.destination_id,
-        kind=stay.kind,
         name=stay.name,
         address=stay.address,
         coordinates=coordinates,
         amenities=stay.amenities,
         website_url=stay.website_url,
         nightly_estimate=estimate,
+        rating=stay.review_score,
+        review_count=stay.review_count,
+        review_sources=stay.review_sources or [],
     )
 
 
@@ -49,8 +50,6 @@ async def search_stays(db: AsyncSession, filters: StaySearch) -> StayResults:
         raise ApiError(404, "destination_not_found", "The destination was not found.")
 
     query = select(StayListing).where(StayListing.destination_id == filters.destination_id)
-    if filters.kind is not None:
-        query = query.where(StayListing.kind == filters.kind)
     if filters.amenities:
         query = query.where(StayListing.amenities.contains(filters.amenities))
 
@@ -83,14 +82,11 @@ async def search_stays(db: AsyncSession, filters: StaySearch) -> StayResults:
     )
 
 
-async def get_stay(db: AsyncSession, stay_id: UUID, language: LanguageCode) -> StayDetail:
+async def get_stay(db: AsyncSession, stay_id: UUID) -> StayDetail:
     stay = await db.get(StayListing, stay_id)
     if stay is None:
         raise ApiError(404, "stay_not_found", "The stay was not found.")
-    resolved_language = language if language in stay.descriptions else "en"
     return StayDetail(
         **summarize(stay).model_dump(),
-        language=resolved_language,
-        description=stay.descriptions[resolved_language],
         sources=[ListingSource.model_validate(source) for source in stay.sources],
     )

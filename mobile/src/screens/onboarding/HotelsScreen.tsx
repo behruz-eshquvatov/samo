@@ -140,10 +140,10 @@ function formatDistance(distKm: number | null): string {
 }
 
 interface HotelsScreenProps {
-  onComplete: (data: { name: string; originCountry: string; selectedHotels: string[] }) => void;
+  onComplete?: (data: { name: string; originCountry: string; selectedHotels: string[] }) => void;
 }
 
-export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onComplete }) => {
+export const HotelsScreen: React.FC<HotelsScreenProps> = () => {
   const { colors, isNight } = useTheme();
   const [selectedRegion, setSelectedRegion] = useState<'Tashkent' | 'Samarkand'>('Tashkent');
   const [selectedHotels, setSelectedHotels] = useState<string[]>(['lotte-tashkent', 'registan-plaza']);
@@ -287,12 +287,11 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onComplete }) => {
                             {
                               width: SLIDER_CARD_WIDTH,
                               backgroundColor: colors.bgSurface,
+                              borderWidth: 1,
+                              borderColor: colors.border,
                             },
                           ]}
                         >
-                          {/* 1. Photo */}
-                          <Image source={hotel.image} style={styles.cardImage} resizeMode="cover" />
-
                           {/* Card Content */}
                           <View style={styles.cardBody}>
                             {/* 2. Title & Rating */}
@@ -355,10 +354,10 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onComplete }) => {
                               activeScale={0.97}
                               style={[
                                 styles.exploreBtn,
-                                { backgroundColor: colors.primary },
+                                { backgroundColor: '#D4AF37' },
                               ]}
                             >
-                              <Text style={[styles.exploreBtnText, { color: colors.onPrimary, fontFamily: Typography.bodySemiBold }]}>
+                              <Text style={[styles.exploreBtnText, { color: '#0F172A', fontFamily: Typography.bodySemiBold }]}>
                                 Explore ↗
                               </Text>
                             </AnimatedPressable>
@@ -371,24 +370,6 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onComplete }) => {
               );
             })}
 
-            {/* Bottom Finish Button */}
-            <View style={styles.bottomActionWrap}>
-              <AnimatedPressable
-                onPress={() =>
-                  onComplete({
-                    name: 'Guest',
-                    originCountry: 'Uzbekistan',
-                    selectedHotels,
-                  })
-                }
-                activeScale={0.96}
-                style={[styles.continueBtn, { backgroundColor: colors.primary }]}
-              >
-                <Text style={[styles.continueBtnText, { color: colors.onPrimary, fontFamily: Typography.bodySemiBold }]}>
-                  Continue to Safar
-                </Text>
-              </AnimatedPressable>
-            </View>
           </ScrollView>
         </FadeTransition>
       </SafeAreaView>

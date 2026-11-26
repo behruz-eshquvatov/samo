@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict
 from samo.core.db import Database
 from samo.core.errors import ApiError, problem_responses
 from samo.modules.guests.router import AuthenticatedGuest
-from samo.modules.platform.schemas import LanguageCode
 from samo.modules.stays import service
 from samo.modules.stays.models import StayListing
 from samo.modules.stays.schemas import StayDetail, StayResults, StaySearch
@@ -46,9 +45,9 @@ async def search_stays(
 
 @router.get("/stays/{stay_id}", responses=problem_responses(401, 404))
 async def get_stay(
-    stay_id: UUID, db: Database, _guest: AuthenticatedGuest, language: LanguageCode = "en"
+    stay_id: UUID, db: Database, _guest: AuthenticatedGuest
 ) -> StayDetail:
-    return await service.get_stay(db, stay_id, language)
+    return await service.get_stay(db, stay_id)
 
 
 @router.get("/stays/{stay_id}/offers", responses=problem_responses(401, 404))

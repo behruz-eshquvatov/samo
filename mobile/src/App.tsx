@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, Pressable, Text, Modal, ActivityIndicator, Platform } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
@@ -67,7 +68,7 @@ function MainApp() {
   const [locationAllowed, setLocationAllowed] = useState(false);
   const [notificationsAllowed, setNotificationsAllowed] = useState(false);
   const [wokenByVoice, setWokenByVoice] = useState(false);
-  const [activeTab, setActiveTab] = useState<'explore' | 'routes'>('explore');
+  const [activeTab, setActiveTab] = useState<'explore' | 'routes' | 'hotels'>('explore');
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
 
@@ -205,7 +206,7 @@ function MainApp() {
       <VariantsScreen
         onSelectVariant={({ variantId }) => {
           setActivePlanVariant(variantId);
-          navigate('/hotels');
+          navigate('/app');
         }}
         onRegenerate={() => navigate('/personalization')}
       />
@@ -261,6 +262,7 @@ function MainApp() {
           {activeTab === 'routes' && (
             <RoutesScreen onOpenProfile={() => setIsProfileModalOpen(true)} />
           )}
+          {activeTab === 'hotels' && <HotelsScreen />}
         </FadeTransition>
       </View>
 
@@ -365,6 +367,44 @@ function MainApp() {
             />
           </View>
         </View>
+
+        {/* Tab 3: Hotels */}
+        <AnimatedPressable
+          onPress={() => setActiveTab('hotels')}
+          activeScale={0.88}
+          style={styles.navItem}
+        >
+          <View
+            style={[
+              styles.navIconContainer,
+              activeTab === 'hotels' && [
+                styles.navIconContainerActive,
+                { backgroundColor: isNight ? '#27272A' : '#F4F4F5' },
+              ],
+            ]}
+          >
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M3 7v11m0-4h18m0 4v-8a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2m4-1a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
+                stroke={activeTab === 'hotels' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </View>
+          <Text
+            style={[
+              styles.navLabel,
+              {
+                color: activeTab === 'hotels' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
+                fontWeight: activeTab === 'hotels' ? '700' : '500',
+              },
+            ]}
+          >
+            Hotels
+          </Text>
+        </AnimatedPressable>
       </View>
 
       {/* Profile Modal Overlay */}

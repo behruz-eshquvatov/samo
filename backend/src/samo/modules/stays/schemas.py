@@ -6,9 +6,7 @@ from uuid import UUID
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, model_validator
 
 from samo.modules.guests.schemas import Money
-from samo.modules.platform.schemas import LanguageCode
 
-StayKind = Literal["hotel", "hostel", "guesthouse"]
 Amenity = Literal[
     "wifi", "pool", "fitness_center", "spa", "restaurant", "free_parking", "shared_kitchen"
 ]
@@ -19,7 +17,6 @@ class StaySearch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     destination_id: UUID
-    kind: StayKind | None = None
     amenities: list[Amenity] = Field(default_factory=list, max_length=7)
     check_in: date | None = None
     check_out: date | None = None
@@ -71,21 +68,21 @@ class NightlyEstimate(BaseModel):
 class StaySummary(BaseModel):
     stay_id: UUID
     destination_id: UUID
-    kind: StayKind
     name: str
     address: str
     coordinates: Coordinates | None
     amenities: list[Amenity]
     website_url: AnyHttpUrl | None
     nightly_estimate: NightlyEstimate | None
+    rating: float | None = None
+    review_count: int = 0
+    review_sources: list[str] = Field(default_factory=list)
     availability: Literal["unknown"] = "unknown"
     check_in_time: time | None = None
     check_out_time: time | None = None
 
 
 class StayDetail(StaySummary):
-    language: LanguageCode
-    description: str
     sources: list[ListingSource] = Field(min_length=1)
 
 

@@ -1,0 +1,33 @@
+token,label,osm_hint
+wifi,Wi-Fi,internet_access=wlan
+parking,Parking,parking=yes
+restaurant,Restaurant,restaurant=yes
+bar,Bar,bar=yes
+lobby_bar,Lobby bar,
+breakfast,Breakfast,breakfast=yes
+swimming_pool,Swimming pool,swimming_pool=outdoor|indoor
+outdoor_swimming_pool,Outdoor pool,swimming_pool=outdoor
+indoor_swimming_pool,Indoor pool,swimming_pool=indoor
+waterpark,Water park,
+spa,Spa,leisure=spa
+sauna,Sauna,leisure=sauna
+massage_room,Massage room,
+fitness,Fitness centre,leisure=fitness_centre
+gym,Gym,leisure=fitness_centre
+air_conditioning,Air conditioning,air_conditioning=yes
+garden,Garden,garden=yes
+courtyard,Courtyard,
+terrace,Terrace,terrace=yes
+playground,Playground,leisure=playground
+airport_shuttle,Airport shuttle,
+free_airport_shuttle,Free airport shuttle,
+room_service,Room service,
+24h_reception,24-hour reception,reception=24/7
+luggage_storage,Luggage storage,
+currency_exchange,Currency exchange,amenity=bureau_de_change
+pets_allowed,Pets allowed,dog=yes
+shared_lounge,Shared lounge,
+satellite_tv,Satellite TV,
+laundry,Laundry service,laundry_service=yes
+wheelchair_accessible,Wheelchair accessible,wheelchair=yes
+ev_charging,EV charging,amenity=charging_station

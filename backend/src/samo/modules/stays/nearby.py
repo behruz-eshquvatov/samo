@@ -9,7 +9,7 @@ from samo.core.errors import problem_responses
 from samo.modules.guests.router import AuthenticatedGuest
 from samo.modules.places.repository import geography_point
 from samo.modules.stays.models import StayListing
-from samo.modules.stays.schemas import StayKind, StaySummary
+from samo.modules.stays.schemas import StaySummary
 from samo.modules.stays.service import summarize
 
 router = APIRouter(tags=["stays"])
@@ -23,7 +23,6 @@ class NearbyStayQuery(BaseModel):
     consent_location: Literal["true"]
     radius_m: int = Field(default=2000, ge=1, le=20_000)
     limit: int = Field(default=20, ge=1, le=100)
-    kind: StayKind | None = None
 
 
 class NearbyStay(StaySummary):
@@ -42,8 +41,6 @@ async def nearby_stays(
         StayListing.lon.is_not(None),
         func.ST_DWithin(location, origin, filters.radius_m),
     )
-    if filters.kind is not None:
-        query = query.where(StayListing.kind == filters.kind)
     rows = (await db.execute(query.order_by(distance, StayListing.id).limit(filters.limit))).all()
     return [
         NearbyStay(**summarize(row).model_dump(), distance_m=round(meters, 1))
