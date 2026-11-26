@@ -592,9 +592,9 @@ const styles = StyleSheet.create({
     minHeight: 46,
   },
   navIconContainer: {
-    width: 44,
-    height: 26,
-    borderRadius: 8,
+    width: 48,
+    height: 28,
+    borderRadius: 999,
     justifyContent: 'center',
     alignItems: 'center',
   },
