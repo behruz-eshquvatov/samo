@@ -44,6 +44,7 @@ class TripContext(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     language: LanguageCode
+    name: str | None = Field(default=None, max_length=120)
     origin_country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     purpose: Preference | None = None
     arrival_date: date | None = None
