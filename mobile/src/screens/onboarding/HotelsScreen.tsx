@@ -225,7 +225,7 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onComplete }) => {
           >
             {/* Header */}
             <View style={styles.header}>
-              <Text style={[styles.title, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>
+              <Text style={[styles.title, { color: colors.textPrimary, fontFamily: syneFont }]}>
                 Recommended Hotels
               </Text>
               <Text style={[styles.subtitle, { color: colors.textSecondary, fontFamily: Typography.body }]}>
@@ -287,8 +287,6 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onComplete }) => {
                             {
                               width: SLIDER_CARD_WIDTH,
                               backgroundColor: colors.bgSurface,
-                              borderColor: isSelected ? colors.primary : colors.border,
-                              borderWidth: isSelected ? 1.5 : 1,
                             },
                           ]}
                         >
@@ -326,32 +324,12 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onComplete }) => {
 
                             {/* 4. Price in Variants Style */}
                             <View style={styles.priceRow}>
-                              <Text style={[styles.priceAmount, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>
-                                ${hotel.pricePerNight}
+                              <Text style={[styles.priceAmount, { color: '#EF4444', fontFamily: Typography.bodyBold }]}>
+                                ~${hotel.pricePerNight}
                               </Text>
                               <Text style={[styles.pricePer, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                                 / night
                               </Text>
-                              <AnimatedPressable
-                                onPress={() => toggleHotel(hotel.id)}
-                                activeScale={0.92}
-                                style={[
-                                  styles.selectBadge,
-                                  {
-                                    backgroundColor: isSelected ? colors.primary : colors.bgSubtle,
-                                    borderColor: colors.border,
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.selectBadgeText,
-                                    { color: isSelected ? colors.onPrimary : colors.textSecondary },
-                                  ]}
-                                >
-                                  {isSelected ? 'Selected' : 'Select'}
-                                </Text>
-                              </AnimatedPressable>
                             </View>
 
                             {/* Divider */}
@@ -363,7 +341,7 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onComplete }) => {
                               activeScale={0.97}
                               style={[
                                 styles.mapBtn,
-                                { backgroundColor: colors.bgSubtle, borderColor: colors.border },
+                                { backgroundColor: colors.bgSubtle },
                               ]}
                             >
                               <Text style={[styles.mapBtnText, { color: colors.textPrimary, fontFamily: Typography.bodyMedium }]}>
@@ -377,10 +355,10 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onComplete }) => {
                               activeScale={0.97}
                               style={[
                                 styles.exploreBtn,
-                                { backgroundColor: isNight ? '#27272A' : '#0F172A' },
+                                { backgroundColor: colors.primary },
                               ]}
                             >
-                              <Text style={[styles.exploreBtnText, { color: '#FFFFFF', fontFamily: Typography.bodySemiBold }]}>
+                              <Text style={[styles.exploreBtnText, { color: colors.onPrimary, fontFamily: Typography.bodySemiBold }]}>
                                 Explore ↗
                               </Text>
                             </AnimatedPressable>
@@ -455,15 +433,20 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 20,
-    marginBottom: 16,
-    gap: 4,
+    marginBottom: 20,
+    alignItems: 'center',
+    gap: 6,
   },
   title: {
-    fontSize: 22,
-    letterSpacing: -0.3,
+    fontSize: 24,
+    fontWeight: '800',
+    textAlign: 'center',
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 14,
+    textAlign: 'center',
+    maxWidth: 300,
   },
   regionSection: {
     marginBottom: 24,
@@ -563,9 +546,8 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   mapBtn: {
-    height: 38,
-    borderRadius: 8,
-    borderWidth: 1,
+    height: 40,
+    borderRadius: 999,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -573,8 +555,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   exploreBtn: {
-    height: 38,
-    borderRadius: 8,
+    height: 40,
+    borderRadius: 999,
     justifyContent: 'center',
     alignItems: 'center',
   },
