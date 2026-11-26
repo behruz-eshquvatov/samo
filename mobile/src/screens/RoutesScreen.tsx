@@ -1,18 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
+  Image,
+  Pressable,
   StyleSheet,
   SafeAreaView,
   ScrollView,
   Platform,
   StatusBar,
+  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Colors } from '../theme/colors';
 import { Typography } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
 import { useTripPlan } from '../context/TripPlanContext';
+import { formatCurrencyAmount } from '../services/tripPlanner';
 import { YourRoutesPlanningView } from '../components/routes/YourRoutesPlanningView';
 import {
   ClockIcon,
@@ -46,62 +51,97 @@ interface RouteStop {
 
 interface RoutesScreenProps {
   onOpenProfile?: () => void;
+  onUpdateTrip?: () => void;
+  onStartRouteOnMap?: (stops: { placeId?: string; name: string; lat?: number; lon?: number }[]) => void;
 }
 
-export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile }) => {
+export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpdateTrip, onStartRouteOnMap }) => {
   const { isNight, colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { activePlanVariant, setActivePlanVariant } = useTripPlan();
+  const { variants, activePlanVariant, setActivePlanVariant, preferences } = useTripPlan();
   const [showVariants, setShowVariants] = useState(false);
   const [selectedDay, setSelectedDay] = useState(1);
   const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
+  const [skippedStopIds, setSkippedStopIds] = useState<Record<string, boolean>>({});
+  const [visitedStopIds, setVisitedStopIds] = useState<Record<string, boolean>>({});
+  const [pendingSkipStop, setPendingSkipStop] = useState<{ id: string; title: string } | null>(null);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [gpsPromptDay, setGpsPromptDay] = useState<number | null>(null);
 
-  const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44);
+  const requestGps = (onSuccess?: (coords: { lat: number; lon: number }) => void) => {
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+          setUserCoords(coords);
+          setGpsPromptDay(null);
+          onSuccess?.(coords);
+        },
+        () => {
+          // Permission denied or unavailable
+        },
+        { enableHighAccuracy: true, timeout: 6000 }
+      );
+    }
+  };
 
-  const stops: RouteStop[] = [
-    {
-      id: '1',
-      time: '09:30',
-      title: 'Khast Imam Complex',
-      category: 'monument',
-      costUzs: 'Free',
-      costUsd: '$0',
-      walkMinutes: 15,
-      status: 'visited',
-    },
-    {
-      id: '2',
-      time: '11:45',
-      title: 'Amir Timur Square & Museum',
-      category: 'monument',
-      costUzs: '30,000 UZS',
-      costUsd: '~$2.40',
-      walkMinutes: 20,
-      status: 'active',
-    },
-    {
-      id: '3',
-      time: '13:15',
-      title: 'Chustiy Chaikhana (B2B Partner)',
-      category: 'restaurant',
-      costUzs: '45,000 UZS',
-      costUsd: '~$3.50',
-      walkMinutes: 9,
-      status: 'upcoming',
-      isB2BPartner: true,
-      b2bPitch: 'Traditional terrace overlooking canal • 30% cheaper festive plov',
-    },
-    {
-      id: '4',
-      time: '15:00',
-      title: 'Chorsu Bazaar & Artisan Market',
-      category: 'bazaar',
-      costUzs: 'Budget $25',
-      costUsd: '~$25.00',
-      walkMinutes: 14,
-      status: 'upcoming',
-    },
-  ];
+  useEffect(() => {
+    requestGps();
+  }, []);
+
+  const haversineKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+    const toRad = (v: number) => (v * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
+  const formatMinutes = (totalMins: number) => {
+    const clamped = Math.min(23 * 60 + 45, Math.max(0, Math.round(totalMins)));
+    const h = Math.floor(clamped / 60);
+    const m = clamped % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  };
+
+  const topInset =
+    Platform.OS === 'web'
+      ? 12
+      : Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44);
+
+  const activeVariant = variants.find((v) => v.id === activePlanVariant) || variants[0];
+  const days = activeVariant?.days || [];
+  const currentDay = days.find((d) => d.dayNumber === selectedDay) || days[0];
+
+  const mapCategory = (cat?: string): RouteStop['category'] => {
+    const c = (cat || '').toLowerCase();
+    if (c.includes('restaurant') || c.includes('food') || c.includes('cafe')) return 'restaurant';
+    if (c.includes('market') || c.includes('bazaar')) return 'bazaar';
+    if (c.includes('hotel') || c.includes('stay')) return 'hotel';
+    return 'monument';
+  };
+
+  const defaultTimes = ['09:30', '11:30', '13:30', '15:30', '17:30', '19:30'];
+  const stops: RouteStop[] = (currentDay?.stops || []).map((s, idx) => ({
+    id: s.placeId || `${currentDay?.dayNumber}-${idx}`,
+    time: s.timeSlot || defaultTimes[idx % defaultTimes.length],
+    title: s.name,
+    category: mapCategory(s.category),
+    costUzs: s.estCostUsd > 0 ? formatCurrencyAmount(s.estCostUsd, preferences.budgetCurrency) : 'Free',
+    costUsd: s.estCostUsd > 0 ? `$${Math.round(s.estCostUsd)}` : '$0',
+    walkMinutes: 10 + (idx % 3) * 5,
+    status: idx === 0 ? 'active' : 'upcoming',
+  }));
+
+  const dailyBudgetText = formatCurrencyAmount(
+    currentDay?.budgetEst || activeVariant?.avgDailyBudget || 0,
+    preferences.budgetCurrency
+  );
+  const estHours = Math.max(2, Math.round((stops.length || 3) * 1.5 * 10) / 10);
+  const estKm = Math.max(1.2, Math.round((stops.length || 3) * 1.1 * 10) / 10);
 
   if (showVariants) {
     return (
@@ -124,8 +164,20 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile }) => 
         {/* Header */}
         <View style={styles.header}>
           <View>
-            <Text style={[styles.screenTitle, { color: colors.onSurface }]}>My Plan</Text>
-            <Text style={[styles.screenSubtitle, { color: colors.onSurfaceVariant }]}>Day-by-day itinerary</Text>
+            <Text
+              style={[
+                styles.screenTitle,
+                {
+                  color: colors.onSurface,
+                  fontFamily: Platform.select({
+                    web: "'Syne', 'Inter', system-ui, sans-serif",
+                    default: 'Syne_800ExtraBold',
+                  }),
+                },
+              ]}
+            >
+              My Plan
+            </Text>
           </View>
           {onOpenProfile && (
             <AnimatedPressable
@@ -145,152 +197,597 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile }) => 
           )}
         </View>
 
-        {/* Selected Route Banner */}
-        <View style={[styles.variantBanner, { backgroundColor: isNight ? '#121215' : '#F4F4F5', borderColor: colors.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.variantBannerTitle, { color: colors.textPrimary }]}>
-              Route {activePlanVariant}
-            </Text>
-            <Text style={[styles.variantBannerSub, { color: colors.textSecondary }]}>
-              {activePlanVariant === 'A'
-                ? 'Architectural Wonders & Plov Trail'
-                : activePlanVariant === 'B'
-                ? 'Hidden Mahallas & Bazaar Immersion'
-                : 'Silk Guilds & Desert Stargazing'}
-            </Text>
+        <View style={styles.variantBanner}>
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width="100%" height="100%">
+              <Defs>
+                <LinearGradient id="routeBannerGold" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <Stop offset="0%" stopColor="#785A0E" />
+                  <Stop offset="100%" stopColor="#B8860B" />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill="url(#routeBannerGold)" />
+            </Svg>
           </View>
-          <AnimatedPressable
-            onPress={() => setShowVariants(true)}
-            activeScale={0.94}
-            style={[styles.switchVariantBtn, { backgroundColor: isNight ? '#27272A' : '#FFFFFF', borderColor: colors.border }]}
+          <Image
+            accessible={false}
+            source={require('../assets/agent/agent_route_map.png')}
+            resizeMode="contain"
+            style={styles.variantBannerMascot}
+          />
+          <Text accessibilityRole="header" selectable style={styles.variantBannerTitle}>
+            Plans changed?
+          </Text>
+          <Text selectable style={styles.variantBannerSub}>
+            Find another route that fits your trip.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => (onUpdateTrip ? onUpdateTrip() : setShowVariants(true))}
+            style={({ pressed }) => [styles.switchVariantBtn, pressed && styles.switchVariantBtnPressed]}
           >
-            <Text style={[styles.switchVariantBtnText, { color: colors.textPrimary }]}>Change</Text>
-          </AnimatedPressable>
+            <Text style={[styles.switchVariantBtnText, { color: '#FFFFFF' }]}>Update trip</Text>
+          </Pressable>
         </View>
 
-        {/* Days Horizontal Picker (shadcn tab list) */}
-        <View style={styles.daysContainer}>
-          {[1, 2, 3, 4, 5].map((d) => {
-            const isSel = selectedDay === d;
-            return (
-              <AnimatedPressable
-                key={d}
-                onPress={() => setSelectedDay(d)}
-                activeScale={0.92}
-                style={[
-                  styles.dayTab,
-                  isSel
-                    ? [styles.dayTabActive, { backgroundColor: isNight ? '#FAFAFA' : '#09090B', borderColor: isNight ? '#FAFAFA' : '#09090B' }]
-                    : [styles.dayTabInactive, { backgroundColor: isNight ? '#121215' : '#FFFFFF', borderColor: colors.border }],
-                ]}
-              >
-                <Text style={[styles.dayLabel, { color: isSel ? (isNight ? '#09090B' : '#FAFAFA') : colors.textPrimary }]}>Day {d}</Text>
-                <Text style={[styles.dayCity, { color: isSel ? (isNight ? '#27272A' : '#E4E4E7') : colors.textSecondary }]}>
-                  {d <= 2 ? 'Tashkent' : d <= 4 ? 'Samarkand' : 'Bukhara'}
-                </Text>
-              </AnimatedPressable>
-            );
-          })}
-        </View>
-
-        {/* Smooth Cross-Fade when switching days */}
-        <FadeTransition transitionKey={selectedDay} style={{ flex: 1 }}>
-          {/* Daily Summary Card */}
-          <View style={[styles.summaryCard, { backgroundColor: colors.bgSurface, borderColor: colors.bgSubtle }]}>
-            <View style={styles.summaryItem}>
-              <ClockIcon size={18} color={colors.textSecondary} />
-              <Text style={[styles.summaryVal, { color: colors.textPrimary }]}>6.5 hrs</Text>
-              <Text style={[styles.summarySub, { color: colors.textSecondary }]}>Estimated</Text>
-            </View>
-            <View style={[styles.summaryDivider, { backgroundColor: colors.bgSubtle }]} />
-            <View style={styles.summaryItem}>
-              <FootprintsIcon size={18} color={colors.textSecondary} />
-              <Text style={[styles.summaryVal, { color: colors.textPrimary }]}>4.2 km</Text>
-              <Text style={[styles.summarySub, { color: colors.textSecondary }]}>Walking</Text>
-            </View>
-            <View style={[styles.summaryDivider, { backgroundColor: colors.bgSubtle }]} />
-            <View style={styles.summaryItem}>
-              <Text style={[styles.summaryVal, { color: colors.textPrimary }]}>$38 / $50</Text>
-              <Text style={[styles.summarySub, { color: colors.textSecondary }]}>Daily Budget</Text>
-            </View>
-          </View>
-
-          {/* Stops Timeline */}
-          <ScrollView style={styles.timelineScroll} showsVerticalScrollIndicator={false}>
-          {stops.map((stop, index) => {
-            const isLast = index === stops.length - 1;
-            return (
-              <View key={stop.id} style={styles.timelineRow}>
-                {/* Left Line & Time Column */}
-                <View style={styles.timeColumn}>
-                  <Text style={[styles.stopTime, { color: colors.textSecondary }]}>{stop.time}</Text>
-                  <View
-                    style={[
-                      styles.dot,
-                      stop.status === 'visited' && styles.dotVisited,
-                      stop.status === 'active' && [styles.dotActive, { backgroundColor: colors.brandSecondary }],
-                      stop.status === 'upcoming' && [styles.dotPending, { backgroundColor: colors.bgSubtle }],
-                    ]}
-                  />
-                  {!isLast && <View style={[styles.verticalTrack, { backgroundColor: colors.bgSubtle }]} />}
-                </View>
-
-                {/* Right Stop Card */}
-                <AnimatedPressable
-                  onPress={() => setSelectedLandmarkId(stop.title)}
-                  activeScale={0.97}
-                  style={[
-                    styles.stopCard,
-                    { backgroundColor: colors.bgSurface, borderColor: colors.border },
-                  ]}
+        {/* Days Accordion List grouped by City (Day 1 / Today opened by default) */}
+        <ScrollView style={styles.timelineScroll} showsVerticalScrollIndicator={false}>
+          {days
+            .reduce<{ city: string; days: typeof days }[]>((groups, d) => {
+              const last = groups[groups.length - 1];
+              if (last && last.city === d.city) {
+                last.days.push(d);
+              } else {
+                groups.push({ city: d.city, days: [d] });
+              }
+              return groups;
+            }, [])
+            .map((group, gIdx) => (
+              <View key={`${group.city}-${gIdx}`} style={{ marginBottom: 16 }}>
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: '800',
+                    fontFamily: Platform.select({
+                      web: "'Syne', 'Inter', system-ui, sans-serif",
+                      default: 'Syne_800ExtraBold',
+                    }),
+                    textTransform: 'uppercase',
+                    letterSpacing: 1.2,
+                    color: colors.textSecondary,
+                    paddingTop: 12,
+                    marginBottom: 6,
+                    paddingHorizontal: 4,
+                  }}
                 >
-                  <View style={styles.stopCardHeader}>
-                    <View style={[styles.stopIconCircle, { backgroundColor: colors.bgSubtle }]}>
-                      {stop.category === 'monument' && <MonumentDomeIcon size={20} color={colors.textPrimary} />}
-                      {stop.category === 'restaurant' && <TeaCupIcon size={20} color={colors.textPrimary} />}
-                      {stop.category === 'bazaar' && <BazaarIcon size={20} color={colors.textPrimary} />}
-                    </View>
-                    <View style={styles.stopTitleGroup}>
-                      <Text style={[styles.stopTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>{stop.title}</Text>
-                      <View style={styles.metaRow}>
-                        <Text style={[styles.metaText, { color: colors.textSecondary, fontFamily: Typography.body }]}>{stop.costUzs} ({stop.costUsd})</Text>
-                        <Text style={[styles.metaBullet, { color: colors.textSecondary }]}>•</Text>
-                        <Text style={[styles.metaText, { color: colors.textSecondary, fontFamily: Typography.body }]}>{stop.walkMinutes} min walk</Text>
-                      </View>
-                    </View>
-                    {stop.status === 'visited' && (
-                      <CheckCircleIcon size={20} color={Colors.status.success} />
-                    )}
-                  </View>
+                  {group.city}
+                </Text>
+                {group.days.map((d) => {
+                  const isOpen = selectedDay === d.dayNumber;
+                  const rawStops = [...(d.stops || [])].filter(
+                    (s, idx) => !skippedStopIds[s.placeId || `${d.dayNumber}-${idx}`]
+                  );
 
-                  <View style={[styles.tapDetailsHintRow, { borderTopColor: colors.border }]}>
-                    <Text style={[styles.tapDetailsHintText, { color: colors.textSecondary }]}>
-                      View details ›
-                    </Text>
-                  </View>
+                  const getCoords = (s: any): { lat: number; lon: number } | null => {
+                    const lat = s?.lat ?? s?.coordinates?.lat;
+                    const lon = s?.lon ?? s?.coordinates?.lon;
+                    return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+                  };
 
-                  {/* B2B Partner Organic Recommendation Callout */}
-                  {stop.isB2BPartner && (
-                    <View style={[styles.b2bNoticeBox, { backgroundColor: isNight ? '#3D3118' : '#FEF3C7', borderColor: isNight ? '#52431E' : '#FDE68A' }]}>
-                      <Text style={[styles.b2bTag, { color: colors.accentGold }]}>RECOMMENDED PARTNER</Text>
-                      <Text style={[styles.b2bPitch, { color: colors.textPrimary }]}>{stop.b2bPitch}</Text>
+                  // For Today (Day 1), if GPS is available, order starting from the closest stop
+                  if (d.dayNumber === 1 && userCoords && rawStops.some((s) => getCoords(s) !== null)) {
+                    rawStops.sort((a, b) => {
+                      const ca = getCoords(a);
+                      const cb = getCoords(b);
+                      const da = ca ? haversineKm(userCoords.lat, userCoords.lon, ca.lat, ca.lon) : 9999;
+                      const db = cb ? haversineKm(userCoords.lat, userCoords.lon, cb.lat, cb.lon) : 9999;
+                      return da - db;
+                    });
+                  }
+
+                  const now = new Date();
+                  const nowMins = now.getHours() * 60 + now.getMinutes();
+                  let cursorMins = d.dayNumber === 1 ? Math.max(nowMins, 9 * 60 + 30) : 9 * 60 + 30;
+
+                  const formatTravel = (km: number): { mins: number; label: string } => {
+                    if (km <= 3) {
+                      const mins = Math.max(4, Math.round(km * 12));
+                      return { mins, label: `${mins} min walk` };
+                    }
+                    if (km <= 40) {
+                      const mins = Math.max(8, Math.round(km * 1.8));
+                      return { mins, label: `${mins} min drive` };
+                    }
+                    const mins = Math.max(30, Math.round(km * 0.85));
+                    const hrs = Math.floor(mins / 60);
+                    const rem = mins % 60;
+                    const dur = hrs > 0 ? `${hrs}h ${rem}m` : `${mins} min`;
+                    return { mins, label: `${dur} travel` };
+                  };
+
+                  const dayStops: (RouteStop & { distanceKm?: number; travelLabel?: string; categoryLabel: string })[] = rawStops.map((s, idx) => {
+                    let distKm: number | undefined;
+                    const currC = getCoords(s);
+                    if (idx === 0 && d.dayNumber === 1 && userCoords && currC) {
+                      distKm = haversineKm(userCoords.lat, userCoords.lon, currC.lat, currC.lon);
+                    } else if (idx > 0) {
+                      const prevC = getCoords(rawStops[idx - 1]);
+                      if (prevC && currC) {
+                        distKm = haversineKm(prevC.lat, prevC.lon, currC.lat, currC.lon);
+                      }
+                    }
+                    const travel = distKm != null ? formatTravel(distKm) : null;
+                    const walkMins = travel ? travel.mins : 10 + (idx % 3) * 5;
+                    cursorMins += idx === 0 ? (d.dayNumber === 1 ? walkMins : 0) : 90 + walkMins;
+                    const cat = mapCategory(s.category);
+                    const categoryLabel =
+                      cat === 'restaurant' ? 'Dining' : cat === 'bazaar' ? 'Market & Crafts' : 'Landmark';
+
+                    return {
+                      id: s.placeId || `${d.dayNumber}-${idx}`,
+                      time: formatMinutes(cursorMins),
+                      title: s.name,
+                      category: cat,
+                      categoryLabel,
+                      distanceKm: distKm,
+                      travelLabel: travel?.label,
+                      costUzs: s.estCostUsd > 0 ? formatCurrencyAmount(s.estCostUsd, preferences.budgetCurrency) : 'Free',
+                      costUsd: s.estCostUsd > 0 ? `$${Math.round(s.estCostUsd)}` : '$0',
+                      walkMinutes: walkMins,
+                      status: idx === 0 ? 'active' : 'upcoming',
+                    };
+                  });
+
+                  return (
+                    <View
+                      key={d.dayNumber}
+                      style={{
+                        marginBottom: 8,
+                        borderBottomWidth: 1,
+                        borderBottomColor: isOpen ? '#D4AF37' : colors.border,
+                        paddingBottom: isOpen ? 12 : 0,
+                      }}
+                    >
+                      <AnimatedPressable
+                        onPress={() => setSelectedDay(isOpen ? 0 : d.dayNumber)}
+                        activeScale={0.98}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingHorizontal: 4,
+                          paddingVertical: 14,
+                          backgroundColor: 'transparent',
+                        }}
+                      >
+                        <View style={{ flex: 1, paddingRight: 10 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Text
+                              style={{
+                                fontSize: 15,
+                                fontWeight: '800',
+                                fontFamily: Platform.select({
+                                  web: "'Syne', 'Inter', system-ui, sans-serif",
+                                  default: 'Syne_800ExtraBold',
+                                }),
+                                color: isOpen ? '#D4AF37' : colors.textPrimary,
+                              }}
+                            >
+                              Day {d.dayNumber}
+                            </Text>
+                            {d.dayNumber === 1 && (
+                              <View
+                                style={{
+                                  backgroundColor: '#D4AF37',
+                                  paddingHorizontal: 7,
+                                  paddingVertical: 2,
+                                  borderRadius: 999,
+                                }}
+                              >
+                                <Text style={{ fontSize: 10, fontWeight: '800', color: '#09090B' }}>
+                                  TODAY
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                        </View>
+                        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                          <Path
+                            d={isOpen ? 'M6 9l6 6 6-6' : 'M9 6l6 6-6 6'}
+                            stroke={isOpen ? '#D4AF37' : colors.textSecondary}
+                            strokeWidth={2}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </Svg>
+                      </AnimatedPressable>
+
+                      {isOpen && (
+                        <View style={{ marginTop: 12, gap: 10 }}>
+                          {dayStops.map((stop) => (
+                            <AnimatedPressable
+                              key={stop.id}
+                              onPress={() => setSelectedLandmarkId(stop.id)}
+                              activeScale={0.97}
+                              style={[
+                                styles.stopCard,
+                                { backgroundColor: colors.bgSurface, borderColor: colors.border },
+                              ]}
+                            >
+                              {/* Time & Category at the top of the card */}
+                              <View
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  marginBottom: 8,
+                                }}
+                              >
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#D4AF37' }}>
+                                    {stop.time}
+                                  </Text>
+                                  {stop.distanceKm != null && stop.travelLabel && (
+                                    <Text style={{ fontSize: 12, color: colors.textSecondary }}>
+                                      · {stop.travelLabel} ({stop.distanceKm.toFixed(1)} km)
+                                    </Text>
+                                  )}
+                                </View>
+                                <Text
+                                  style={{
+                                    fontSize: 11,
+                                    fontWeight: '600',
+                                    color: colors.textSecondary,
+                                    textTransform: 'uppercase',
+                                    letterSpacing: 0.6,
+                                  }}
+                                >
+                                  {stop.categoryLabel}
+                                </Text>
+                              </View>
+
+                              <View style={styles.stopCardHeader}>
+                                <View style={[styles.stopIconCircle, { backgroundColor: colors.bgSubtle }]}>
+                                  {stop.category === 'monument' && <MonumentDomeIcon size={20} color={colors.textPrimary} />}
+                                  {stop.category === 'restaurant' && <TeaCupIcon size={20} color={colors.textPrimary} />}
+                                  {stop.category === 'bazaar' && <BazaarIcon size={20} color={colors.textPrimary} />}
+                                </View>
+                                <View style={styles.stopTitleGroup}>
+                                  <Text style={[styles.stopTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>
+                                    {stop.title}
+                                  </Text>
+                                  <View style={styles.metaRow}>
+                                    <Text style={[styles.metaText, { color: colors.textSecondary, fontFamily: Typography.body }]}>
+                                      Est. {stop.costUzs} ({stop.costUsd})
+                                    </Text>
+                                  </View>
+                                </View>
+                              </View>
+
+                              <View
+                                style={[
+                                  styles.tapDetailsHintRow,
+                                  {
+                                    borderTopColor: colors.border,
+                                    flexDirection: 'row',
+                                    justifyContent: 'flex-end',
+                                    alignItems: 'center',
+                                    gap: 12,
+                                  },
+                                ]}
+                              >
+                                <AnimatedPressable
+                                  onPress={() =>
+                                    setVisitedStopIds((prev) => ({
+                                      ...prev,
+                                      [stop.id]: !prev[stop.id],
+                                    }))
+                                  }
+                                  activeScale={0.94}
+                                  style={{
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 4,
+                                    borderRadius: 6,
+                                    borderWidth: 1,
+                                    borderColor: visitedStopIds[stop.id] ? '#22C55E' : colors.border,
+                                    backgroundColor: visitedStopIds[stop.id]
+                                      ? 'rgba(34, 197, 94, 0.14)'
+                                      : 'transparent',
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontSize: 12,
+                                      fontWeight: '600',
+                                      color: visitedStopIds[stop.id] ? '#22C55E' : colors.textSecondary,
+                                    }}
+                                  >
+                                    {visitedStopIds[stop.id] ? '✓ Visited' : 'Visited'}
+                                  </Text>
+                                </AnimatedPressable>
+                                <AnimatedPressable
+                                  onPress={() => setPendingSkipStop({ id: stop.id, title: stop.title })}
+                                  activeScale={0.94}
+                                  style={{
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 4,
+                                    borderRadius: 6,
+                                    borderWidth: 1,
+                                    borderColor: colors.border,
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textSecondary }}>
+                                    Skip
+                                  </Text>
+                                </AnimatedPressable>
+                                <Text style={[styles.tapDetailsHintText, { color: colors.textSecondary }]}>
+                                  View details ›
+                                </Text>
+                              </View>
+                            </AnimatedPressable>
+                          ))}
+                          {dayStops.length === 0 && (
+                            <View
+                              style={{
+                                paddingVertical: 16,
+                                paddingHorizontal: 14,
+                                borderRadius: 12,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                                alignItems: 'center',
+                                gap: 10,
+                              }}
+                            >
+                              <Text style={{ fontSize: 13, color: colors.textSecondary }}>
+                                All stops skipped for Day {d.dayNumber}.
+                              </Text>
+                              <AnimatedPressable
+                                onPress={() => {
+                                  const next = { ...skippedStopIds };
+                                  (d.stops || []).forEach((s, idx) => {
+                                    delete next[s.placeId || `${d.dayNumber}-${idx}`];
+                                  });
+                                  setSkippedStopIds(next);
+                                }}
+                                activeScale={0.95}
+                                style={{
+                                  paddingHorizontal: 14,
+                                  paddingVertical: 7,
+                                  borderRadius: 999,
+                                  borderWidth: 1,
+                                  borderColor: '#D4AF37',
+                                }}
+                              >
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#D4AF37' }}>
+                                  Restore stops
+                                </Text>
+                              </AnimatedPressable>
+                            </View>
+                          )}
+                          {dayStops.length > 0 && onStartRouteOnMap && (
+                            <>
+                              {gpsPromptDay === d.dayNumber && !userCoords && (
+                                <View
+                                  style={{
+                                    marginTop: 6,
+                                    padding: 12,
+                                    borderRadius: 12,
+                                    borderWidth: 1,
+                                    borderColor: '#D4AF37',
+                                    backgroundColor: isNight ? 'rgba(212, 175, 55, 0.10)' : '#FEF9C3',
+                                    gap: 8,
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>
+                                    GPS is off — enable location access to route from your current position.
+                                  </Text>
+                                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                                    <AnimatedPressable
+                                      onPress={() =>
+                                        requestGps(() =>
+                                          onStartRouteOnMap(
+                                            rawStops.map((s: any) => ({
+                                              placeId: s.placeId,
+                                              name: s.name,
+                                              lat: s.lat ?? s.coordinates?.lat,
+                                              lon: s.lon ?? s.coordinates?.lon,
+                                            }))
+                                          )
+                                        )
+                                      }
+                                      activeScale={0.95}
+                                      style={{
+                                        backgroundColor: '#D4AF37',
+                                        paddingHorizontal: 12,
+                                        paddingVertical: 7,
+                                        borderRadius: 999,
+                                      }}
+                                    >
+                                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#09090B' }}>
+                                        Enable GPS
+                                      </Text>
+                                    </AnimatedPressable>
+                                    <AnimatedPressable
+                                      onPress={() => {
+                                        setGpsPromptDay(null);
+                                        onStartRouteOnMap(
+                                          rawStops.map((s: any) => ({
+                                            placeId: s.placeId,
+                                            name: s.name,
+                                            lat: s.lat ?? s.coordinates?.lat,
+                                            lon: s.lon ?? s.coordinates?.lon,
+                                          }))
+                                        );
+                                      }}
+                                      activeScale={0.95}
+                                      style={{
+                                        paddingHorizontal: 12,
+                                        paddingVertical: 7,
+                                        borderRadius: 999,
+                                        borderWidth: 1,
+                                        borderColor: colors.border,
+                                      }}
+                                    >
+                                      <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textSecondary }}>
+                                        Route without GPS
+                                      </Text>
+                                    </AnimatedPressable>
+                                  </View>
+                                </View>
+                              )}
+                              <AnimatedPressable
+                                onPress={() => {
+                                  const payload = rawStops.map((s: any) => ({
+                                    placeId: s.placeId,
+                                    name: s.name,
+                                    lat: s.lat ?? s.coordinates?.lat,
+                                    lon: s.lon ?? s.coordinates?.lon,
+                                  }));
+                                  if (!userCoords) {
+                                    setGpsPromptDay(d.dayNumber);
+                                    requestGps(() => onStartRouteOnMap(payload));
+                                    return;
+                                  }
+                                  onStartRouteOnMap(payload);
+                                }}
+                                activeScale={0.97}
+                                style={{
+                                  marginTop: 4,
+                                  backgroundColor: '#D4AF37',
+                                  paddingVertical: 12,
+                                  borderRadius: 999,
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <Text
+                                  style={{
+                                    fontSize: 14,
+                                    fontWeight: '800',
+                                    fontFamily: Platform.select({
+                                      web: "'Syne', 'Inter', system-ui, sans-serif",
+                                      default: 'Syne_800ExtraBold',
+                                    }),
+                                    color: '#09090B',
+                                  }}
+                                >
+                                  Route on Map
+                                </Text>
+                              </AnimatedPressable>
+                            </>
+                          )}
+                        </View>
+                      )}
                     </View>
-                  )}
+                  );
+                })}
+              </View>
+            ))}
+        </ScrollView>
+
+        {/* Custom Skip Confirmation Popup */}
+        <Modal
+          visible={!!pendingSkipStop}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setPendingSkipStop(null)}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: 'rgba(0,0,0,0.6)',
+              justifyContent: 'center',
+              alignItems: 'center',
+              paddingHorizontal: 24,
+            }}
+          >
+            <View
+              style={{
+                width: '100%',
+                maxWidth: 360,
+                borderRadius: 18,
+                padding: 20,
+                backgroundColor: isNight ? '#121215' : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: colors.border,
+                gap: 12,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 18,
+                  fontWeight: '800',
+                  fontFamily: Platform.select({
+                    web: "'Syne', 'Inter', system-ui, sans-serif",
+                    default: 'Syne_800ExtraBold',
+                  }),
+                  color: colors.textPrimary,
+                }}
+              >
+                Skip this stop?
+              </Text>
+              <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 19 }}>
+                Are you sure you want to remove "{pendingSkipStop?.title}" from this day's route?
+              </Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+                <AnimatedPressable
+                  onPress={() => setPendingSkipStop(null)}
+                  activeScale={0.95}
+                  style={{
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '700',
+                      fontFamily: Platform.select({
+                        web: "'Syne', 'Inter', system-ui, sans-serif",
+                        default: 'Syne_800ExtraBold',
+                      }),
+                      color: colors.textPrimary,
+                    }}
+                  >
+                    Cancel
+                  </Text>
+                </AnimatedPressable>
+                <AnimatedPressable
+                  onPress={() => {
+                    if (pendingSkipStop) {
+                      setSkippedStopIds((prev) => ({ ...prev, [pendingSkipStop.id]: true }));
+                    }
+                    setPendingSkipStop(null);
+                  }}
+                  activeScale={0.95}
+                  style={{
+                    paddingHorizontal: 18,
+                    paddingVertical: 10,
+                    borderRadius: 999,
+                    backgroundColor: '#D4AF37',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: '800',
+                      fontFamily: Platform.select({
+                        web: "'Syne', 'Inter', system-ui, sans-serif",
+                        default: 'Syne_800ExtraBold',
+                      }),
+                      color: '#09090B',
+                    }}
+                  >
+                    Skip
+                  </Text>
                 </AnimatedPressable>
               </View>
-            );
-          })}
-
-          {/* Voice Prompt Floating Quick Button */}
-          <AnimatedPressable
-            activeScale={0.96}
-            style={styles.voiceChangeBtn}
-          >
-            <MicIcon size={20} color="#FFFFFF" />
-            <Text style={styles.voiceChangeText}>"Safar, change my plan for today"</Text>
-          </AnimatedPressable>
-        </ScrollView>
-        </FadeTransition>
+            </View>
+          </View>
+        </Modal>
 
         {/* Location & Building Details Modal */}
         <LocationDetailsModal
@@ -329,35 +826,67 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   variantBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 14,
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: '#9E7B16',
+    ...(Platform.OS === 'web'
+      ? ({ backgroundImage: 'linear-gradient(180deg, #854D0E 0%, #B8860B 100%)' } as any)
+      : {}),
+    paddingTop: 14,
+    paddingBottom: 64,
+    paddingLeft: 16,
+    paddingRight: 12,
+    borderRadius: 16,
+    marginBottom: 8,
   },
   variantBannerTitle: {
-    fontSize: 13,
-    fontWeight: '800',
+    color: '#FFFFFF',
+    fontFamily: Typography.display,
+    fontSize: 18,
+    lineHeight: 22,
+    marginRight: 22,
   },
   variantBannerSub: {
-    fontSize: 11.5,
-    marginTop: 2,
-    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.88)',
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 3,
+    marginRight: 96,
+  },
+  variantBannerMascot: {
+    position: 'absolute',
+    right: 0,
+    bottom: -16,
+    width: 220,
+    height: 220,
+    width: 96,
+    height: 96,
+  },
+  currentRoute: {
+    fontSize: 12,
+    marginBottom: 14,
+    marginHorizontal: 4,
   },
   switchVariantBtn: {
-    backgroundColor: '#D4A66B',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.4)',
+    marginTop: 10,
+    marginRight: 96,
+    minHeight: 34,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
     justifyContent: 'center',
   },
+  switchVariantBtnPressed: {
+    opacity: 0.82,
+  },
   switchVariantBtnText: {
-    color: '#0E1744',
-    fontSize: 12,
-    fontWeight: '800',
+    color: '#FFF4CD',
+    fontFamily: Typography.display,
+    fontSize: 13,
   },
   recalculateBtn: {
     flexDirection: 'row',

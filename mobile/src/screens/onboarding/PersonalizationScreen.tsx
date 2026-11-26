@@ -10,6 +10,7 @@ import {
   ImageBackground,
   Dimensions,
   Animated,
+  ActivityIndicator,
 } from 'react-native';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 
@@ -135,9 +136,13 @@ export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
     initialSelected?.places ?? []
   );
   const [selectedCities, setSelectedCities] = useState<string[]>(
-    initialSelected?.cities ?? ['Tashkent', 'Samarkand']
+    initialSelected?.cities ?? []
   );
-  const canContinue = selectedCategories.length > 0;
+  const [loadedImages, setLoadedImages] = useState<Record<string, boolean>>({});
+  const canContinue =
+    selectedCategories.length > 0 &&
+    selectedPlaces.length > 0 &&
+    selectedCities.length > 0;
   const scrollY = useRef(new Animated.Value(0)).current;
   const headerGap = scrollY.interpolate({
     inputRange: [0, 120],
@@ -187,8 +192,18 @@ export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
               style={styles.cardBg}
               imageStyle={{ width: '100%', height: '100%', borderRadius: 16, resizeMode: 'cover' }}
               resizeMode="cover"
+              onLoadEnd={() =>
+                setLoadedImages((prev) => (prev[item.id] ? prev : { ...prev, [item.id]: true }))
+              }
             >
               <View style={styles.cardOverlay} />
+              {!loadedImages[item.id] && (
+                <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                    <ActivityIndicator size="small" color="rgba(255,255,255,0.85)" />
+                  </View>
+                </View>
+              )}
               {isSelected ? (
                 <View style={styles.tickCircle}>
                   <Text style={styles.tickIcon}>✓</Text>

@@ -27,6 +27,7 @@ import { StopSquareIcon, MicIcon } from '../components/common/SvgIcons';
 import { VoiceRibbonWave } from '../components/audio/VoiceRibbonWave';
 import { askGemma, ChatMessage } from '../services/openrouter';
 import { fetchElevenLabsAudio } from '../services/elevenlabs';
+import { useTheme } from '../context/ThemeContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const COLLAPSED_HEIGHT = Math.round(SCREEN_HEIGHT * 0.48);
@@ -42,6 +43,7 @@ interface VoiceProfilingScreenProps {
 export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
   autoGreetAndListen = false,
 }) => {
+  const { isNight, colors } = useTheme();
   const [isRecording, setIsRecording] = useState(false);
   const [persona, setPersona] = useState<'kun' | 'oy'>('kun');
   const [inputText, setInputText] = useState('');
@@ -319,8 +321,8 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <StatusBar barStyle={isNight ? 'light-content' : 'dark-content'} />
       <SafeAreaView style={styles.safeArea}>
         {/* Top Half: Dynamic State Mascot + Mute Toggle */}
         <View style={styles.topHalf}>

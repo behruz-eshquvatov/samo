@@ -7,6 +7,7 @@ export interface NavigableMapViewProps {
   selectedPlaceId: string | null;
   centerCoordinates: { lat: number; lon: number };
   userLocation?: { lat: number; lon: number } | null;
+  routeStops?: { lat: number; lon: number; name?: string }[];
   recenterNonce?: number;
   controlsBottomOffset?: number;
   mapLanguage?: string;
@@ -41,9 +42,9 @@ const CATEGORY_CONFIGS: Record<string, { icon: string; bg: string }> = {
   accommodation: { icon: SVG_ICONS.hotel ?? '', bg: '#E11D48' },
 };
 
-const MAPLIBRE_CSS_ID = 'safar-maplibre-css';
-const MAPLIBRE_JS_ID = 'safar-maplibre-js';
-const CUSTOM_CSS_ID = 'safar-maplibre-custom-css';
+const MAPLIBRE_CSS_ID = 'samo-maplibre-css';
+const MAPLIBRE_JS_ID = 'samo-maplibre-js';
+const CUSTOM_CSS_ID = 'samo-maplibre-custom-css';
 
 function ensureMapLibreAssets(): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -64,14 +65,14 @@ function ensureMapLibreAssets(): Promise<any> {
       const style = document.createElement('style');
       style.id = CUSTOM_CSS_ID;
       style.textContent = `
-        .safar-custom-marker {
+        .samo-custom-marker {
           display: flex;
           flex-direction: column;
           align-items: center;
           cursor: pointer;
           user-select: none;
         }
-        .safar-pin-icon {
+        .samo-pin-icon {
           width: 22px;
           height: 22px;
           border-radius: 50%;
@@ -82,16 +83,16 @@ function ensureMapLibreAssets(): Promise<any> {
           border: 1px solid #FFFFFF;
           transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
-        .safar-pin-icon svg, .safar-cluster-marker svg {
+        .samo-pin-icon svg, .samo-cluster-marker svg {
           width: 11px;
           height: 11px;
         }
-        .safar-pin-icon.selected {
+        .samo-pin-icon.selected {
           transform: scale(1.2);
           border: 1.5px solid #D97706;
           box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25), 0 4px 10px rgba(0, 0, 0, 0.35);
         }
-        .safar-pin-label {
+        .samo-pin-label {
           margin-top: 2px;
           padding: 1px 5px;
           border-radius: 4px;
@@ -104,9 +105,9 @@ function ensureMapLibreAssets(): Promise<any> {
           text-overflow: ellipsis;
           box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
         }
-        .safar-pin-label.day { background: #FFFFFF; color: #09090B; }
-        .safar-pin-label.night { background: #18181B; color: #FAFAFA; border: 1px solid #3F3F46; }
-        .safar-cluster-marker {
+        .samo-pin-label.day { background: #FFFFFF; color: #09090B; }
+        .samo-pin-label.night { background: #18181B; color: #FAFAFA; border: 1px solid #3F3F46; }
+        .samo-cluster-marker {
           height: 22px;
           min-width: 28px;
           padding: 0 6px;
@@ -126,13 +127,13 @@ function ensureMapLibreAssets(): Promise<any> {
           user-select: none;
           transition: transform 0.2s ease;
         }
-        .safar-cluster-marker.large {
+        .samo-cluster-marker.large {
           height: 25px;
           min-width: 32px;
           padding: 0 7px;
           font-size: 11px;
         }
-        .safar-user-marker {
+        .samo-user-marker {
           position: relative;
           width: 28px;
           height: 28px;
@@ -140,15 +141,15 @@ function ensureMapLibreAssets(): Promise<any> {
           align-items: center;
           justify-content: center;
         }
-        .safar-user-pulse {
+        .samo-user-pulse {
           position: absolute;
           width: 28px;
           height: 28px;
           border-radius: 50%;
           background: rgba(37, 99, 235, 0.28);
-          animation: safarGpsPulse 2s ease-out infinite;
+          animation: samoGpsPulse 2s ease-out infinite;
         }
-        .safar-user-dot {
+        .samo-user-dot {
           width: 14px;
           height: 14px;
           border-radius: 50%;
@@ -157,33 +158,33 @@ function ensureMapLibreAssets(): Promise<any> {
           box-shadow: 0 2px 6px rgba(37, 99, 235, 0.5);
           z-index: 2;
         }
-        @keyframes safarGpsPulse {
+        @keyframes samoGpsPulse {
           0% { transform: scale(0.7); opacity: 0.9; }
           100% { transform: scale(1.9); opacity: 0; }
         }
-        .safar-popup-card {
+        .samo-popup-card {
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
           padding: 4px;
           min-width: 180px;
         }
-        .safar-popup-category {
+        .samo-popup-category {
           font-size: 10px;
           font-weight: 700;
           text-transform: uppercase;
           color: #0284C7;
           margin-bottom: 2px;
         }
-        .safar-popup-title {
+        .samo-popup-title {
           font-size: 14px;
           font-weight: 700;
           margin-bottom: 4px;
         }
-        .safar-popup-sub {
+        .samo-popup-sub {
           font-size: 11px;
           opacity: 0.78;
           margin-bottom: 8px;
         }
-        .safar-popup-btn {
+        .samo-popup-btn {
           display: block;
           background: #0F172A;
           color: #FFFFFF;
@@ -226,6 +227,7 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
   selectedPlaceId,
   centerCoordinates,
   userLocation = null,
+  routeStops = [],
   recenterNonce = 0,
   controlsBottomOffset = 0,
   mapLanguage = 'en',
@@ -321,6 +323,100 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
     applyMapLanguage(map, mapLanguage);
   }, [mapLanguage]);
 
+  // Draw multi-stop route polyline from current location -> Stop 1 -> Stop 2 -> ...
+  useEffect(() => {
+    const map = mapRef.current;
+    const maplibregl = mapLibreRef.current;
+    if (!map || !isMapReady) return;
+
+    const waypoints: { lat: number; lon: number }[] = [
+      ...(userLocation ? [userLocation] : []),
+      ...(routeStops || []).filter((s) => Number.isFinite(s.lat) && Number.isFinite(s.lon)),
+    ];
+
+    const applyRouteGeoJson = (geometry: any) => {
+      const draw = () => {
+        try {
+          if (!map.isStyleLoaded?.() && !map.getStyle()) return;
+          const sourceId = 'samo-route-source';
+          const layerId = 'samo-route-layer';
+          const data = {
+            type: 'Feature',
+            properties: {},
+            geometry,
+          };
+          const existing = map.getSource(sourceId);
+          if (existing) {
+            existing.setData(data);
+          } else {
+            map.addSource(sourceId, { type: 'geojson', data });
+            map.addLayer({
+              id: layerId,
+              type: 'line',
+              source: sourceId,
+              layout: { 'line-join': 'round', 'line-cap': 'round' },
+              paint: {
+                'line-color': '#D4AF37',
+                'line-width': 4,
+                'line-opacity': 0.92,
+              },
+            });
+          }
+
+          if (maplibregl && waypoints.length >= 2) {
+            const bounds = new maplibregl.LngLatBounds();
+            waypoints.forEach((w) => bounds.extend([w.lon, w.lat]));
+            map.fitBounds(bounds, { padding: 64, maxZoom: 15, duration: 700 });
+          }
+        } catch {
+          // Style might still be loading
+        }
+      };
+
+      if (map.isStyleLoaded?.()) {
+        draw();
+      } else {
+        map.once('style.load', draw);
+      }
+    };
+
+    if (waypoints.length < 2) {
+      try {
+        if (map.getLayer('samo-route-layer')) map.removeLayer('samo-route-layer');
+        if (map.getSource('samo-route-source')) map.removeSource('samo-route-source');
+      } catch {}
+      return;
+    }
+
+    let cancelled = false;
+    const coordStr = waypoints.map((w) => `${w.lon},${w.lat}`).join(';');
+    fetch(`https://router.project-osrm.org/route/v1/foot/${coordStr}?overview=full&geometries=geojson`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const geom = json?.routes?.[0]?.geometry;
+        if (geom) {
+          applyRouteGeoJson(geom);
+        } else {
+          applyRouteGeoJson({
+            type: 'LineString',
+            coordinates: waypoints.map((w) => [w.lon, w.lat]),
+          });
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        applyRouteGeoJson({
+          type: 'LineString',
+          coordinates: waypoints.map((w) => [w.lon, w.lat]),
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [routeStops, userLocation, isMapReady, isNight]);
+
   // Update bottom-right NavigationControl offset when voice sheet opens/closes
   useEffect(() => {
     if (!containerRef.current) return;
@@ -407,7 +503,7 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
           };
 
           const el = document.createElement('div');
-          el.className = `safar-cluster-marker${cluster.places.length >= 10 ? ' large' : ''}`;
+          el.className = `samo-cluster-marker${cluster.places.length >= 10 ? ' large' : ''}`;
           el.style.background = clusterConf.bg;
 
           const iconSpan = document.createElement('span');
@@ -443,38 +539,38 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
         };
 
         const el = document.createElement('div');
-        el.className = 'safar-custom-marker';
+        el.className = 'samo-custom-marker';
 
         const pinDiv = document.createElement('div');
-        pinDiv.className = `safar-pin-icon ${isSel ? 'selected' : ''}`;
+        pinDiv.className = `samo-pin-icon ${isSel ? 'selected' : ''}`;
         pinDiv.style.background = conf.bg;
         pinDiv.innerHTML = conf.icon;
 
         const labelDiv = document.createElement('div');
-        labelDiv.className = `safar-pin-label ${isNight ? 'night' : 'day'}`;
+        labelDiv.className = `samo-pin-label ${isNight ? 'night' : 'day'}`;
         labelDiv.textContent = place.name;
 
         el.appendChild(pinDiv);
         el.appendChild(labelDiv);
 
         const popupEl = document.createElement('div');
-        popupEl.className = 'safar-popup-card';
+        popupEl.className = 'samo-popup-card';
         popupEl.style.color = isNight ? '#FAFAFA' : '#09090B';
 
         const catEl = document.createElement('div');
-        catEl.className = 'safar-popup-category';
+        catEl.className = 'samo-popup-category';
         catEl.textContent = place.category.replace('_', ' ');
 
         const titleEl = document.createElement('div');
-        titleEl.className = 'safar-popup-title';
+        titleEl.className = 'samo-popup-title';
         titleEl.textContent = place.name;
 
         const subEl = document.createElement('div');
-        subEl.className = 'safar-popup-sub';
+        subEl.className = 'samo-popup-sub';
         subEl.textContent = place.opening_hours ? 'Open · 09:00 - 18:00' : 'Samo Verified Place';
 
         const btnEl = document.createElement('button');
-        btnEl.className = 'safar-popup-btn';
+        btnEl.className = 'samo-popup-btn';
         btnEl.textContent = 'Open Story & Details →';
         btnEl.onclick = (e) => {
           e.stopPropagation();
@@ -535,8 +631,8 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
 
     if (!userMarkerRef.current) {
       const uEl = document.createElement('div');
-      uEl.className = 'safar-user-marker';
-      uEl.innerHTML = '<div class="safar-user-pulse"></div><div class="safar-user-dot"></div>';
+      uEl.className = 'samo-user-marker';
+      uEl.innerHTML = '<div class="samo-user-pulse"></div><div class="samo-user-dot"></div>';
       userMarkerRef.current = new maplibregl.Marker({ element: uEl })
         .setLngLat([userLocation.lon, userLocation.lat])
         .addTo(map);

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Safar",
-    "slug": "safar",
+    "name": "Samo",
+    "slug": "samo",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -17,20 +17,20 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.safar.travel"
+      "bundleIdentifier": "com.samo.travel"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#F8F8F5"
       },
-      "package": "com.safar.travel"
+      "package": "com.samo.travel"
     },
     "plugins": [
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Safar needs location access to trigger historical audio stories as you walk through Uzbekistan."
+          "locationAlwaysAndWhenInUsePermission": "Samo needs location access to trigger historical audio stories as you walk through Uzbekistan."
         }
       ],
       "expo-font",

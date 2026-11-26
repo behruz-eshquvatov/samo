@@ -8,6 +8,7 @@ interface NavigableMapViewProps {
   selectedPlaceId: string | null;
   centerCoordinates: { lat: number; lon: number };
   userLocation?: { lat: number; lon: number } | null;
+  routeStops?: { lat: number; lon: number; name?: string }[];
   recenterNonce?: number;
   controlsBottomOffset?: number;
   mapLanguage?: string;

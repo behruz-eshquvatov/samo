@@ -23,6 +23,7 @@ export interface MascotProps {
   persona?: 'kun' | 'oy';
   emotion?: MascotEmotion;
   size?: number;
+  headOnly?: boolean;
   outfit?: 'doppi' | 'scholar' | 'merchant' | 'chef';
   mouthOpen?: number;
   onPoke?: () => void;
@@ -41,10 +42,11 @@ const AGENT_IMAGES: Record<MascotEmotion, ImageSourcePropType> = {
   welcome: require('../../assets/agent/agent_guiding.png'),
 };
 
-export const SafarMascotAvatar: React.FC<MascotProps> = ({
+export const SamoMascotAvatar: React.FC<MascotProps> = ({
   persona = 'kun',
   emotion = 'idle',
   size = 120,
+  headOnly = false,
   outfit = 'doppi',
   mouthOpen = 0.2,
   onPoke,
@@ -122,7 +124,7 @@ export const SafarMascotAvatar: React.FC<MascotProps> = ({
           "Assalomu alaykum!",
           "Need directions to Registan?",
           "Try the hot Samarkand non!",
-          "Say 'Safar' anytime!",
+          "Say 'Samo' anytime!",
         ]
       : [
           "Xush kelibsiz!",
@@ -166,7 +168,9 @@ export const SafarMascotAvatar: React.FC<MascotProps> = ({
     outputRange: [0, 0.6, 0],
   });
 
-  const currentImageSource = AGENT_IMAGES[currentEmotion] || AGENT_IMAGES.idle;
+  const currentImageSource = headOnly
+    ? require('../../assets/agent/agent_head.png')
+    : AGENT_IMAGES[currentEmotion] || AGENT_IMAGES.idle;
 
   return (
     <View style={styles.wrapper}>

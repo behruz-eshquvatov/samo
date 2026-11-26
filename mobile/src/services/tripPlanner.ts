@@ -641,23 +641,38 @@ export async function generatePersonalizedVariants(
     });
   }
 
-  // 4. Fetch real cover photos for the lead stop of the first 5 days per variant (in parallel, non-blocking)
-  const leadStopIds = Array.from(
-    new Set(
-      finalVariants
-        .flatMap((v) => v.days.slice(0, 6))
-        .map((d) => d.stops?.[0]?.placeId)
-        .filter((id): id is string => Boolean(id))
-    )
-  );
+  // 4. Fetch real cover photos for the lead stop of each day per variant (backend first, Wikipedia fallback)
+  const leadStopsById = new Map<string, { name: string; city: string }>();
+  for (const v of finalVariants.slice(0, 2)) {
+    for (const d of v.days.slice(0, 8)) {
+      const lead = d.stops?.[0];
+      if (lead?.placeId && !leadStopsById.has(lead.placeId)) {
+        leadStopsById.set(lead.placeId, { name: lead.name, city: d.city });
+      }
+    }
+  }
 
   await Promise.all(
-    leadStopIds.slice(0, 12).map(async (placeId) => {
+    Array.from(leadStopsById.entries()).map(async ([placeId, info]) => {
       if (usedPhotosCache.has(placeId)) return;
       try {
         const photos = await SamoApi.getPlacePhotos(placeId);
         if (photos?.[0]?.url) {
           usedPhotosCache.set(placeId, photos[0].url);
+          return;
+        }
+        // Fallback: search Wikipedia/Wikimedia Commons by place title
+        const q = encodeURIComponent(`${info.name} ${info.city} Uzbekistan`);
+        const wikiRes = await fetch(
+          `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${q}&gsrlimit=1&prop=pageimages&pithumbsize=600&format=json&origin=*`
+        );
+        if (wikiRes.ok) {
+          const wikiData = await wikiRes.json();
+          const pages = wikiData?.query?.pages;
+          const firstPage = pages ? (Object.values(pages)[0] as any) : null;
+          if (firstPage?.thumbnail?.source) {
+            usedPhotosCache.set(placeId, firstPage.thumbnail.source);
+          }
         }
       } catch {
         // Ignore individual photo lookup errors

@@ -186,6 +186,12 @@ const SCALES = ['0', '00', '000', '0 000', '00 000', '000 000'];
 const CURRENCIES = ['USD', 'EUR', 'UZS'];
 
 interface BudgetScreenProps {
+  initialPreferences?: {
+    totalBudget: number;
+    budgetCurrency: string;
+    userName?: string;
+    originCountry: string;
+  };
   onComplete: (data: {
     totalBudget: number;
     currency: string;
@@ -194,13 +200,20 @@ interface BudgetScreenProps {
   }) => void;
 }
 
-export const BudgetScreen: React.FC<BudgetScreenProps> = ({ onComplete }) => {
-  const [numIdx, setNumIdx] = useState(4); // default 5
-  const [scaleIdx, setScaleIdx] = useState(0); // default Hundred
-  const [currIdx, setCurrIdx] = useState(0); // default USD
+export const BudgetScreen: React.FC<BudgetScreenProps> = ({ initialPreferences, onComplete }) => {
+  const initialBudget = initialPreferences?.totalBudget ?? 50;
+  const initialScale = Math.max(0, SCALES.findIndex((_, index) =>
+    NUMBERS.includes(String(initialBudget / 10 ** (index + 1)))
+  ));
+  const [numIdx, setNumIdx] = useState(() => {
+    const index = NUMBERS.indexOf(String(initialBudget / 10 ** (initialScale + 1)));
+    return index < 0 ? 4 : index;
+  });
+  const [scaleIdx, setScaleIdx] = useState(initialScale);
+  const [currIdx, setCurrIdx] = useState(() => Math.max(0, CURRENCIES.indexOf(initialPreferences?.budgetCurrency ?? 'USD')));
   const [modalVisible, setModalVisible] = useState(false);
-  const [name, setName] = useState('');
-  const [originCountry, setOriginCountry] = useState('');
+  const [name, setName] = useState(initialPreferences?.userName ?? '');
+  const [originCountry, setOriginCountry] = useState(initialPreferences?.originCountry ?? '');
 
   const syneFont = Platform.select({
     web: "'Syne', 'Inter', system-ui, sans-serif",

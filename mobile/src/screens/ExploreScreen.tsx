@@ -29,7 +29,7 @@ import {
   PauseIcon,
   PlayIcon,
 } from '../components/common/SvgIcons';
-import { SafarMascotAvatar } from '../components/mascot/SafarMascotAvatar';
+import { SamoMascotAvatar } from '../components/mascot/SamoMascotAvatar';
 import { AnimatedPressable } from '../components/common/AnimatedPressable';
 import { LiveAudioVisualizerBars } from '../components/audio/LiveAudioVisualizerBars';
 import { LocationDetailsModal } from '../components/landmarks/LocationDetailsModal';
@@ -66,14 +66,17 @@ const CITY_COORDINATES: Record<string, { lat: number; lon: number }> = {
 interface ExploreScreenProps {
   onOpenProfile?: () => void;
   focusPlace?: PlaceSummary | null;
+  routeStops?: { lat: number; lon: number; name?: string }[];
 }
 
-export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, focusPlace }) => {
+export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, focusPlace, routeStops }) => {
   const { isNight, colors, toggleTheme } = useTheme();
   const { preferences } = useTripPlan();
+  const [isLookAheadDismissed, setIsLookAheadDismissed] = useState(false);
   useEffect(() => {
     if (focusPlace) {
       setSelectedLandmarkId(focusPlace.place_id);
+      setIsLookAheadDismissed(false);
     }
   }, [focusPlace]);
   const apiLang = resolveBackendLanguage(preferences.language);
@@ -103,7 +106,10 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
   const [categories, setCategories] = useState<PlaceCategory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const topOffset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44) + 8;
+  const topOffset =
+    Platform.OS === 'web'
+      ? 12
+      : Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44) + 8;
 
   // Watch user's current GPS location on the map
   useEffect(() => {
@@ -454,6 +460,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
           selectedPlaceId={selectedLandmarkId}
           centerCoordinates={mapCenter}
           userLocation={userLocation}
+          routeStops={routeStops}
           recenterNonce={recenterNonce}
           controlsBottomOffset={isSpeaking ? 120 : 24}
           mapLanguage={mapLang}
@@ -785,7 +792,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
         </View>
 
         {/* Floating Route Guidance: Look Ahead */}
-        {activeFocusPlace && (
+        {activeFocusPlace && !isLookAheadDismissed && (
           <View style={[styles.lookAheadCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
             <AnimatedPressable
               onPress={() => setSelectedLandmarkId(activeFocusPlace.place_id)}
@@ -844,6 +851,23 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
                   : '▶ Listen'}
               </Text>
             </AnimatedPressable>
+
+            {/* Close / Dismiss Button */}
+            <AnimatedPressable
+              onPress={() => setIsLookAheadDismissed(true)}
+              activeScale={0.9}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginLeft: 6,
+                backgroundColor: isNight ? '#27272A' : '#F4F4F5',
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textSecondary }}>✕</Text>
+            </AnimatedPressable>
           </View>
         )}
       </View>
@@ -871,7 +895,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
           >
             {/* Clickable Mascot without ring looped animation */}
             <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-              <SafarMascotAvatar
+              <SamoMascotAvatar
                 persona={isNight ? 'oy' : 'kun'}
                 emotion={isPaused ? 'idle' : 'listening'}
                 size={46}

@@ -47,7 +47,7 @@ import {
   ProfileIcon,
 } from './components/common/SvgIcons';
 import { PlaceSummary } from './api/samoApi';
-import { SafarMascotAvatar } from './components/mascot/SafarMascotAvatar';
+import { SamoMascotAvatar } from './components/mascot/SamoMascotAvatar';
 import { AnimatedPressable } from './components/common/AnimatedPressable';
 import { FadeTransition } from './components/common/FadeTransition';
 
@@ -64,11 +64,11 @@ const TAB_PATHS: Record<AppTab, string> = {
 function getInitialTab(): AppTab {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const path = window.location.pathname;
-    if (path === '/app/plan') return 'routes';
+    if (path === '/app/map') return 'explore';
     if (path === '/app/prices') return 'prices';
     if (path === '/app/explore') return 'popular';
   }
-  return 'explore';
+  return 'routes';
 }
 
 function getInitialRoute(): AppRoute {
@@ -86,20 +86,33 @@ function MainApp() {
   const { isNight, colors } = useTheme();
   const {
     preferences,
+    hasCompletedOnboarding,
     completeOnboarding,
     updatePreferences,
     setActivePlanVariant,
     regenerateVariants,
   } = useTripPlan();
   const insets = useSafeAreaInsets();
-  const [route, setRoute] = useState<AppRoute>(getInitialRoute);
-  const [selectedLangCode, setSelectedLangCode] = useState('EN');
+  const [route, setRoute] = useState<AppRoute>(() => {
+    const initial = getInitialRoute();
+    if (hasCompletedOnboarding && initial === '/language') {
+      return '/app';
+    }
+    if (!hasCompletedOnboarding && initial === '/app') {
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.history.replaceState({}, '', '/language');
+      }
+      return '/language';
+    }
+    return initial;
+  });
   const [micAllowed, setMicAllowed] = useState(false);
   const [locationAllowed, setLocationAllowed] = useState(false);
   const [notificationsAllowed, setNotificationsAllowed] = useState(false);
   const [wokenByVoice, setWokenByVoice] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>(getInitialTab);
   const [focusedPlace, setFocusedPlace] = useState<PlaceSummary | null>(null);
+  const [activeRouteStops, setActiveRouteStops] = useState<{ lat: number; lon: number; name?: string }[]>([]);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
 
@@ -173,15 +186,15 @@ function MainApp() {
     }
   };
 
-  const activeLang = LANGUAGES.find((l) => l.code === selectedLangCode) || LANGUAGES[1];
+  const activeLang = LANGUAGES.find((language) => language.enName === preferences.language)
+    ?? LANGUAGES.find((language) => language.code === 'EN')!;
 
   const renderRouteContent = () => {
     if (route === '/language') {
     return (
       <LanguageScreen
-        selectedLangCode={selectedLangCode}
+        selectedLangCode={activeLang.code}
         onSelectLanguage={(code) => {
-          setSelectedLangCode(code);
           const lang = LANGUAGES.find((l) => l.code === code);
           if (lang) updatePreferences({ language: lang.enName });
         }}
@@ -246,6 +259,7 @@ function MainApp() {
   if (route === '/budget') {
     return (
       <BudgetScreen
+        initialPreferences={hasCompletedOnboarding ? preferences : undefined}
         onComplete={({ totalBudget, currency, name, originCountry }) => {
           const budgetCurrency = (['USD', 'EUR', 'UZS'].includes(currency)
             ? currency
@@ -273,7 +287,8 @@ function MainApp() {
       <VariantsScreen
         onSelectVariant={({ variantId }) => {
           setActivePlanVariant(variantId);
-          navigate('/hotels');
+          completeOnboarding();
+          navigate('/app');
         }}
         onRegenerate={() => {
           void regenerateVariants();
@@ -330,10 +345,31 @@ function MainApp() {
             <ExploreScreen
               onOpenProfile={() => setIsProfileModalOpen(true)}
               focusPlace={focusedPlace}
+              routeStops={activeRouteStops}
             />
           )}
           {activeTab === 'routes' && (
-            <RoutesScreen onOpenProfile={() => setIsProfileModalOpen(true)} />
+            <RoutesScreen
+              onOpenProfile={() => setIsProfileModalOpen(true)}
+              onUpdateTrip={() => navigate('/personalization')}
+              onStartRouteOnMap={(stops) => {
+                const valid = stops.filter(
+                  (s): s is { placeId?: string; name: string; lat: number; lon: number } =>
+                    s.lat != null && s.lon != null
+                );
+                setActiveRouteStops(valid.map((s) => ({ lat: s.lat, lon: s.lon, name: s.name })));
+                const firstStop = valid[0];
+                if (firstStop) {
+                  setFocusedPlace({
+                    place_id: firstStop.placeId || firstStop.name,
+                    name: firstStop.name,
+                    category: 'landmark',
+                    coordinates: { lat: firstStop.lat, lon: firstStop.lon },
+                  } as PlaceSummary);
+                }
+                selectTab('explore');
+              }}
+            />
           )}
           {activeTab === 'prices' && (
             <PricesScreen />
@@ -361,64 +397,23 @@ function MainApp() {
           },
         ]}
       >
-        {/* Tab 1: Explore */}
-        <AnimatedPressable
-          onPress={() => selectTab('explore')}
-          activeScale={0.88}
-          style={styles.navItem}
-        >
-          <View
-            style={[
-              styles.navIconContainer,
-              activeTab === 'explore' && [
-                styles.navIconContainerActive,
-                { backgroundColor: isNight ? '#27272A' : '#F4F4F5' },
-              ],
-            ]}
-          >
-            <ExploreMapIcon
-              size={20}
-              color={activeTab === 'explore' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
-            />
-          </View>
-          <Text
-            style={[
-              styles.navLabel,
-              {
-                color: activeTab === 'explore' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
-                fontWeight: activeTab === 'explore' ? '700' : '500',
-              },
-            ]}
-          >
-            Map
-          </Text>
-        </AnimatedPressable>
-
-        {/* Tab 2: My Plan */}
+        {/* Tab 1: My Plan */}
         <AnimatedPressable
           onPress={() => selectTab('routes')}
           activeScale={0.88}
           style={styles.navItem}
         >
-          <View
-            style={[
-              styles.navIconContainer,
-              activeTab === 'routes' && [
-                styles.navIconContainerActive,
-                { backgroundColor: isNight ? '#27272A' : '#F4F4F5' },
-              ],
-            ]}
-          >
+          <View style={styles.navIconContainer}>
             <CompassIcon
               size={20}
-              color={activeTab === 'routes' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
+              color={activeTab === 'routes' ? '#D4AF37' : colors.onSurfaceVariant}
             />
           </View>
           <Text
             style={[
               styles.navLabel,
               {
-                color: activeTab === 'routes' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
+                color: activeTab === 'routes' ? '#D4AF37' : colors.onSurfaceVariant,
                 fontWeight: activeTab === 'routes' ? '700' : '500',
               },
             ]}
@@ -427,20 +422,47 @@ function MainApp() {
           </Text>
         </AnimatedPressable>
 
+        {/* Tab 2: Map */}
+        <AnimatedPressable
+          onPress={() => selectTab('explore')}
+          activeScale={0.88}
+          style={styles.navItem}
+        >
+          <View style={styles.navIconContainer}>
+            <ExploreMapIcon
+              size={20}
+              color={activeTab === 'explore' ? '#D4AF37' : colors.onSurfaceVariant}
+            />
+          </View>
+          <Text
+            style={[
+              styles.navLabel,
+              {
+                color: activeTab === 'explore' ? '#D4AF37' : colors.onSurfaceVariant,
+                fontWeight: activeTab === 'explore' ? '700' : '500',
+              },
+            ]}
+          >
+            Map
+          </Text>
+        </AnimatedPressable>
+
         {/* Center Mascot Floating Orb */}
-        <View style={styles.centerOrbWrapper}>
+        <View style={[styles.centerOrbWrapper, { alignItems: 'center' }]}>
           <View
             style={[
               styles.centerOrbRing,
               {
+                marginTop: -6,
                 borderColor: colors.border,
                 backgroundColor: isNight ? '#121215' : '#FFFFFF',
               },
             ]}
           >
-            <SafarMascotAvatar
+            <SamoMascotAvatar
               persona={isNight ? 'oy' : 'kun'}
               size={50}
+              headOnly
               emotion="happy"
               outfit="doppi"
               showBubble
@@ -449,6 +471,18 @@ function MainApp() {
               }}
             />
           </View>
+          <Text
+            style={[
+              styles.navLabel,
+              {
+                color: colors.onSurfaceVariant,
+                fontWeight: '600',
+                marginTop: 5,
+              },
+            ]}
+          >
+            Samo AI
+          </Text>
         </View>
 
         {/* Tab 3: Prices */}
@@ -490,25 +524,17 @@ function MainApp() {
           activeScale={0.88}
           style={styles.navItem}
         >
-          <View
-            style={[
-              styles.navIconContainer,
-              activeTab === 'popular' && [
-                styles.navIconContainerActive,
-                { backgroundColor: isNight ? '#27272A' : '#F4F4F5' },
-              ],
-            ]}
-          >
+          <View style={styles.navIconContainer}>
             <LandmarkExploreIcon
               size={20}
-              color={activeTab === 'popular' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
+              color={activeTab === 'popular' ? '#D4AF37' : colors.onSurfaceVariant}
             />
           </View>
           <Text
             style={[
               styles.navLabel,
               {
-                color: activeTab === 'popular' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
+                color: activeTab === 'popular' ? '#D4AF37' : colors.onSurfaceVariant,
                 fontWeight: activeTab === 'popular' ? '700' : '500',
               },
             ]}
@@ -525,46 +551,34 @@ function MainApp() {
         presentationStyle="pageSheet"
         onRequestClose={() => setIsProfileModalOpen(false)}
       >
-        <View style={{ flex: 1, backgroundColor: colors.background }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'flex-end',
-              paddingHorizontal: 16,
-              paddingTop: Platform.OS === 'ios' ? 16 : 24,
-              paddingBottom: 8,
-            }}
-          >
-            <AnimatedPressable
-              onPress={() => setIsProfileModalOpen(false)}
-              activeScale={0.9}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 8,
-                backgroundColor: isNight ? '#27272A' : '#E4E4E7',
-              }}
-            >
-              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textPrimary }}>Done</Text>
-            </AnimatedPressable>
-          </View>
-          <ProfileScreen />
-        </View>
+        <ProfileScreen
+          onDone={() => setIsProfileModalOpen(false)}
+          onRetune={() => {
+            setIsProfileModalOpen(false);
+            navigate('/personalization');
+          }}
+        />
       </Modal>
 
       {/* Voice Assistant Modal Overlay */}
       <Modal
         visible={isVoiceOverlayOpen}
         animationType="slide"
-        presentationStyle="pageSheet"
+        presentationStyle="fullScreen"
         onRequestClose={() => setIsVoiceOverlayOpen(false)}
       >
-        <View style={[styles.modalContainer, { backgroundColor: colors.surfaceContainerLowest }]}>
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
           <Pressable
             onPress={() => setIsVoiceOverlayOpen(false)}
-            style={styles.closeBar}
+            style={{
+              position: 'absolute',
+              top: Platform.OS === 'web' ? 14 : Math.max(insets.top, 16),
+              right: 16,
+              zIndex: 50,
+              padding: 8,
+            }}
           >
-            <View style={[styles.closeBarHandle, { backgroundColor: colors.outlineVariant }]} />
+            <Text style={{ fontSize: 22, fontWeight: '600', color: colors.textPrimary }}>✕</Text>
           </Pressable>
           <VoiceProfilingScreen />
         </View>
@@ -577,27 +591,6 @@ function MainApp() {
     <View style={{ flex: 1 }}>
       {renderRouteContent()}
 
-      {/* Temporary Floating Dev Button for Debugging */}
-      <Pressable
-        onPress={() => {
-          if (route === '/app') {
-            navigate('/language');
-          } else {
-            completeOnboarding();
-            navigate('/app');
-          }
-        }}
-        style={[
-          styles.devFloatingBtn,
-          route === '/app'
-            ? { bottom: 72 + insets.bottom, left: 14 }
-            : { top: Math.max(insets.top, Platform.OS === 'android' ? 24 : 12) + 8, right: 14 },
-        ]}
-      >
-        <Text style={styles.devFloatingBtnText}>
-          {route === '/app' ? '⚡ Dev: Onboarding' : '⚡ Go to /app'}
-        </Text>
-      </Pressable>
     </View>
   );
 }

@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 /**
- * Unified Typography Tokens matching the Safar startup/onboarding aesthetic:
+ * Unified Typography Tokens matching the Samo startup/onboarding aesthetic:
  * - Syne_800ExtraBold / Syne_700Bold for headings, titles, brand names, and primary CTAs
  * - Inter_400Regular / 500 / 600 / 700 for body copy, labels, and metadata
  */

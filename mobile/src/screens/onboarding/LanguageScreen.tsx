@@ -6,12 +6,9 @@ import { FadeTransition } from '../../components/common/FadeTransition';
 
 export const LANGUAGES: (LanguageItem & { chooseTitle: string; continueText: string })[] = [
   { code: 'UZ', name: 'Oʻzbekcha', enName: 'Uzbek', greeting: 'Assalomu alaykum', chooseTitle: 'Tilni tanlang', continueText: 'Davom etish' },
+  { code: 'TR', name: 'Türkçe', enName: 'Turkish', greeting: 'Merhaba', chooseTitle: 'Dil seçin', continueText: 'Devam et' },
   { code: 'EN', name: 'English', enName: 'English', greeting: 'Hello', chooseTitle: 'Select Language', continueText: 'Continue' },
   { code: 'DE', name: 'Deutsch', enName: 'German', greeting: 'Hallo', chooseTitle: 'Sprache wählen', continueText: 'Weiter' },
-  { code: 'FR', name: 'Français', enName: 'French', greeting: 'Bonjour', chooseTitle: 'Choisir la langue', continueText: 'Continuer' },
-  { code: 'ES', name: 'Español', enName: 'Spanish', greeting: 'Hola', chooseTitle: 'Elige tu idioma', continueText: 'Continuar' },
-  { code: 'IT', name: 'Italiano', enName: 'Italian', greeting: 'Ciao', chooseTitle: 'Scegli la lingua', continueText: 'Continua' },
-  { code: 'JA', name: '日本語', enName: 'Japanese', greeting: 'こんにちは', chooseTitle: '言語を選択', continueText: '続ける' },
 ];
 
 interface LanguageScreenProps {

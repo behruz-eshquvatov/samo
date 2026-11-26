@@ -112,7 +112,7 @@ export const LANDMARKS_DATA: Record<string, LandmarkDetail> = {
     partnerPerk: {
       partnerName: 'Chustiy Chaikhana',
       badge: 'PARTNER PERK · 4 MIN WALK',
-      offer: 'Complimentary Kok-Choy (Green Tea) + candied almond platter with your lunch when showing your Safar pass.',
+      offer: 'Complimentary Kok-Choy (Green Tea) + candied almond platter with your lunch when showing your Samo pass.',
       distance: '320 m south over canal bridge',
       actionText: 'View Chaikhana Perk',
     },
@@ -180,7 +180,7 @@ export const LANDMARKS_DATA: Record<string, LandmarkDetail> = {
     partnerPerk: {
       partnerName: 'Chinar Tea Garden',
       badge: 'PARTNER PERK · 2 MIN WALK',
-      offer: '20% discount on saffron-infused Samarkand tea & hot puff pastry somsa for Safar explorers.',
+      offer: '20% discount on saffron-infused Samarkand tea & hot puff pastry somsa for Samo explorers.',
       distance: '180 m northeast on Broadway Alley',
       actionText: 'Claim Tea Discount',
     },
@@ -315,10 +315,10 @@ export const LANDMARKS_DATA: Record<string, LandmarkDetail> = {
     ],
     partnerPerk: {
       partnerName: 'Chustiy Chaikhana',
-      badge: 'SAFAR EXCLUSIVE PARTNER PERK',
-      offer: 'Free pot of Mountain Herbal Kok-Choy + fresh honey chak-chak dessert when presenting your Safar app to the server.',
+      badge: 'SAMO EXCLUSIVE PARTNER PERK',
+      offer: 'Free pot of Mountain Herbal Kok-Choy + fresh honey chak-chak dessert when presenting your Samo app to the server.',
       distance: 'On premise',
-      actionText: 'Show Safar Digital Voucher',
+      actionText: 'Show Samo Digital Voucher',
     },
   },
 

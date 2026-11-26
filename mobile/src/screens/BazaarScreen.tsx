@@ -19,7 +19,7 @@ import {
   BazaarIcon,
   CheckCircleIcon,
 } from '../components/common/SvgIcons';
-import { SafarMascotAvatar } from '../components/mascot/SafarMascotAvatar';
+import { SamoMascotAvatar } from '../components/mascot/SamoMascotAvatar';
 import { AnimatedPressable } from '../components/common/AnimatedPressable';
 
 export const BazaarScreen: React.FC = () => {
@@ -27,17 +27,20 @@ export const BazaarScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const [activeMic, setActiveMic] = useState<'tourist' | 'vendor' | null>(null);
 
-  const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44);
+  const topInset =
+    Platform.OS === 'web'
+      ? 12
+      : Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: topInset + 8 }]}>
       {/* Top Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <SafarMascotAvatar persona={isNight ? 'oy' : 'kun'} size={44} outfit="merchant" emotion="happy" />
+          <SamoMascotAvatar persona={isNight ? 'oy' : 'kun'} size={44} outfit="merchant" emotion="happy" />
           <View>
             <Text style={[styles.headerTitle, { color: colors.onSurface, fontFamily: Typography.display }]}>Bazaar Mode</Text>
-            <Text style={[styles.headerSubtitle, { color: colors.onSurfaceVariant, fontFamily: Typography.body }]}>English ⇄ O'zbekcha • Safar speaks</Text>
+            <Text style={[styles.headerSubtitle, { color: colors.onSurfaceVariant, fontFamily: Typography.body }]}>English ⇄ O'zbekcha • Samo speaks</Text>
           </View>
         </View>
         <View style={[styles.locationPill, { backgroundColor: colors.secondaryContainer, borderColor: colors.border, borderWidth: 1 }]}>
@@ -74,7 +77,7 @@ export const BazaarScreen: React.FC = () => {
             <View style={[styles.langBadge, { backgroundColor: colors.primary }]}>
               <Text style={[styles.langBadgeText, { color: colors.onPrimary, fontFamily: Typography.bodyBold }]}>UZ</Text>
             </View>
-            <Text style={[styles.cardRoleText, { color: colors.primary, fontFamily: Typography.bodyBold }]}>SAFAR SAYS ALOUD</Text>
+            <Text style={[styles.cardRoleText, { color: colors.primary, fontFamily: Typography.bodyBold }]}>SAMO SAYS ALOUD</Text>
             <Pressable style={styles.speakerBtn}>
               <SpeakerIcon size={18} color={colors.primary} />
             </Pressable>

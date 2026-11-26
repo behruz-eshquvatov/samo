@@ -40,7 +40,7 @@ import {
   SparklesIcon,
 } from '../common/SvgIcons';
 import { AnimatedPressable } from '../common/AnimatedPressable';
-import { SafarMascotAvatar } from '../mascot/SafarMascotAvatar';
+import { SamoMascotAvatar } from '../mascot/SamoMascotAvatar';
 import { LiveAudioVisualizerBars } from '../audio/LiveAudioVisualizerBars';
 
 const { width } = Dimensions.get('window');
@@ -473,7 +473,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           <View style={[styles.audioStoryCard, { backgroundColor: isNight ? '#111827' : '#F0F9FF', borderColor: isNight ? '#1E3A5F' : colors.brandSecondary }]}>
             <View style={styles.audioStoryHeader}>
               <View style={styles.samoAvatarHolder}>
-                <SafarMascotAvatar
+                <SamoMascotAvatar
                   persona={isNight ? 'oy' : 'kun'}
                   emotion={isPlayingAudio ? 'listening' : 'guiding'}
                   size={42}

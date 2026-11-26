@@ -164,6 +164,7 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
   } | null>(null);
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
   const [audioProgress, setAudioProgress] = useState(0);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!isAudioPlaying) return;
@@ -212,27 +213,41 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
             </View>
 
             {variantsLoading ? (
-              <View
-                style={{
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 24,
-                  padding: 32,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginVertical: 24,
-                  borderWidth: 1,
-                  borderColor: '#E2E8F0',
-                  gap: 14,
-                }}
-              >
-                <ActivityIndicator size="large" color="#D4AF37" />
-                <Text style={[styles.cardBadge, { fontFamily: syneFont, textAlign: 'center' }]}>
-                  Crafting Your Routes
-                </Text>
-                <Text style={{ fontSize: 14, color: '#64748B', textAlign: 'center', lineHeight: 20 }}>
-                  Matching real landmarks, hotels, and transit in{' '}
-                  {preferences.selectedCities.join(' & ')} to your tastes…
-                </Text>
+              <View style={{ gap: 20, marginTop: 8 }}>
+                {[0, 1].map((idx) => (
+                  <View key={idx} style={styles.card}>
+                    <View style={styles.optionHeaderRow}>
+                      <View style={{ width: 90, height: 18, borderRadius: 6, backgroundColor: '#E2E8F0' }} />
+                      <View style={{ width: 110, height: 22, borderRadius: 999, backgroundColor: '#F1F5F9' }} />
+                    </View>
+                    <View style={{ width: '68%', height: 20, borderRadius: 6, backgroundColor: '#E2E8F0', marginBottom: 6 }} />
+                    <View style={{ width: '88%', height: 14, borderRadius: 6, backgroundColor: '#F1F5F9', marginBottom: 14 }} />
+                    <View style={{ flexDirection: 'row', gap: 12, overflow: 'hidden', marginBottom: 14 }}>
+                      {[0, 1].map((cardIdx) => (
+                        <View
+                          key={cardIdx}
+                          style={{
+                            width: 240,
+                            height: 220,
+                            borderRadius: 18,
+                            backgroundColor: '#F8FAFC',
+                            borderWidth: 1,
+                            borderColor: '#E2E8F0',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <View style={{ width: '100%', height: 115, backgroundColor: '#E2E8F0' }} />
+                          <View style={{ padding: 12, gap: 8 }}>
+                            <View style={{ width: '75%', height: 16, borderRadius: 6, backgroundColor: '#E2E8F0' }} />
+                            <View style={{ width: '92%', height: 12, borderRadius: 6, backgroundColor: '#F1F5F9' }} />
+                            <View style={{ width: '40%', height: 14, borderRadius: 6, backgroundColor: '#E2E8F0', marginTop: 4 }} />
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                    <View style={{ width: '100%', height: 48, borderRadius: 999, backgroundColor: '#E2E8F0' }} />
+                  </View>
+                ))}
               </View>
             ) : (
               <>
@@ -254,7 +269,7 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
                 )}
 
                 <View style={styles.list}>
-                  {variants.map((v) => {
+                  {variants.slice(0, 2).map((v) => {
                     const slides: {
                       id: string;
                       badge: string;
@@ -306,18 +321,6 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
                             <Text style={[styles.cardBadge, { fontFamily: syneFont }]}>
                               OPTION {v.id}
                             </Text>
-                            <View
-                              style={{
-                                backgroundColor: '#FEF3C7',
-                                paddingHorizontal: 8,
-                                paddingVertical: 3,
-                                borderRadius: 999,
-                              }}
-                            >
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#92400E' }}>
-                                {v.matchScore}% match
-                              </Text>
-                            </View>
                           </View>
                           <View style={styles.metaBadge}>
                             <Text style={styles.metaText}>
@@ -360,9 +363,18 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
                             <View key={slide.id} style={styles.dayCard}>
                               <View style={styles.dayImageWrap}>
                                 <Image
-                                  source={slide.image}
+                                  source={
+                                    failedImages[slide.id] && slide.day
+                                      ? getCityImage(slide.day.city, slide.day.dayNumber - 1)
+                                      : slide.image
+                                  }
                                   style={styles.dayImage}
                                   resizeMode="cover"
+                                  onError={() =>
+                                    setFailedImages((prev) =>
+                                      prev[slide.id] ? prev : { ...prev, [slide.id]: true }
+                                    )
+                                  }
                                 />
                                 <View style={styles.dayBadge}>
                                   <Text style={[styles.dayBadgeText, { fontFamily: interFont }]}>

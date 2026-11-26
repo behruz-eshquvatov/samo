@@ -45,7 +45,7 @@ import {
   LockIcon,
   StopSquareIcon,
 } from '../components/common/SvgIcons';
-import { SafarMascotAvatar } from '../components/mascot/SafarMascotAvatar';
+import { SamoMascotAvatar } from '../components/mascot/SamoMascotAvatar';
 import { AnimatedPressable } from '../components/common/AnimatedPressable';
 import { FadeTransition } from '../components/common/FadeTransition';
 import { YourRoutesPlanningView } from '../components/routes/YourRoutesPlanningView';
@@ -54,15 +54,12 @@ import { CylinderLanguagePicker, LanguageItem } from '../components/common/Cylin
 
 const { width } = Dimensions.get('window');
 
-// 7 Languages (no Russian), each with localized title & continue label
+// 4 Languages (Uzbek, Turkish, English, German), each with localized title & continue label
 const LANGUAGES: (LanguageItem & { chooseTitle: string; continueText: string })[] = [
   { code: 'UZ', name: 'Oʻzbekcha', enName: 'Uzbek', greeting: 'Assalomu alaykum', chooseTitle: 'Tilni tanlang', continueText: 'Davom etish' },
+  { code: 'TR', name: 'Türkçe', enName: 'Turkish', greeting: 'Merhaba', chooseTitle: 'Dil seçin', continueText: 'Devam et' },
   { code: 'EN', name: 'English', enName: 'English', greeting: 'Hello', chooseTitle: 'Select Language', continueText: 'Continue' },
   { code: 'DE', name: 'Deutsch', enName: 'German', greeting: 'Hallo', chooseTitle: 'Sprache wählen', continueText: 'Weiter' },
-  { code: 'FR', name: 'Français', enName: 'French', greeting: 'Bonjour', chooseTitle: 'Choisir la langue', continueText: 'Continuer' },
-  { code: 'ES', name: 'Español', enName: 'Spanish', greeting: 'Hola', chooseTitle: 'Elige tu idioma', continueText: 'Continuar' },
-  { code: 'IT', name: 'Italiano', enName: 'Italian', greeting: 'Ciao', chooseTitle: 'Scegli la lingua', continueText: 'Continua' },
-  { code: 'JA', name: '日本語', enName: 'Japanese', greeting: 'こんにちは', chooseTitle: '言語を選択', continueText: '続ける' },
 ];
 
 const CITIES = ['Tashkent', 'Samarkand', 'Bukhara', 'Khiva'];
@@ -387,7 +384,7 @@ export const OnboardingScreen: React.FC = () => {
         monuments: ['Hazrati Imam Complex', 'Chorsu Artisan Domes', 'Kukeldash Madrasah'],
         partnerStop: {
           name: 'Chustiy Chaikhana (B2B Partner)',
-          perk: 'Free ceremonial green tea & 15% off festive wedding plov with Safar code',
+          perk: 'Free ceremonial green tea & 15% off festive wedding plov with Samo code',
           distanceAway: '200m from Chorsu Dome 3',
         },
       },
@@ -427,7 +424,7 @@ export const OnboardingScreen: React.FC = () => {
         monuments: ['Po-i-Kalyan Complex', 'Toqi Zargaron Jeweler Dome', 'Ark Fortress'],
         partnerStop: {
           name: 'Silk Road Tea House',
-          perk: 'Complimentary cardamom tea & saffron halva with Safar badge',
+          perk: 'Complimentary cardamom tea & saffron halva with Samo badge',
           distanceAway: 'Inside Trading Dome 2',
         },
       },
@@ -1072,7 +1069,7 @@ export const OnboardingScreen: React.FC = () => {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.stageHeading}>Tune Your Travel Taste</Text>
                     <Text style={styles.stageSub}>
-                      Tell Safar your style, and I will tailor a personalized Silk Road journey with zero generic tourist traps.
+                      Tell Samo your style, and I will tailor a personalized Silk Road journey with zero generic tourist traps.
                     </Text>
                   </View>
                 </View>

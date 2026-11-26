@@ -432,7 +432,11 @@ export class SamoApi {
     try {
       const res = await fetch(`${BASE_URL}/api/v1/places/${encodeURIComponent(placeId)}/photos`);
       if (!res.ok) return [];
-      return await res.json();
+      const items: PlacePhoto[] = await res.json();
+      return items.map((p) => ({
+        ...p,
+        url: p.url && !p.url.startsWith('http') ? `${BASE_URL}${p.url}` : p.url,
+      }));
     } catch (err) {
       return [];
     }

@@ -1,8 +1,25 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { Colors } from '../theme/colors';
+import { readLocalValue, writeLocalValue } from '../services/localStorage';
 
 export type ThemeMode = 'day' | 'night';
+
+const THEME_KEY = 'samo_theme_v1';
+
+function loadThemeSettings(): { autoThemeByTime: boolean; mode: ThemeMode } {
+  const deviceMode = getThemeForDeviceTime();
+  try {
+    const raw = readLocalValue(THEME_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    if (saved?.autoThemeByTime === false && (saved.mode === 'day' || saved.mode === 'night')) {
+      return { autoThemeByTime: false, mode: saved.mode };
+    }
+  } catch {
+    // Fall back to the device clock when saved settings cannot be read.
+  }
+  return { autoThemeByTime: true, mode: deviceMode };
+}
 
 export function getThemeForDeviceTime(date: Date = new Date()): ThemeMode {
   const hour = date.getHours();
@@ -33,8 +50,13 @@ const ThemeContext = createContext<ThemeContextType>({
 });
 
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [autoThemeByTime, setAutoThemeByTimeState] = useState<boolean>(true);
-  const [mode, setMode] = useState<ThemeMode>(() => getThemeForDeviceTime());
+  const [initialSettings] = useState(loadThemeSettings);
+  const [autoThemeByTime, setAutoThemeByTimeState] = useState(initialSettings.autoThemeByTime);
+  const [mode, setMode] = useState<ThemeMode>(initialSettings.mode);
+
+  useEffect(() => {
+    writeLocalValue(THEME_KEY, JSON.stringify({ autoThemeByTime, mode }));
+  }, [autoThemeByTime, mode]);
 
   useEffect(() => {
     if (!autoThemeByTime) return;

@@ -1,5 +1,33 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { generatePersonalizedVariants } from '../services/tripPlanner';
+import { readLocalValue, writeLocalValue } from '../services/localStorage';
+
+const DEVICE_ID_KEY = 'samo_device_id';
+const TRIP_STATE_KEY = 'samo_trip_state_v1';
+
+function getOrCreateDeviceId(): string {
+  const existing = readLocalValue(DEVICE_ID_KEY);
+  if (existing) return existing;
+  const created = `dev_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
+  writeLocalValue(DEVICE_ID_KEY, created);
+  return created;
+}
+
+interface PersistedTripState {
+  preferences?: UserPreferences;
+  hasCompletedOnboarding?: boolean;
+  activePlanVariant?: 'A' | 'B' | 'C';
+  variants?: TripPlanVariant[];
+}
+
+function loadSavedState(): PersistedTripState {
+  try {
+    const raw = readLocalValue(TRIP_STATE_KEY);
+    return raw ? JSON.parse(raw) ?? {} : {};
+  } catch {
+    return {};
+  }
+}
 
 export type BudgetCurrency = 'USD' | 'EUR' | 'UZS';
 
@@ -71,6 +99,7 @@ export interface TripPlanVariant {
 export interface UserPreferences {
   language: string;
   userName?: string;
+  offlineAudioEnabled?: boolean;
   originCountry: string;
   durationDays: number;
   selectedCities: string[];
@@ -86,6 +115,7 @@ export interface UserPreferences {
 }
 
 interface TripPlanContextType {
+  deviceId: string;
   preferences: UserPreferences;
   hasCompletedOnboarding: boolean;
   activePlanVariant: 'A' | 'B' | 'C';
@@ -102,16 +132,17 @@ interface TripPlanContextType {
 
 const DEFAULT_PREFERENCES: UserPreferences = {
   language: 'English',
+  userName: `Tourist${Math.floor(1000 + Math.random() * 9000)}`,
   originCountry: 'Germany',
   durationDays: 5,
-  selectedCities: ['Tashkent', 'Samarkand'],
+  selectedCities: [],
   budgetLevel: 'balanced',
   totalBudget: 600,
   budgetCurrency: 'USD',
   budgetUsd: 600,
-  selectedCategories: ['historical', 'silk_road', 'food', 'bazaars'],
-  selectedPlaceTypes: ['madrasahs', 'parks'],
-  selectedTastes: ['historical', 'silk_road', 'food', 'bazaars', 'madrasahs', 'parks'],
+  selectedCategories: [],
+  selectedPlaceTypes: [],
+  selectedTastes: [],
   skipMuseums: true,
   transcriptVoicePrompt:
     "I'm from Germany, staying 5 days in Tashkent and Samarkand. I brought around $600. I love historic architecture and street food, but I really don't like boring museums…",
@@ -214,6 +245,7 @@ export const FALLBACK_VARIANTS: TripPlanVariant[] = [
 ];
 
 const TripPlanContext = createContext<TripPlanContextType>({
+  deviceId: '',
   preferences: DEFAULT_PREFERENCES,
   hasCompletedOnboarding: false,
   activePlanVariant: 'A',
@@ -229,12 +261,31 @@ const TripPlanContext = createContext<TripPlanContextType>({
 });
 
 export const TripPlanProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
-  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(false);
-  const [activePlanVariant, setActivePlanVariant] = useState<'A' | 'B' | 'C'>('A');
-  const [variants, setVariants] = useState<TripPlanVariant[]>(FALLBACK_VARIANTS);
+  const [deviceId] = useState<string>(() => getOrCreateDeviceId());
+  const [savedInitial] = useState<PersistedTripState>(() => loadSavedState());
+  const [preferences, setPreferences] = useState<UserPreferences>(
+    () => ({ ...DEFAULT_PREFERENCES, ...savedInitial.preferences })
+  );
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(
+    () => savedInitial.hasCompletedOnboarding ?? false
+  );
+  const [activePlanVariant, setActivePlanVariant] = useState<'A' | 'B' | 'C'>(
+    () => savedInitial.activePlanVariant ?? 'A'
+  );
+  const [variants, setVariants] = useState<TripPlanVariant[]>(
+    () => (savedInitial.variants && savedInitial.variants.length > 0 ? savedInitial.variants : FALLBACK_VARIANTS)
+  );
   const [variantsLoading, setVariantsLoading] = useState<boolean>(false);
   const [variantsError, setVariantsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    writeLocalValue(TRIP_STATE_KEY, JSON.stringify({
+      preferences,
+      hasCompletedOnboarding,
+      activePlanVariant,
+      variants,
+    }));
+  }, [preferences, hasCompletedOnboarding, activePlanVariant, variants]);
 
   const updatePreferences = useCallback((partial: Partial<UserPreferences>) => {
     setPreferences((prev) => ({ ...prev, ...partial }));
@@ -286,6 +337,7 @@ export const TripPlanProvider: React.FC<{ children: ReactNode }> = ({ children }
   return (
     <TripPlanContext.Provider
       value={{
+        deviceId,
         preferences,
         hasCompletedOnboarding,
         activePlanVariant,

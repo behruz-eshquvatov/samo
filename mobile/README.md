@@ -1,4 +1,4 @@
-# 🧭 Safar — Silk Road Mobile Travel Companion & AI Voice Guide
+# 🧭 Samo — Silk Road Mobile Travel Companion & AI Voice Guide
 
 An AI-native mobile travel companion for exploring the historic Silk Road across Uzbekistan (Tashkent, Samarkand, Bukhara, Khiva). Featuring interactive voice storytelling with **Samo**, tailored multi-day itinerary generation, landmark discovery, and the real-time **Bazaar Mode** speech translator.
 
@@ -60,7 +60,7 @@ npx expo start -c
 ## 📱 App Highlights & Architecture
 
 ### 1. Interactive Onboarding & AI Agent Setup
-- **Language Setup**: 8 language options (Uzbek, English, Russian, Turkish, German, French, Spanish, Chinese) with 1.6× Samo mascot.
+- **Language Setup**: 4 language options (Uzbek, Turkish, English, German) with 1.6× Samo mascot.
 - **Unified Permissions**: All system permissions (Microphone, Location, Notifications) consolidated into a single card with real-time OS permission requests and dynamic state handling.
 - **Dynamic Circular Voice Visualizer**: 60 FPS multi-layer procedural waveform powered by real mic levels with zero-allocation buffers.
 - **Wake-Word Activation**: Offline-ready `"Samo"` wake-word onboarding with 2× enlarged animated mascot.
@@ -88,7 +88,7 @@ npx expo start -c
 ## 📁 Repository Structure
 
 ```
-safar/
+samo/
 ├── mobile/                        # React Native / Expo application
 │   ├── app.json                   # Expo application config
 │   ├── package.json               # Scripts and dependencies
@@ -103,7 +103,7 @@ safar/
 │   │   │   ├── audio/             # CircularShaderVoiceVisualizer, LiveAudioBars
 │   │   │   ├── common/            # AnimatedPressable, FadeTransition, SvgIcons
 │   │   │   ├── landmarks/         # LocationDetailsModal
-│   │   │   ├── mascot/            # SafarMascotAvatar
+│   │   │   ├── mascot/            # SamoMascotAvatar
 │   │   │   └── routes/            # YourRoutesPlanningView
 │   │   ├── context/               # React Context Providers
 │   │   │   ├── ThemeContext.tsx   # Light/dark & Kun/Oy theme provider

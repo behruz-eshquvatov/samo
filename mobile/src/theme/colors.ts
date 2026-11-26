@@ -1,5 +1,5 @@
 /**
- * Safar Design System — shadcn/ui Inspired Aesthetic
+ * Samo Design System — shadcn/ui Inspired Aesthetic
  * Precision-crafted Zinc & Slate palette with authentic Silk Road accents.
  * Clean 1px borders, subtle surface elevations, tabular typography, and pristine contrast.
  */
