@@ -8,6 +8,7 @@ import {
   Dimensions,
   Platform,
   StatusBar,
+  Animated,
   Image,
   ActivityIndicator,
 } from 'react-native';
@@ -273,12 +274,54 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
     );
   };
 
+  const [rendered, setRendered] = useState(visible);
+  const modalAnim = useState(() => new Animated.Value(visible ? 1 : 0))[0];
+
+  useEffect(() => {
+    if (visible) {
+      setRendered(true);
+      modalAnim.setValue(0);
+      Animated.spring(modalAnim, {
+        toValue: 1,
+        useNativeDriver: false,
+        tension: 65,
+        friction: 10,
+      }).start();
+    } else if (rendered) {
+      Animated.timing(modalAnim, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: false,
+      }).start(({ finished }) => {
+        if (finished) setRendered(false);
+      });
+    }
+  }, [visible, rendered, modalAnim]);
+
+  if (!rendered) return null;
+
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent={false}
-      onRequestClose={onClose}
+    <Animated.View
+      style={[
+        styles.modalOverlay,
+        {
+          opacity: modalAnim,
+          transform: [
+            {
+              translateY: modalAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [28, 0],
+              }),
+            },
+            {
+              scale: modalAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.97, 1],
+              }),
+            },
+          ],
+        },
+      ]}
     >
       <View style={[styles.root, { backgroundColor: colors.background, paddingTop: topInset }]}>
         <StatusBar barStyle={isNight ? 'light-content' : 'dark-content'} />
@@ -677,11 +720,20 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           </AnimatedPressable>
         </View>
       </View>
-    </Modal>
+    </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
+  modalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 500,
+    elevation: 10,
+  },
   root: { flex: 1 },
   topNavBar: {
     height: 58,

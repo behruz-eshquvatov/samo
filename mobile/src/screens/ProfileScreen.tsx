@@ -39,7 +39,7 @@ export const ProfileScreen: React.FC = () => {
   const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: topInset + 8 }]}>
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: 8 }]}>
       <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
         {/* Profile Header */}
         <View style={[styles.profileCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>

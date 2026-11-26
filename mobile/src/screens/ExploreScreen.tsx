@@ -8,6 +8,7 @@ import {
   Dimensions,
   Platform,
   StatusBar,
+  Animated,
   ActivityIndicator,
   Linking,
   ImageBackground,
@@ -63,11 +64,17 @@ const CITY_COORDINATES: Record<string, { lat: number; lon: number }> = {
 
 interface ExploreScreenProps {
   onOpenProfile?: () => void;
+  focusPlace?: PlaceSummary | null;
 }
 
-export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile }) => {
+export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, focusPlace }) => {
   const { isNight, colors, toggleTheme } = useTheme();
   const { preferences } = useTripPlan();
+  useEffect(() => {
+    if (focusPlace) {
+      setSelectedLandmarkId(focusPlace.place_id);
+    }
+  }, [focusPlace]);
   const apiLang = resolveBackendLanguage(preferences.language);
   const mapLang = resolveMapLanguage(preferences.language);
   const insets = useSafeAreaInsets();
@@ -386,6 +393,19 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile }) =
 
   const [isCityMenuOpen, setIsCityMenuOpen] = useState(false);
   const [isPlacesMenuOpen, setIsPlacesMenuOpen] = useState(false);
+  const placesFilterAnim = useState(() => new Animated.Value(0))[0];
+
+  useEffect(() => {
+    if (isPlacesMenuOpen) {
+      placesFilterAnim.setValue(0);
+      Animated.spring(placesFilterAnim, {
+        toValue: 1,
+        useNativeDriver: false,
+        tension: 65,
+        friction: 9,
+      }).start();
+    }
+  }, [isPlacesMenuOpen, placesFilterAnim]);
 
   const CITY_IMAGES: Record<string, string> = {
     tashkent: 'https://images.unsplash.com/photo-1622547748225-3fc4abd2cca0?w=600&q=80',
@@ -476,6 +496,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile }) =
           <View
             style={[
               styles.topCard,
+              { paddingTop: topOffset },
               {
                 backgroundColor: isNight ? '#121215' : '#FFFFFF',
                 borderColor: colors.border,
@@ -626,7 +647,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile }) =
 
         {/* Filter Category Dropdown Menu */}
         {isPlacesMenuOpen && (
-          <View
+          <Animated.View
             style={{
               position: 'absolute',
               top: '100%',
@@ -637,6 +658,21 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile }) =
               borderColor: colors.border,
               borderWidth: 1,
               paddingVertical: 12,
+              opacity: placesFilterAnim,
+              transform: [
+                {
+                  translateY: placesFilterAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [-12, 0],
+                  }),
+                },
+                {
+                  scale: placesFilterAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.96, 1],
+                  }),
+                },
+              ],
             }}
           >
             <View
@@ -697,8 +733,12 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile }) =
                     >
                       <View
                         style={{
-                          ...StyleSheet.absoluteFillObject,
-                          backgroundColor: isSelected ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.52)',
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          backgroundColor: isSelected ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.60)',
                         }}
                       />
                       <Text
@@ -719,7 +759,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile }) =
                 );
               })}
             </View>
-          </View>
+          </Animated.View>
         )}
         </View>
 
@@ -1050,7 +1090,7 @@ const styles = StyleSheet.create({
   },
   locateMeBtn: {
     position: 'absolute',
-    left: 10,
+    right: 10,
     width: 36,
     height: 36,
     borderRadius: 10,

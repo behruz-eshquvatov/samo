@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, Pressable, Text, Modal, ActivityIndicator, Platform } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
@@ -33,15 +32,20 @@ import { VariantsScreen } from './screens/onboarding/VariantsScreen';
 import { HotelsScreen } from './screens/onboarding/HotelsScreen';
 import { ExploreScreen } from './screens/ExploreScreen';
 import { RoutesScreen } from './screens/RoutesScreen';
+import { PricesScreen } from './screens/PricesScreen';
+import { PopularExploreScreen } from './screens/PopularExploreScreen';
 import { BazaarScreen } from './screens/BazaarScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { VoiceProfilingScreen } from './screens/VoiceProfilingScreen';
 import {
   ExploreMapIcon,
   CompassIcon,
+  AveragePriceIcon,
+  LandmarkExploreIcon,
   BazaarIcon,
   ProfileIcon,
 } from './components/common/SvgIcons';
+import { PlaceSummary } from './api/samoApi';
 import { SafarMascotAvatar } from './components/mascot/SafarMascotAvatar';
 import { AnimatedPressable } from './components/common/AnimatedPressable';
 import { FadeTransition } from './components/common/FadeTransition';
@@ -68,7 +72,8 @@ function MainApp() {
   const [locationAllowed, setLocationAllowed] = useState(false);
   const [notificationsAllowed, setNotificationsAllowed] = useState(false);
   const [wokenByVoice, setWokenByVoice] = useState(false);
-  const [activeTab, setActiveTab] = useState<'explore' | 'routes' | 'hotels'>('explore');
+  const [activeTab, setActiveTab] = useState<'explore' | 'routes' | 'prices' | 'popular'>('explore');
+  const [focusedPlace, setFocusedPlace] = useState<PlaceSummary | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
 
@@ -206,7 +211,7 @@ function MainApp() {
       <VariantsScreen
         onSelectVariant={({ variantId }) => {
           setActivePlanVariant(variantId);
-          navigate('/app');
+          navigate('/hotels');
         }}
         onRegenerate={() => navigate('/personalization')}
       />
@@ -254,15 +259,28 @@ function MainApp() {
       <StatusBar style={isNight ? 'light' : 'dark'} />
 
       {/* Screen Container with Smooth Cross-Fade Transition */}
-      <View style={[styles.screenContainer, { marginBottom: 64 + insets.bottom }]}>
+      <View style={styles.screenContainer}>
         <FadeTransition transitionKey={activeTab} style={styles.screenFadeWrapper}>
           {activeTab === 'explore' && (
-            <ExploreScreen onOpenProfile={() => setIsProfileModalOpen(true)} />
+            <ExploreScreen
+              onOpenProfile={() => setIsProfileModalOpen(true)}
+              focusPlace={focusedPlace}
+            />
           )}
           {activeTab === 'routes' && (
             <RoutesScreen onOpenProfile={() => setIsProfileModalOpen(true)} />
           )}
-          {activeTab === 'hotels' && <HotelsScreen />}
+          {activeTab === 'prices' && (
+            <PricesScreen />
+          )}
+          {activeTab === 'popular' && (
+            <PopularExploreScreen
+              onGoToLocation={(place) => {
+                setFocusedPlace(place);
+                setActiveTab('explore');
+              }}
+            />
+          )}
         </FadeTransition>
       </View>
 
@@ -307,11 +325,11 @@ function MainApp() {
               },
             ]}
           >
-            Explore
+            Map
           </Text>
         </AnimatedPressable>
 
-        {/* Tab 2: My Route */}
+        {/* Tab 2: My Plan */}
         <AnimatedPressable
           onPress={() => setActiveTab('routes')}
           activeScale={0.88}
@@ -340,7 +358,7 @@ function MainApp() {
               },
             ]}
           >
-            My Route
+            My Plan
           </Text>
         </AnimatedPressable>
 
@@ -368,41 +386,69 @@ function MainApp() {
           </View>
         </View>
 
-        {/* Tab 3: Hotels */}
+        {/* Tab 3: Prices */}
         <AnimatedPressable
-          onPress={() => setActiveTab('hotels')}
+          onPress={() => setActiveTab('prices')}
           activeScale={0.88}
           style={styles.navItem}
         >
           <View
             style={[
               styles.navIconContainer,
-              activeTab === 'hotels' && [
+              activeTab === 'prices' && [
                 styles.navIconContainerActive,
                 { backgroundColor: isNight ? '#27272A' : '#F4F4F5' },
               ],
             ]}
           >
-            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M3 7v11m0-4h18m0 4v-8a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2m4-1a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
-                stroke={activeTab === 'hotels' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
+            <AveragePriceIcon
+              size={20}
+              color={activeTab === 'prices' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
+            />
           </View>
           <Text
             style={[
               styles.navLabel,
               {
-                color: activeTab === 'hotels' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
-                fontWeight: activeTab === 'hotels' ? '700' : '500',
+                color: activeTab === 'prices' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
+                fontWeight: activeTab === 'prices' ? '700' : '500',
               },
             ]}
           >
-            Hotels
+            Prices
+          </Text>
+        </AnimatedPressable>
+
+        {/* Tab 4: Explore */}
+        <AnimatedPressable
+          onPress={() => setActiveTab('popular')}
+          activeScale={0.88}
+          style={styles.navItem}
+        >
+          <View
+            style={[
+              styles.navIconContainer,
+              activeTab === 'popular' && [
+                styles.navIconContainerActive,
+                { backgroundColor: isNight ? '#27272A' : '#F4F4F5' },
+              ],
+            ]}
+          >
+            <LandmarkExploreIcon
+              size={20}
+              color={activeTab === 'popular' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
+            />
+          </View>
+          <Text
+            style={[
+              styles.navLabel,
+              {
+                color: activeTab === 'popular' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
+                fontWeight: activeTab === 'popular' ? '700' : '500',
+              },
+            ]}
+          >
+            Explore
           </Text>
         </AnimatedPressable>
       </View>
@@ -563,23 +609,18 @@ const styles = StyleSheet.create({
   },
   screenContainer: {
     flex: 1,
-    marginBottom: 72,
   },
   screenFadeWrapper: {
     flex: 1,
   },
   bottomNav: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     borderTopWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
     paddingHorizontal: 8,
     zIndex: 100,
-    elevation: 3,
+    elevation: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -1 },
     shadowOpacity: 0.04,

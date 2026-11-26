@@ -124,7 +124,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile }) => 
         {/* Header */}
         <View style={styles.header}>
           <View>
-            <Text style={[styles.screenTitle, { color: colors.onSurface }]}>My Route</Text>
+            <Text style={[styles.screenTitle, { color: colors.onSurface }]}>My Plan</Text>
             <Text style={[styles.screenSubtitle, { color: colors.onSurfaceVariant }]}>Day-by-day itinerary</Text>
           </View>
           {onOpenProfile && (
