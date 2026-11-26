@@ -206,7 +206,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
     `;
   }, [displayCoords.lat, displayCoords.lon, isNight]);
 
-  if (!visible || !landmarkId) return null;
+
 
   const handleToggleStoryAudio = async () => {
     if (isPlayingAudio) {
@@ -298,7 +298,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
     }
   }, [visible, rendered, modalAnim]);
 
-  if (!rendered) return null;
+  if (!rendered || !landmarkId) return null;
 
   return (
     <Animated.View

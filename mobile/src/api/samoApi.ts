@@ -205,6 +205,56 @@ export class SamoApi {
   /**
    * Browse places filtered by destination and/or category
    */
+  private static readonly STAY_DESTINATION_IDS = [
+    '11111111-1111-4111-8111-111111111111',
+    '22222222-2222-4222-8222-222222222222',
+    '33333333-3333-4333-8333-333333333333',
+    '44444444-4444-4444-8444-444444444444',
+  ];
+
+  static async getStays(params?: { destination_id?: string; limit?: number }): Promise<PlaceSummary[]> {
+    try {
+      const token = await this.getGuestToken();
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const destIds = params?.destination_id
+        ? [params.destination_id]
+        : this.STAY_DESTINATION_IDS;
+      const limit = params?.limit ?? 100;
+
+      const responses = await Promise.all(
+        destIds.map(async (destId) => {
+          const res = await fetch(
+            `${BASE_URL}/api/v1/stays?destination_id=${destId}&limit=${limit}`,
+            { headers }
+          );
+          if (!res.ok) return [];
+          const data = await res.json();
+          return data.items || data || [];
+        })
+      );
+
+      return responses.flat().map((s: any) => ({
+        place_id: s.stay_id || s.place_id || s.id,
+        name: s.name || s.title || 'Accommodation',
+        category: 'accommodation',
+        rating: s.rating ?? null,
+        reviews_count: s.review_count ?? s.reviews_count ?? 0,
+        image_url: s.image_url || s.photo_url || s.photos?.[0]?.url || '',
+        short_description: s.address || s.short_description || s.description || '',
+        lat: s.coordinates?.lat ?? s.lat ?? s.latitude ?? null,
+        lon: s.coordinates?.lon ?? s.coordinates?.lng ?? s.lon ?? s.lng ?? s.longitude ?? null,
+      }));
+    } catch (err) {
+      console.warn('[SamoApi] Failed to fetch stays:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Browse places filtered by destination and/or category
+   */
   static async getPlaces(params?: {
     destination_id?: string;
     category?: string;

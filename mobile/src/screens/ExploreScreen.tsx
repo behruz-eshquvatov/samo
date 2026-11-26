@@ -47,13 +47,14 @@ import { NavigableMapView } from '../components/map/NavigableMapView';
 const { width } = Dimensions.get('window');
 
 // Frontend category mapping to Samo Backend place categories
-type FilterCategory = 'All' | 'See' | 'Eat' | 'Shop';
+type FilterCategory = 'All' | 'See' | 'Eat' | 'Shop' | 'Accommodation';
 
 const CATEGORY_MAP: Record<FilterCategory, string | undefined> = {
   All: undefined,
   See: 'landmark',
   Eat: 'restaurant',
   Shop: 'market',
+  Accommodation: 'accommodation',
 };
 
 // Default coordinates for cities in Uzbekistan
@@ -199,11 +200,26 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
       try {
         setIsLoading(true);
         const backendCat = CATEGORY_MAP[activeCategory];
-        const res = await SamoApi.getPlaces({
-          destination_id: selectedDestination ? selectedDestination.id : undefined,
-          category: backendCat,
-          language: apiLang,
-        });
+        let res: PlaceSummary[] = [];
+        if (activeCategory === 'Accommodation') {
+          res = await SamoApi.getStays({
+            destination_id: selectedDestination ? selectedDestination.id : undefined,
+            limit: 100,
+          });
+        } else {
+          res = await SamoApi.getPlaces({
+            destination_id: selectedDestination ? selectedDestination.id : undefined,
+            category: backendCat,
+            language: apiLang,
+          });
+          if (activeCategory === 'All') {
+            const stays = await SamoApi.getStays({
+              destination_id: selectedDestination ? selectedDestination.id : undefined,
+              limit: 30,
+            });
+            res = [...res, ...stays.filter((s) => s.lat != null && s.lon != null)];
+          }
+        }
         if (isMounted) {
           setPlaces(res);
         }
@@ -588,15 +604,15 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
               }}
             >
               {(destinations.length > 0
-                ? destinations.map((d) => ({
-                    slug: d.slug,
-                    label: d.names?.[apiLang] || d.names?.en || d.slug,
-                  }))
+                ? destinations
+                    .filter((d) => d.slug !== 'khiva' && d.slug !== 'bukhara')
+                    .map((d) => ({
+                      slug: d.slug,
+                      label: d.names?.[apiLang] || d.names?.en || d.slug,
+                    }))
                 : [
                     { slug: 'tashkent', label: 'Tashkent' },
                     { slug: 'samarkand', label: 'Samarkand' },
-                    { slug: 'bukhara', label: 'Bukhara' },
-                    { slug: 'khiva', label: 'Khiva' },
                   ]
               ).map((city) => {
                 const isSelected = (selectedDestination?.slug || 'tashkent') === city.slug;
@@ -704,7 +720,12 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
                   {
                     key: 'Shop',
                     label: 'Bazaars & Shop',
-                    image: 'https://images.unsplash.com/photo-1600100397608-f010e423b971?w=600&q=80',
+                    image: 'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?w=600&q=80',
+                  },
+                  {
+                    key: 'Accommodation',
+                    label: 'Accommodations',
+                    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600&q=80',
                   },
                 ] as const
               ).map((cat) => {

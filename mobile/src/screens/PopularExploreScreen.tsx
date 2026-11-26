@@ -23,6 +23,7 @@ const CATEGORY_IMAGES: Record<string, string> = {
   museum: 'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?w=600&q=80',
   religious_site: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=600&q=80',
   restaurant: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=600&q=80',
+  accommodation: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600&q=80',
 };
 
 interface PopularExploreScreenProps {
@@ -66,10 +67,21 @@ export function PopularExploreScreen({ onGoToLocation }: PopularExploreScreenPro
     let mounted = true;
     (async () => {
       setLoading(true);
-      const items = await SamoApi.getPlaces({
-        category: selectedCategory === 'all' ? undefined : selectedCategory,
-        limit: 30,
-      });
+      let items: PlaceSummary[] = [];
+      if (selectedCategory === 'accommodation') {
+        items = await SamoApi.getStays({ limit: 30 });
+      } else if (selectedCategory === 'all') {
+        const [placesItems, staysItems] = await Promise.all([
+          SamoApi.getPlaces({ limit: 30 }),
+          SamoApi.getStays({ limit: 15 }),
+        ]);
+        items = [...placesItems, ...staysItems];
+      } else {
+        items = await SamoApi.getPlaces({
+          category: selectedCategory,
+          limit: 30,
+        });
+      }
       if (!mounted) return;
       const sorted = [...items].sort((a, b) => {
         const ratingDiff = (b.rating ?? 0) - (a.rating ?? 0);
@@ -145,6 +157,7 @@ export function PopularExploreScreen({ onGoToLocation }: PopularExploreScreenPro
           {[
             { code: 'all', label: 'All' },
             ...categories.map((cat) => ({ code: cat.code, label: cat.names.en || cat.code })),
+            { code: 'accommodation', label: 'Accommodations' },
           ].map((cat) => {
             const active = selectedCategory === cat.code;
             const imgUri = CATEGORY_IMAGES[cat.code] || CATEGORY_IMAGES.all;
