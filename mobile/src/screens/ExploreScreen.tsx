@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ChevronRightIcon } from '../components/common/SvgIcons';
+import { ChevronRightIcon, ProfileIcon } from '../components/common/SvgIcons';
 import Svg, { Path, Circle } from 'react-native-svg';
 import {
   View,
@@ -61,7 +61,11 @@ const CITY_COORDINATES: Record<string, { lat: number; lon: number }> = {
   samarkand: { lat: 39.655, lon: 66.97557 },
 };
 
-export const ExploreScreen: React.FC = () => {
+interface ExploreScreenProps {
+  onOpenProfile?: () => void;
+}
+
+export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile }) => {
   const { isNight, colors, toggleTheme } = useTheme();
   const { preferences } = useTripPlan();
   const apiLang = resolveBackendLanguage(preferences.language);
@@ -497,28 +501,45 @@ export const ExploreScreen: React.FC = () => {
             </View>
           </AnimatedPressable>
 
-          <AnimatedPressable
-            onPress={() => {
-              setIsCityMenuOpen(false);
-              setIsPlacesMenuOpen((prev) => !prev);
-            }}
-            activeScale={0.95}
-            style={{
-              padding: 6,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M3 6h18M7 12h10M10 18h4"
-                stroke={colors.onSurface}
-                strokeWidth={2.2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-          </AnimatedPressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <AnimatedPressable
+              onPress={() => {
+                setIsCityMenuOpen(false);
+                setIsPlacesMenuOpen((prev) => !prev);
+              }}
+              activeScale={0.95}
+              style={{
+                padding: 6,
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z"
+                  fill={colors.onSurface}
+                />
+              </Svg>
+            </AnimatedPressable>
+
+            {onOpenProfile && (
+              <AnimatedPressable
+                onPress={onOpenProfile}
+                activeScale={0.92}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  backgroundColor: isNight ? '#27272A' : '#F4F4F5',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  marginLeft: 2,
+                }}
+              >
+                <ProfileIcon size={18} color={colors.onSurface} />
+              </AnimatedPressable>
+            )}
+          </View>
         </View>
 
         {/* City Dropdown Menu */}

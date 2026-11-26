@@ -182,7 +182,7 @@ const WheelColumn: React.FC<WheelColumnProps> = ({
 };
 
 const NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
-const SCALES = ['0', '00', '000', '000 000'];
+const SCALES = ['0', '00', '000', '0 000', '00 000', '000 000'];
 const CURRENCIES = ['USD', 'EUR', 'UZS'];
 
 interface BudgetScreenProps {
@@ -210,14 +210,7 @@ export const BudgetScreen: React.FC<BudgetScreenProps> = ({ onComplete }) => {
   const handleFinish = () => {
     const base = numIdx + 1;
     const scale = SCALES[scaleIdx];
-    const mult =
-      scale === '000 000'
-        ? 1000000
-        : scale === '000'
-        ? 1000
-        : scale === '00'
-        ? 100
-        : 10;
+    const mult = Math.pow(10, scale.replace(/\s/g, '').length);
     onComplete({
       totalBudget: base * mult,
       currency: CURRENCIES[currIdx],

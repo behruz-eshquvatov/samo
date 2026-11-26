@@ -1,80 +1,59 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Dimensions,
   ScrollView,
   Platform,
   StatusBar,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { Typography } from '../../theme/typography';
-import { MicIcon, SparklesIcon } from '../common/SvgIcons';
-import { SafarMascotAvatar } from '../mascot/SafarMascotAvatar';
 import { AnimatedPressable } from '../common/AnimatedPressable';
 import { LocationDetailsModal } from '../landmarks/LocationDetailsModal';
 
-const { width } = Dimensions.get('window');
-const CARD_WIDTH = width - 48;
-const CARD_GAP = 12;
-
 interface RouteVariantData {
   id: 'A' | 'B' | 'C';
-  badgeTitle: string;
-  subBadgeText: string;
+  label: string;
   title: string;
   estTotal: string;
   stopsCount: string;
   walkingKm: string;
+  scheduleSummary: string;
   pills: string[];
-  partnerPerk: string;
-  day1_2: { label: string; city: string; dotColor: string };
-  day3_5: { label: string; city: string; dotColor: string };
 }
 
 const ROUTE_VARIANTS: RouteVariantData[] = [
   {
     id: 'A',
-    badgeTitle: 'VARIANT A',
-    subBadgeText: 'Best match',
-    title: 'Architectural Wonders &\nPlov Trail',
+    label: 'Route A',
+    title: 'Architectural Wonders & Plov Trail',
     estTotal: '$540',
-    stopsCount: '18',
+    stopsCount: '18 stops',
     walkingKm: '12 km',
+    scheduleSummary: 'Day 1–2 Tashkent → Day 3–5 Samarkand',
     pills: ['Registan', 'Chorsu', 'Khast Imam'],
-    partnerPerk: '2 partner chaikhanas',
-    day1_2: { label: 'Day 1–2', city: 'Tashkent', dotColor: '#0284C7' },
-    day3_5: { label: 'Day 3–5', city: 'Samarkand', dotColor: '#D97706' },
   },
   {
     id: 'B',
-    badgeTitle: 'VARIANT B',
-    subBadgeText: 'Deep immersion',
-    title: 'Hidden Mahallas & Bazaar\nImmersion',
+    label: 'Route B',
+    title: 'Hidden Mahallas & Bazaar Immersion',
     estTotal: '$410',
-    stopsCount: '22',
+    stopsCount: '22 stops',
     walkingKm: '16 km',
+    scheduleSummary: 'Day 1–3 Tashkent → Day 4–5 Samarkand',
     pills: ['Chorsu', 'Old Mahallas', 'Hazrati Imam'],
-    partnerPerk: '3 partner chaikhanas',
-    day1_2: { label: 'Day 1–3', city: 'Tashkent', dotColor: '#0284C7' },
-    day3_5: { label: 'Day 4–5', city: 'Samarkand', dotColor: '#D97706' },
   },
   {
     id: 'C',
-    badgeTitle: 'VARIANT C',
-    subBadgeText: 'Desert & Guilds',
-    title: 'Silk Guilds & Desert\nStargazing',
+    label: 'Route C',
+    title: 'Silk Guilds & Desert Stargazing',
     estTotal: '$620',
-    stopsCount: '15',
+    stopsCount: '15 stops',
     walkingKm: '9 km',
+    scheduleSummary: 'Day 1–2 Tashkent → Day 3–5 Samarkand · Desert',
     pills: ['Silk Weavers', 'Aydarkul', 'Registan'],
-    partnerPerk: '2 masterclass workshops',
-    day1_2: { label: 'Day 1–2', city: 'Tashkent', dotColor: '#0284C7' },
-    day3_5: { label: 'Day 3–5', city: 'Samarkand · Desert', dotColor: '#D97706' },
   },
 ];
 
@@ -87,101 +66,52 @@ export const YourRoutesPlanningView: React.FC<YourRoutesPlanningViewProps> = ({
   onStartDay1,
   initialVariant = 'A',
 }) => {
-  const { isNight, colors } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [activeVariant, setActiveVariant] = useState<'A' | 'B' | 'C'>(initialVariant);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
-  const scrollRef = useRef<any>(null);
 
-  const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44);
-
-  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const offsetX = event.nativeEvent.contentOffset.x;
-    const index = Math.round(offsetX / (CARD_WIDTH + CARD_GAP));
-    if (index >= 0 && index < ROUTE_VARIANTS.length) {
-      setActiveIndex(index);
-      setActiveVariant(ROUTE_VARIANTS[index].id);
-    }
-  };
-
-  const scrollToIndex = (index: number) => {
-    scrollRef.current?.scrollTo({
-      x: index * (CARD_WIDTH + CARD_GAP),
-      animated: true,
-    });
-    setActiveIndex(index);
-    setActiveVariant(ROUTE_VARIANTS[index].id);
-  };
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 44
+  );
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: topInset + 8 }]}>
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: topInset + 12 }]}>
       <ScrollView
         style={styles.mainScroll}
         contentContainerStyle={styles.mainScrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. SAMO SCHOLAR BRIEFING CARD */}
-        <View style={[styles.briefingCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
-          <SafarMascotAvatar
-            persona={isNight ? 'oy' : 'kun'}
-            size={48}
-            outfit="scholar"
-            emotion="guiding"
-          />
-          <View style={styles.briefingTextWrap}>
-            <View style={styles.scholarBadgeRow}>
-              <SparklesIcon size={13} color={colors.accentGold} />
-              <Text style={[styles.scholarTag, { color: colors.brandSecondary, fontFamily: Typography.bodyBold }]}>
-                SAMO · SCHOLAR MODE
-              </Text>
-            </View>
-            <Text style={[styles.speechText, { color: colors.textPrimary, fontFamily: Typography.body }]}>
-              I checked 212 places and your budget. Here are three ways to spend your five days.
-            </Text>
-          </View>
-        </View>
-
-        {/* 2. SECTION HEADER */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={[styles.sheetTitle, { color: colors.textPrimary, fontFamily: Typography.display }]}>
+        {/* Header */}
+        <View style={styles.headerBlock}>
+          <Text style={[styles.pageTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>
             Your routes
           </Text>
-          <Text style={[styles.sheetSubtitle, { color: colors.textSecondary, fontFamily: Typography.bodyMedium }]}>
-            Swipe · 3 variants
+          <Text style={[styles.pageSubtitle, { color: colors.textSecondary, fontFamily: Typography.body }]}>
+            Select a 5-day plan to start
           </Text>
         </View>
 
-        {/* 3. HORIZONTAL SWIPEABLE ROUTE CARDS */}
-        <ScrollView
-          ref={scrollRef}
-          horizontal
-          pagingEnabled={false}
-          showsHorizontalScrollIndicator={false}
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-          contentContainerStyle={styles.carouselContainer}
-          snapToInterval={CARD_WIDTH + CARD_GAP}
-          decelerationRate="fast"
-        >
-          {ROUTE_VARIANTS.map((item, idx) => {
+        {/* Route Cards */}
+        <View style={styles.cardsList}>
+          {ROUTE_VARIANTS.map((item) => {
             const isSelected = activeVariant === item.id;
             return (
               <AnimatedPressable
                 key={item.id}
-                onPress={() => scrollToIndex(idx)}
-                activeScale={0.98}
+                onPress={() => setActiveVariant(item.id)}
+                activeScale={0.985}
                 style={[
                   styles.variantCard,
                   {
-                    width: CARD_WIDTH,
                     backgroundColor: colors.bgSurface,
                     borderColor: isSelected ? colors.primary : colors.border,
                     borderWidth: isSelected ? 1.5 : 1,
                   },
                 ]}
               >
-                {/* Card Top Row: Badge + Match */}
+                {/* Top Row: Label + Cost */}
                 <View style={styles.cardTopRow}>
                   <View
                     style={[
@@ -194,53 +124,29 @@ export const YourRoutesPlanningView: React.FC<YourRoutesPlanningViewProps> = ({
                         styles.variantBadgeText,
                         {
                           color: isSelected ? colors.onPrimary : colors.textSecondary,
-                          fontFamily: Typography.bodyBold,
+                          fontFamily: Typography.bodySemiBold,
                         },
                       ]}
                     >
-                      {item.badgeTitle}
+                      {item.label}
                     </Text>
                   </View>
-                  <Text style={[styles.subBadgeText, { color: colors.success, fontFamily: Typography.bodySemiBold }]}>
-                    {item.subBadgeText}
+                  <Text style={[styles.costText, { color: colors.textSecondary, fontFamily: Typography.bodyMedium }]}>
+                    {item.estTotal} · {item.stopsCount} · {item.walkingKm}
                   </Text>
                 </View>
 
-                {/* Route Title */}
+                {/* Title */}
                 <Text
-                  style={[styles.routeCardTitle, { color: colors.textPrimary, fontFamily: Typography.displayBold }]}
-                  numberOfLines={2}
+                  style={[styles.routeCardTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}
                 >
                   {item.title}
                 </Text>
 
-                {/* Metrics Row (Cost, Stops, Walking) */}
-                <View style={styles.metricsRow}>
-                  <View style={styles.metricCol}>
-                    <Text style={[styles.metricVal, { color: colors.textPrimary, fontFamily: Typography.display }]}>
-                      {item.estTotal}
-                    </Text>
-                    <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                      est. total
-                    </Text>
-                  </View>
-                  <View style={styles.metricCol}>
-                    <Text style={[styles.metricVal, { color: colors.textPrimary, fontFamily: Typography.display }]}>
-                      {item.stopsCount}
-                    </Text>
-                    <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                      stops
-                    </Text>
-                  </View>
-                  <View style={styles.metricCol}>
-                    <Text style={[styles.metricVal, { color: colors.textPrimary, fontFamily: Typography.display }]}>
-                      {item.walkingKm}
-                    </Text>
-                    <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                      walking
-                    </Text>
-                  </View>
-                </View>
+                {/* Schedule Summary */}
+                <Text style={[styles.scheduleText, { color: colors.textSecondary, fontFamily: Typography.body }]}>
+                  {item.scheduleSummary}
+                </Text>
 
                 {/* Highlight Tags */}
                 <View style={styles.pillsRow}>
@@ -248,120 +154,34 @@ export const YourRoutesPlanningView: React.FC<YourRoutesPlanningViewProps> = ({
                     <AnimatedPressable
                       key={pill}
                       onPress={() => setSelectedLandmarkId(pill)}
-                      activeScale={0.92}
-                      style={[styles.grayPill, { backgroundColor: colors.bgSubtle, borderColor: colors.border }]}
+                      activeScale={0.94}
+                      style={[styles.tagPill, { backgroundColor: colors.bgSubtle, borderColor: colors.border }]}
                     >
-                      <Text style={[styles.grayPillText, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>
+                      <Text style={[styles.tagPillText, { color: colors.textPrimary, fontFamily: Typography.bodyMedium }]}>
                         {pill}
                       </Text>
                     </AnimatedPressable>
                   ))}
                 </View>
-
-                {/* Partner Chaikhanas Perk Pill */}
-                <AnimatedPressable
-                  onPress={() => setSelectedLandmarkId('chustiy-chaikhana')}
-                  activeScale={0.94}
-                  style={[
-                    styles.partnerPerkPill,
-                    {
-                      backgroundColor: isNight ? '#1E1912' : '#FFFBEB',
-                      borderColor: isNight ? '#451A03' : '#FDE68A',
-                    },
-                  ]}
-                >
-                  <Text style={[styles.partnerPerkText, { color: colors.accentGold, fontFamily: Typography.bodySemiBold }]}>
-                    {item.partnerPerk} · Tap details
-                  </Text>
-                </AnimatedPressable>
-
-                {/* Thin Divider */}
-                <View style={[styles.cardDivider, { backgroundColor: colors.border }]} />
-
-                {/* Day Breakdown Row */}
-                <View style={styles.dayBreakdownRow}>
-                  <View style={styles.dayCol}>
-                    <View style={styles.dotLabelRow}>
-                      <View style={[styles.colorDot, { backgroundColor: item.day1_2.dotColor }]} />
-                      <Text style={[styles.daySubLabel, { color: colors.textSecondary, fontFamily: Typography.bodyMedium }]}>
-                        {item.day1_2.label}
-                      </Text>
-                    </View>
-                    <Text style={[styles.dayCityText, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>
-                      {item.day1_2.city}
-                    </Text>
-                  </View>
-
-                  <View style={styles.dayCol}>
-                    <View style={styles.dotLabelRow}>
-                      <View style={[styles.colorDot, { backgroundColor: item.day3_5.dotColor }]} />
-                      <Text style={[styles.daySubLabel, { color: colors.textSecondary, fontFamily: Typography.bodyMedium }]}>
-                        {item.day3_5.label}
-                      </Text>
-                    </View>
-                    <Text style={[styles.dayCityText, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>
-                      {item.day3_5.city}
-                    </Text>
-                  </View>
-                </View>
               </AnimatedPressable>
             );
           })}
-        </ScrollView>
-
-        {/* 4. PAGINATION DOTS */}
-        <View style={styles.paginationRow}>
-          {ROUTE_VARIANTS.map((item, idx) => (
-            <AnimatedPressable
-              key={item.id}
-              onPress={() => scrollToIndex(idx)}
-              activeScale={0.88}
-              style={[
-                styles.pageDot,
-                {
-                  width: activeIndex === idx ? 22 : 8,
-                  backgroundColor: activeIndex === idx ? colors.primary : colors.border,
-                },
-              ]}
-            >
-              <View />
-            </AnimatedPressable>
-          ))}
         </View>
 
-        {/* 5. VOICE MODIFICATION SUGGESTION */}
-        <View style={[styles.voicePromptCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
-          <MicIcon size={18} color={colors.brandSecondary} strokeWidth={2.2} />
-          <Text style={[styles.voicePromptText, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-            Say it to change it:{' '}
-            <Text style={[styles.voicePromptBold, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>
-              “Keep A, but swap the afternoon gallery for a market.”
-            </Text>
-          </Text>
-        </View>
-
-        {/* 6. BOTTOM ACTION AREA */}
-        <View style={styles.actionRow}>
-          <AnimatedPressable
-            activeScale={0.92}
-            style={[styles.micCircleBtn, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}
-          >
-            <MicIcon size={22} color={colors.brandSecondary} strokeWidth={2.2} />
-          </AnimatedPressable>
-
+        {/* Primary Action */}
+        <View style={styles.actionWrap}>
           <AnimatedPressable
             onPress={() => onStartDay1(activeVariant)}
-            activeScale={0.96}
+            activeScale={0.97}
             style={[styles.primaryCTA, { backgroundColor: colors.primary }]}
           >
-            <Text style={[styles.primaryCTAText, { color: colors.onPrimary, fontFamily: Typography.displayBold }]}>
-              Keep Variant {activeVariant} · Start Day 1
+            <Text style={[styles.primaryCTAText, { color: colors.onPrimary, fontFamily: Typography.bodySemiBold }]}>
+              Start Route {activeVariant}
             </Text>
           </AnimatedPressable>
         </View>
       </ScrollView>
 
-      {/* Landmark & Building Details Modal */}
       <LocationDetailsModal
         visible={!!selectedLandmarkId}
         landmarkId={selectedLandmarkId}
@@ -379,202 +199,77 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   mainScrollContent: {
+    paddingHorizontal: 16,
     paddingBottom: 28,
   },
-  briefingCard: {
-    marginHorizontal: 16,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
+  headerBlock: {
+    marginBottom: 16,
+    gap: 4,
+  },
+  pageTitle: {
+    fontSize: 22,
+    letterSpacing: -0.3,
+  },
+  pageSubtitle: {
+    fontSize: 14,
+  },
+  cardsList: {
     gap: 12,
     marginBottom: 18,
   },
-  briefingTextWrap: {
-    flex: 1,
-  },
-  scholarBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 3,
-  },
-  scholarTag: {
-    fontSize: 10,
-    letterSpacing: 0.6,
-  },
-  speechText: {
-    fontSize: 12.5,
-    lineHeight: 18,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    paddingHorizontal: 18,
-    marginBottom: 12,
-  },
-  sheetTitle: {
-    fontSize: 22,
-    letterSpacing: -0.4,
-  },
-  sheetSubtitle: {
-    fontSize: 12,
-  },
-  carouselContainer: {
-    paddingHorizontal: 18,
-    gap: CARD_GAP,
-  },
   variantCard: {
-    borderRadius: 16,
+    borderRadius: 12,
     padding: 16,
+    gap: 8,
   },
   cardTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
   },
   variantBadge: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
   },
   variantBadgeText: {
-    fontSize: 10,
-    letterSpacing: 0.6,
-  },
-  subBadgeText: {
     fontSize: 12,
   },
+  costText: {
+    fontSize: 12.5,
+  },
   routeCardTitle: {
-    fontSize: 17,
-    lineHeight: 23,
-    letterSpacing: -0.2,
-    marginBottom: 14,
+    fontSize: 16,
+    lineHeight: 22,
   },
-  metricsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  metricCol: {
-    flex: 1,
-  },
-  metricVal: {
-    fontSize: 18,
-    letterSpacing: -0.3,
-  },
-  metricSub: {
-    fontSize: 11,
-    marginTop: 1,
+  scheduleText: {
+    fontSize: 13,
   },
   pillsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginBottom: 10,
+    marginTop: 2,
   },
-  grayPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+  tagPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 6,
     borderWidth: 1,
   },
-  grayPillText: {
-    fontSize: 11,
-  },
-  partnerPerkPill: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginBottom: 12,
-  },
-  partnerPerkText: {
-    fontSize: 11,
-  },
-  cardDivider: {
-    height: 1,
-    marginBottom: 12,
-  },
-  dayBreakdownRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  dayCol: {
-    flex: 1,
-  },
-  dotLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
-  },
-  colorDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  daySubLabel: {
-    fontSize: 11,
-  },
-  dayCityText: {
-    fontSize: 13,
-  },
-  paginationRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 14,
-    marginBottom: 14,
-  },
-  pageDot: {
-    height: 6,
-    borderRadius: 3,
-  },
-  voicePromptCard: {
-    marginHorizontal: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
-  },
-  voicePromptText: {
-    flex: 1,
+  tagPillText: {
     fontSize: 12,
-    lineHeight: 17,
   },
-  voicePromptBold: {},
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    gap: 10,
-  },
-  micCircleBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  actionWrap: {
+    marginTop: 2,
   },
   primaryCTA: {
-    flex: 1,
     height: 48,
-    borderRadius: 12,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
   },
   primaryCTAText: {
-    fontSize: 14,
+    fontSize: 15,
   },
 });

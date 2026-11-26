@@ -67,7 +67,8 @@ function MainApp() {
   const [locationAllowed, setLocationAllowed] = useState(false);
   const [notificationsAllowed, setNotificationsAllowed] = useState(false);
   const [wokenByVoice, setWokenByVoice] = useState(false);
-  const [activeTab, setActiveTab] = useState<'explore' | 'routes' | 'bazaar' | 'profile'>('explore');
+  const [activeTab, setActiveTab] = useState<'explore' | 'routes'>('explore');
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
 
   const navigate = (nextRoute: AppRoute) => {
@@ -254,10 +255,12 @@ function MainApp() {
       {/* Screen Container with Smooth Cross-Fade Transition */}
       <View style={[styles.screenContainer, { marginBottom: 64 + insets.bottom }]}>
         <FadeTransition transitionKey={activeTab} style={styles.screenFadeWrapper}>
-          {activeTab === 'explore' && <ExploreScreen />}
-          {activeTab === 'routes' && <RoutesScreen />}
-          {activeTab === 'bazaar' && <BazaarScreen />}
-          {activeTab === 'profile' && <ProfileScreen />}
+          {activeTab === 'explore' && (
+            <ExploreScreen onOpenProfile={() => setIsProfileModalOpen(true)} />
+          )}
+          {activeTab === 'routes' && (
+            <RoutesScreen onOpenProfile={() => setIsProfileModalOpen(true)} />
+          )}
         </FadeTransition>
       </View>
 
@@ -362,73 +365,41 @@ function MainApp() {
             />
           </View>
         </View>
-
-        {/* Tab 4: Bazaar Translator */}
-        <AnimatedPressable
-          onPress={() => setActiveTab('bazaar')}
-          activeScale={0.88}
-          style={styles.navItem}
-        >
-          <View
-            style={[
-              styles.navIconContainer,
-              activeTab === 'bazaar' && [
-                styles.navIconContainerActive,
-                { backgroundColor: isNight ? '#27272A' : '#F4F4F5' },
-              ],
-            ]}
-          >
-            <BazaarIcon
-              size={20}
-              color={activeTab === 'bazaar' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
-            />
-          </View>
-          <Text
-            style={[
-              styles.navLabel,
-              {
-                color: activeTab === 'bazaar' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
-                fontWeight: activeTab === 'bazaar' ? '700' : '500',
-              },
-            ]}
-          >
-            Bazaar
-          </Text>
-        </AnimatedPressable>
-
-        {/* Tab 5: Profile */}
-        <AnimatedPressable
-          onPress={() => setActiveTab('profile')}
-          activeScale={0.88}
-          style={styles.navItem}
-        >
-          <View
-            style={[
-              styles.navIconContainer,
-              activeTab === 'profile' && [
-                styles.navIconContainerActive,
-                { backgroundColor: isNight ? '#27272A' : '#F4F4F5' },
-              ],
-            ]}
-          >
-            <ProfileIcon
-              size={20}
-              color={activeTab === 'profile' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
-            />
-          </View>
-          <Text
-            style={[
-              styles.navLabel,
-              {
-                color: activeTab === 'profile' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
-                fontWeight: activeTab === 'profile' ? '700' : '500',
-              },
-            ]}
-          >
-            Profile
-          </Text>
-        </AnimatedPressable>
       </View>
+
+      {/* Profile Modal Overlay */}
+      <Modal
+        visible={isProfileModalOpen}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setIsProfileModalOpen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'flex-end',
+              paddingHorizontal: 16,
+              paddingTop: Platform.OS === 'ios' ? 16 : 24,
+              paddingBottom: 8,
+            }}
+          >
+            <AnimatedPressable
+              onPress={() => setIsProfileModalOpen(false)}
+              activeScale={0.9}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 8,
+                backgroundColor: isNight ? '#27272A' : '#E4E4E7',
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textPrimary }}>Done</Text>
+            </AnimatedPressable>
+          </View>
+          <ProfileScreen />
+        </View>
+      </Modal>
 
       {/* Voice Assistant Modal Overlay */}
       <Modal

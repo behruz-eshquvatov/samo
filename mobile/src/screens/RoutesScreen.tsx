@@ -25,6 +25,7 @@ import {
   BazaarIcon,
   DirectionArrowIcon,
   SparklesIcon,
+  ProfileIcon,
 } from '../components/common/SvgIcons';
 import { AnimatedPressable } from '../components/common/AnimatedPressable';
 import { FadeTransition } from '../components/common/FadeTransition';
@@ -43,11 +44,15 @@ interface RouteStop {
   b2bPitch?: string;
 }
 
-export const RoutesScreen: React.FC = () => {
+interface RoutesScreenProps {
+  onOpenProfile?: () => void;
+}
+
+export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile }) => {
   const { isNight, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { activePlanVariant, setActivePlanVariant } = useTripPlan();
-  const [showVariants, setShowVariants] = useState(true);
+  const [showVariants, setShowVariants] = useState(false);
   const [selectedDay, setSelectedDay] = useState(1);
   const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
 
@@ -120,23 +125,31 @@ export const RoutesScreen: React.FC = () => {
         <View style={styles.header}>
           <View>
             <Text style={[styles.screenTitle, { color: colors.onSurface }]}>My Route</Text>
-            <Text style={[styles.screenSubtitle, { color: colors.onSurfaceVariant }]}>Day-by-Day Dynamic Budget Itinerary</Text>
+            <Text style={[styles.screenSubtitle, { color: colors.onSurfaceVariant }]}>Day-by-day itinerary</Text>
           </View>
-          <AnimatedPressable
-            onPress={() => setShowVariants(true)}
-            activeScale={0.94}
-            style={[styles.recalculateBtn, { backgroundColor: isNight ? '#FAFAFA' : '#09090B', borderColor: isNight ? '#FAFAFA' : '#09090B' }]}
-          >
-            <SparklesIcon size={14} color={isNight ? '#09090B' : '#FAFAFA'} />
-            <Text style={[styles.recalculateText, { color: isNight ? '#09090B' : '#FAFAFA', fontWeight: '600' }]}>3 Variants</Text>
-          </AnimatedPressable>
+          {onOpenProfile && (
+            <AnimatedPressable
+              onPress={onOpenProfile}
+              activeScale={0.92}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 9,
+                backgroundColor: isNight ? '#27272A' : '#F4F4F5',
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <ProfileIcon size={18} color={colors.onSurface} />
+            </AnimatedPressable>
+          )}
         </View>
 
-        {/* Route Variant Bar (shadcn alert banner) */}
+        {/* Selected Route Banner */}
         <View style={[styles.variantBanner, { backgroundColor: isNight ? '#121215' : '#F4F4F5', borderColor: colors.border }]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.variantBannerTitle, { color: colors.textPrimary }]}>
-              Selected: Variant {activePlanVariant}
+              Route {activePlanVariant}
             </Text>
             <Text style={[styles.variantBannerSub, { color: colors.textSecondary }]}>
               {activePlanVariant === 'A'
@@ -191,13 +204,13 @@ export const RoutesScreen: React.FC = () => {
             </View>
             <View style={[styles.summaryDivider, { backgroundColor: colors.bgSubtle }]} />
             <View style={styles.summaryItem}>
-              <FootprintsIcon size={18} color={colors.brandSecondary} />
-              <Text style={[styles.summaryVal, { color: colors.brandSecondary }]}>4.2 km</Text>
+              <FootprintsIcon size={18} color={colors.textSecondary} />
+              <Text style={[styles.summaryVal, { color: colors.textPrimary }]}>4.2 km</Text>
               <Text style={[styles.summarySub, { color: colors.textSecondary }]}>Walking</Text>
             </View>
             <View style={[styles.summaryDivider, { backgroundColor: colors.bgSubtle }]} />
             <View style={styles.summaryItem}>
-              <Text style={[styles.summaryValGreen, { color: Colors.status.success }]}>$38 / $50</Text>
+              <Text style={[styles.summaryVal, { color: colors.textPrimary }]}>$38 / $50</Text>
               <Text style={[styles.summarySub, { color: colors.textSecondary }]}>Daily Budget</Text>
             </View>
           </View>
@@ -229,20 +242,16 @@ export const RoutesScreen: React.FC = () => {
                   style={[
                     styles.stopCard,
                     { backgroundColor: colors.bgSurface, borderColor: colors.border },
-                    stop.isB2BPartner && {
-                      borderColor: colors.accentGold,
-                      backgroundColor: isNight ? '#1E1912' : '#FFFCF7',
-                    },
                   ]}
                 >
                   <View style={styles.stopCardHeader}>
-                    <View style={[styles.stopIconCircle, { backgroundColor: isNight ? '#252F48' : '#F1F5F9' }]}>
-                      {stop.category === 'monument' && <MonumentDomeIcon size={20} color={colors.brandSecondary} />}
-                      {stop.category === 'restaurant' && <TeaCupIcon size={20} color={colors.accentGold} />}
-                      {stop.category === 'bazaar' && <BazaarIcon size={20} color={colors.brandPrimary} />}
+                    <View style={[styles.stopIconCircle, { backgroundColor: colors.bgSubtle }]}>
+                      {stop.category === 'monument' && <MonumentDomeIcon size={20} color={colors.textPrimary} />}
+                      {stop.category === 'restaurant' && <TeaCupIcon size={20} color={colors.textPrimary} />}
+                      {stop.category === 'bazaar' && <BazaarIcon size={20} color={colors.textPrimary} />}
                     </View>
                     <View style={styles.stopTitleGroup}>
-                      <Text style={[styles.stopTitle, { color: colors.textPrimary, fontFamily: Typography.displayBold }]}>{stop.title}</Text>
+                      <Text style={[styles.stopTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>{stop.title}</Text>
                       <View style={styles.metaRow}>
                         <Text style={[styles.metaText, { color: colors.textSecondary, fontFamily: Typography.body }]}>{stop.costUzs} ({stop.costUsd})</Text>
                         <Text style={[styles.metaBullet, { color: colors.textSecondary }]}>•</Text>
@@ -254,9 +263,9 @@ export const RoutesScreen: React.FC = () => {
                     )}
                   </View>
 
-                  <View style={[styles.tapDetailsHintRow, { borderTopColor: isNight ? '#252F48' : '#F1F5F9' }]}>
-                    <Text style={[styles.tapDetailsHintText, { color: colors.brandSecondary }]}>
-                      Tap for secrets & audio story ›
+                  <View style={[styles.tapDetailsHintRow, { borderTopColor: colors.border }]}>
+                    <Text style={[styles.tapDetailsHintText, { color: colors.textSecondary }]}>
+                      View details ›
                     </Text>
                   </View>
 
