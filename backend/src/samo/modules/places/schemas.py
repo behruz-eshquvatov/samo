@@ -20,6 +20,7 @@ class PlaceFilters(BaseModel):
 
     destination_id: UUID | None = None
     category: CategoryCode | None = None
+    tag: str | None = Field(default=None, pattern=r"^[a-z0-9_]+$", max_length=40)
     dish: str | None = Field(default=None, pattern=r"^[a-z0-9]+(?:[-_][a-z0-9]+)*$", max_length=40)
     wheelchair_accessible: bool | None = Field(
         default=None, description="Filter by reported wheelchair access at the entrance."
@@ -103,6 +104,7 @@ class PlaceSummary(BaseModel):
     place_id: UUID
     destination_id: UUID
     category: CategoryCode
+    tags: list[str] = Field(default_factory=list)
     name: str
     coordinates: Coordinates
     location_source: Source

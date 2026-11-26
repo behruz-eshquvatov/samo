@@ -52,6 +52,7 @@ class Place(Base):
     version: Mapped[int] = mapped_column(server_default="1")
     destination_id: Mapped[UUID]
     category: Mapped[str] = mapped_column(String(32))
+    tags: Mapped[list[str]] = mapped_column(JSONB, default=list)
     names: Mapped[dict] = mapped_column(JSONB)
     descriptions: Mapped[dict] = mapped_column(JSONB)
     location: Mapped[WKBElement] = mapped_column(

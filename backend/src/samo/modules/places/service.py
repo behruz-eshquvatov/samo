@@ -54,6 +54,7 @@ def summarize(place: Place, lat: float, lon: float, language: LanguageCode) -> P
         place_id=place.id,
         destination_id=place.destination_id,
         category=place.category,
+        tags=place.tags or [],
         name=place.names.get(language, place.names["en"]),
         coordinates=Coordinates(lat=lat, lon=lon),
         location_source=Source.model_validate(place.location_source),

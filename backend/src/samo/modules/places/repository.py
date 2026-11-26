@@ -26,6 +26,8 @@ def apply_filters(query: Select, filters: PlaceFilters) -> Select:
         query = query.where(Place.destination_id == filters.destination_id)
     if filters.category is not None:
         query = query.where(Place.category == filters.category)
+    if filters.tag is not None:
+        query = query.where(Place.tags.contains([filters.tag]))
     if filters.dish is not None:
         query = query.where(Place.dishes.has_key(filters.dish))  # noqa: W601
     if filters.wheelchair_accessible is not None:
