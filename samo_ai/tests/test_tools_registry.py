@@ -6,7 +6,7 @@ from samo_ai.tests.conftest import run
 from samo_ai.tools.registry import TOOLS, ToolContext, ToolRegistry
 
 EXPECTED = {"search_places", "find_partners", "get_route", "build_itinerary", "modify_itinerary",
-            "get_landmark_info", "get_nearby_story", "show_on_map"}
+            "get_landmark_info", "get_nearby_story", "show_on_map", "lookup_product_price"}
 
 
 def test_tool_schemas_are_valid_and_compact():
@@ -67,3 +67,17 @@ def test_route_resolves_names_in_any_script(engine):
 def test_show_on_map_emits_map_action(engine):
     outcome = run(ToolRegistry().run(ToolCall("1", "show_on_map", {"place_ids": ["smk-registan"]}), tool_ctx(engine)))
     assert outcome.events[0].action == "show_places" and outcome.events[0].place_ids == ["smk-registan"]
+
+
+def test_lookup_product_price_returns_estimates(engine):
+    registry = ToolRegistry()
+    found = run(registry.run(ToolCall("1", "lookup_product_price", {"query": "adras fabric"}), tool_ctx(engine)))
+    assert found.result["items"]
+    first = found.result["items"][0]
+    assert "Adras fabric" in first["product"]
+    assert first["price_usd"] == 15.0
+    assert first["approx_price_uzs"] == 187500
+
+    missing = run(registry.run(ToolCall("2", "lookup_product_price", {"query": "nonexistent_xyz_item"}), tool_ctx(engine)))
+    assert missing.result["items"] == []
+    assert "No matching product" in missing.result["note"]

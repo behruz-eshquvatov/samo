@@ -1,5 +1,0 @@
-tier,min_uzs,max_uzs,min_usd_approx,max_usd_approx,fx_rate_usd_uzs,fx_as_of,description
-budget,0,400000,0.0,33.27,12023.61,2026-11-17,"Hostels, guesthouses and 2-star properties."
-midscale,400000,900000,33.27,74.85,12023.61,2026-11-17,Most 3-star city hotels and family boutique properties.
-upscale,900000,1800000,74.85,149.71,12023.61,2026-11-17,4-star and strong boutique/heritage properties.
-luxury,1800000,,149.71,,12023.61,2026-11-17,5-star and international-chain flagships.

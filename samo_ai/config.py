@@ -63,6 +63,7 @@ class Settings:
     samo_api_url: str | None = None
     places_fixture: Path = PACKAGE_DIR / "tools" / "data" / "places.json"
     partners_file: Path = PACKAGE_DIR / "tools" / "data" / "partners.json"
+    prices_fixture: Path = PACKAGE_DIR / "tools" / "data" / "products_prices_usd.csv"
     routing_provider: str = "mock"  # mock | osrm
     osrm_walking_url: str | None = None
     osrm_driving_url: str | None = None

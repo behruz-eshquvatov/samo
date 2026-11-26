@@ -14,13 +14,31 @@ export interface NavigableMapViewProps {
   onSelectPlace: (placeId: string) => void;
 }
 
-const CATEGORY_CONFIGS: Record<string, { emoji: string; bg: string }> = {
-  landmark: { emoji: '🏛️', bg: '#0284C7' },
-  religious_site: { emoji: '🕌', bg: '#0891B2' },
-  restaurant: { emoji: '🍲', bg: '#D97706' },
-  market: { emoji: '🧺', bg: '#059669' },
-  museum: { emoji: '🏺', bg: '#7C3AED' },
-  accommodation: { emoji: '🏨', bg: '#E11D48' },
+const SVG_ICONS: Record<string, string> = {
+  landmark:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10"/><path d="M9 21V10"/><path d="M15 21V10"/><path d="M19 21V10"/><path d="M2 10l10-6 10 6H2z"/></svg>',
+  religious_site:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M6 21v-8a6 6 0 0 1 12 0v8"/><path d="M12 3v4"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>',
+  restaurant:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>',
+  market:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+  museum:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6a3 3 0 0 1 6 0v6"/></svg>',
+  hotel:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>',
+  default:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+};
+
+const CATEGORY_CONFIGS: Record<string, { icon: string; bg: string }> = {
+  landmark: { icon: SVG_ICONS.landmark ?? '', bg: '#0284C7' },
+  religious_site: { icon: SVG_ICONS.religious_site ?? '', bg: '#0891B2' },
+  restaurant: { icon: SVG_ICONS.restaurant ?? '', bg: '#D97706' },
+  market: { icon: SVG_ICONS.market ?? '', bg: '#059669' },
+  museum: { icon: SVG_ICONS.museum ?? '', bg: '#7C3AED' },
+  hotel: { icon: SVG_ICONS.hotel ?? '', bg: '#E11D48' },
+  accommodation: { icon: SVG_ICONS.hotel ?? '', bg: '#E11D48' },
 };
 
 const MAPLIBRE_CSS_ID = 'safar-maplibre-css';
@@ -54,37 +72,66 @@ function ensureMapLibreAssets(): Promise<any> {
           user-select: none;
         }
         .safar-pin-icon {
-          width: 38px;
-          height: 38px;
+          width: 22px;
+          height: 22px;
           border-radius: 50%;
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 18px;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
-          border: 2.5px solid #FFFFFF;
+          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+          border: 1px solid #FFFFFF;
           transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
+        .safar-pin-icon svg, .safar-cluster-marker svg {
+          width: 11px;
+          height: 11px;
+        }
         .safar-pin-icon.selected {
-          transform: scale(1.22);
-          border: 3px solid #D97706;
-          box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.25), 0 6px 16px rgba(0, 0, 0, 0.35);
+          transform: scale(1.2);
+          border: 1.5px solid #D97706;
+          box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25), 0 4px 10px rgba(0, 0, 0, 0.35);
         }
         .safar-pin-label {
-          margin-top: 4px;
-          padding: 2px 7px;
-          border-radius: 6px;
+          margin-top: 2px;
+          padding: 1px 5px;
+          border-radius: 4px;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-          font-size: 11px;
+          font-size: 9px;
           font-weight: 700;
           white-space: nowrap;
-          max-width: 150px;
+          max-width: 120px;
           overflow: hidden;
           text-overflow: ellipsis;
-          box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16);
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
         }
         .safar-pin-label.day { background: #FFFFFF; color: #09090B; }
         .safar-pin-label.night { background: #18181B; color: #FAFAFA; border: 1px solid #3F3F46; }
+        .safar-cluster-marker {
+          height: 22px;
+          min-width: 28px;
+          padding: 0 6px;
+          border-radius: 999px;
+          background: #E11D48;
+          color: #FFFFFF;
+          border: 1px solid #FFFFFF;
+          box-shadow: 0 2px 7px rgba(0, 0, 0, 0.32);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 3px;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          font-size: 10px;
+          font-weight: 800;
+          cursor: pointer;
+          user-select: none;
+          transition: transform 0.2s ease;
+        }
+        .safar-cluster-marker.large {
+          height: 25px;
+          min-width: 32px;
+          padding: 0 7px;
+          font-size: 11px;
+        }
         .safar-user-marker {
           position: relative;
           width: 28px;
@@ -284,81 +331,187 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
     }
   }, [controlsBottomOffset, isMapReady]);
 
-  // Render/update place markers
+  // Render/update place markers with zoom-based screen-space clustering
   useEffect(() => {
     const map = mapRef.current;
     const maplibregl = mapLibreRef.current;
     if (!map || !maplibregl) return;
 
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
+    const CLUSTER_ZOOM_MAX = 15.4;
+    const CLUSTER_RADIUS_PX = 60;
 
-    places.forEach((place) => {
-      if (!place.coordinates) return;
-      const isSel = place.place_id === selectedPlaceId;
-      const conf = CATEGORY_CONFIGS[place.category] || { emoji: '📍', bg: '#2E9B68' };
+    const renderMarkers = () => {
+      markersRef.current.forEach((m) => m.remove());
+      markersRef.current = [];
 
-      const el = document.createElement('div');
-      el.className = 'safar-custom-marker';
+      const validPlaces = places.filter(
+        (p): p is PlaceSummary & { coordinates: { lat: number; lon: number } } =>
+          Boolean(p.coordinates)
+      );
+      const zoom = map.getZoom();
 
-      const pinDiv = document.createElement('div');
-      pinDiv.className = `safar-pin-icon ${isSel ? 'selected' : ''}`;
-      pinDiv.style.background = conf.bg;
-      pinDiv.textContent = conf.emoji;
-
-      const labelDiv = document.createElement('div');
-      labelDiv.className = `safar-pin-label ${isNight ? 'night' : 'day'}`;
-      labelDiv.textContent = place.name;
-
-      el.appendChild(pinDiv);
-      el.appendChild(labelDiv);
-
-      const popupEl = document.createElement('div');
-      popupEl.className = 'safar-popup-card';
-      popupEl.style.color = isNight ? '#FAFAFA' : '#09090B';
-
-      const catEl = document.createElement('div');
-      catEl.className = 'safar-popup-category';
-      catEl.textContent = place.category.replace('_', ' ');
-
-      const titleEl = document.createElement('div');
-      titleEl.className = 'safar-popup-title';
-      titleEl.textContent = place.name;
-
-      const subEl = document.createElement('div');
-      subEl.className = 'safar-popup-sub';
-      subEl.textContent = place.opening_hours ? 'Open · 09:00 - 18:00' : 'Samo Verified Place';
-
-      const btnEl = document.createElement('button');
-      btnEl.className = 'safar-popup-btn';
-      btnEl.textContent = 'Open Story & Details →';
-      btnEl.onclick = (e) => {
-        e.stopPropagation();
-        onSelectPlaceRef.current(place.place_id);
-      };
-
-      popupEl.appendChild(catEl);
-      popupEl.appendChild(titleEl);
-      popupEl.appendChild(subEl);
-      popupEl.appendChild(btnEl);
-
-      const popup = new maplibregl.Popup({ offset: 25, closeButton: false }).setDOMContent(popupEl);
-
-      el.addEventListener('click', () => {
-        onSelectPlaceRef.current(place.place_id);
-      });
-
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([place.coordinates.lon, place.coordinates.lat])
-        .setPopup(popup)
-        .addTo(map);
-
-      if (isSel) {
-        popup.addTo(map);
+      const clusters: {
+        places: (PlaceSummary & { coordinates: { lat: number; lon: number } })[];
+        lat: number;
+        lon: number;
+      }[] = [];
+      if (zoom >= CLUSTER_ZOOM_MAX) {
+        validPlaces.forEach((p) =>
+          clusters.push({ places: [p], lat: p.coordinates.lat, lon: p.coordinates.lon })
+        );
+      } else {
+        const projected = validPlaces.map((p) => ({
+          place: p,
+          pt: map.project([p.coordinates.lon, p.coordinates.lat]),
+        }));
+        const visited = new Array<boolean>(projected.length).fill(false);
+        for (let i = 0; i < projected.length; i++) {
+          const anchor = projected[i];
+          if (!anchor || visited[i]) continue;
+          visited[i] = true;
+          const group = [anchor.place];
+          let sumLat = anchor.place.coordinates.lat;
+          let sumLon = anchor.place.coordinates.lon;
+          for (let j = i + 1; j < projected.length; j++) {
+            const candidate = projected[j];
+            if (!candidate || visited[j]) continue;
+            const dx = anchor.pt.x - candidate.pt.x;
+            const dy = anchor.pt.y - candidate.pt.y;
+            if (dx * dx + dy * dy <= CLUSTER_RADIUS_PX * CLUSTER_RADIUS_PX) {
+              visited[j] = true;
+              group.push(candidate.place);
+              sumLat += candidate.place.coordinates.lat;
+              sumLon += candidate.place.coordinates.lon;
+            }
+          }
+          clusters.push({
+            places: group,
+            lat: sumLat / group.length,
+            lon: sumLon / group.length,
+          });
+        }
       }
 
-      markersRef.current.push(marker);
-    });
+      clusters.forEach((cluster) => {
+        if (cluster.places.length > 1) {
+          const counts: Record<string, number> = {};
+          cluster.places.forEach((p) => {
+            counts[p.category] = (counts[p.category] || 0) + 1;
+          });
+          const topCategory = Object.keys(counts).sort(
+            (a, b) => (counts[b] ?? 0) - (counts[a] ?? 0)
+          )[0];
+          const clusterConf = (topCategory && CATEGORY_CONFIGS[topCategory]) || {
+            icon: SVG_ICONS.hotel ?? '',
+            bg: '#E11D48',
+          };
+
+          const el = document.createElement('div');
+          el.className = `safar-cluster-marker${cluster.places.length >= 10 ? ' large' : ''}`;
+          el.style.background = clusterConf.bg;
+
+          const iconSpan = document.createElement('span');
+          iconSpan.style.display = 'flex';
+          iconSpan.style.alignItems = 'center';
+          iconSpan.innerHTML = clusterConf.icon;
+          const countSpan = document.createElement('span');
+          countSpan.textContent = String(cluster.places.length);
+          el.appendChild(iconSpan);
+          el.appendChild(countSpan);
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            map.flyTo({
+              center: [cluster.lon, cluster.lat],
+              zoom: Math.min(map.getZoom() + 2.2, 16),
+              speed: 1.2,
+              essential: true,
+            });
+          });
+          const marker = new maplibregl.Marker({ element: el })
+            .setLngLat([cluster.lon, cluster.lat])
+            .addTo(map);
+          markersRef.current.push(marker);
+          return;
+        }
+
+        const place = cluster.places[0];
+        if (!place) return;
+        const isSel = place.place_id === selectedPlaceId;
+        const conf = CATEGORY_CONFIGS[place.category] || {
+          icon: SVG_ICONS.default ?? '',
+          bg: '#2E9B68',
+        };
+
+        const el = document.createElement('div');
+        el.className = 'safar-custom-marker';
+
+        const pinDiv = document.createElement('div');
+        pinDiv.className = `safar-pin-icon ${isSel ? 'selected' : ''}`;
+        pinDiv.style.background = conf.bg;
+        pinDiv.innerHTML = conf.icon;
+
+        const labelDiv = document.createElement('div');
+        labelDiv.className = `safar-pin-label ${isNight ? 'night' : 'day'}`;
+        labelDiv.textContent = place.name;
+
+        el.appendChild(pinDiv);
+        el.appendChild(labelDiv);
+
+        const popupEl = document.createElement('div');
+        popupEl.className = 'safar-popup-card';
+        popupEl.style.color = isNight ? '#FAFAFA' : '#09090B';
+
+        const catEl = document.createElement('div');
+        catEl.className = 'safar-popup-category';
+        catEl.textContent = place.category.replace('_', ' ');
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'safar-popup-title';
+        titleEl.textContent = place.name;
+
+        const subEl = document.createElement('div');
+        subEl.className = 'safar-popup-sub';
+        subEl.textContent = place.opening_hours ? 'Open · 09:00 - 18:00' : 'Samo Verified Place';
+
+        const btnEl = document.createElement('button');
+        btnEl.className = 'safar-popup-btn';
+        btnEl.textContent = 'Open Story & Details →';
+        btnEl.onclick = (e) => {
+          e.stopPropagation();
+          onSelectPlaceRef.current(place.place_id);
+        };
+
+        popupEl.appendChild(catEl);
+        popupEl.appendChild(titleEl);
+        popupEl.appendChild(subEl);
+        popupEl.appendChild(btnEl);
+
+        const popup = new maplibregl.Popup({ offset: 25, closeButton: false }).setDOMContent(popupEl);
+
+        el.addEventListener('click', () => {
+          onSelectPlaceRef.current(place.place_id);
+        });
+
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([place.coordinates.lon, place.coordinates.lat])
+          .setPopup(popup)
+          .addTo(map);
+
+        if (isSel) {
+          popup.addTo(map);
+        }
+
+        markersRef.current.push(marker);
+      });
+    };
+
+    renderMarkers();
+    map.on('zoomend', renderMarkers);
+    map.on('moveend', renderMarkers);
+    return () => {
+      map.off('zoomend', renderMarkers);
+      map.off('moveend', renderMarkers);
+    };
   }, [places, selectedPlaceId, isNight, isMapReady]);
 
   // Fly smoothly to new coordinates when city or selected landmark changes

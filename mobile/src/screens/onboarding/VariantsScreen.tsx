@@ -8,12 +8,13 @@ import {
   StyleSheet,
   ScrollView,
   Modal,
-  TextInput,
   Image,
   Pressable,
+  ActivityIndicator,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useTripPlan } from '../../context/TripPlanContext';
+import { useTripPlan, TripPlanDay } from '../../context/TripPlanContext';
+import { formatCurrencyAmount } from '../../services/tripPlanner';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 import { FadeTransition } from '../../components/common/FadeTransition';
 
@@ -75,7 +76,7 @@ const DraggableHorizontalScroll: React.FC<DraggableHorizontalScrollProps> = ({
   contentContainerStyle,
   style,
 }) => {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<any>(null);
   const isDragging = useRef(false);
   const startX = useRef(0);
   const currentScrollX = useRef(0);
@@ -145,18 +146,21 @@ interface VariantsScreenProps {
     originCountry: string;
   }) => void;
   onRegenerate: () => void;
+  onEditPreferences?: () => void;
 }
 
 export const VariantsScreen: React.FC<VariantsScreenProps> = ({
   onSelectVariant,
   onRegenerate,
+  onEditPreferences,
 }) => {
-  const { variants, preferences } = useTripPlan();
+  const { variants, variantsLoading, variantsError, preferences } = useTripPlan();
   const [detailItem, setDetailItem] = useState<{
-    type: 'place' | 'hotel';
+    type: 'place' | 'hotel' | 'transfer';
     name: string;
     city: string;
     image: any;
+    day?: TripPlanDay;
   } | null>(null);
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
   const [audioProgress, setAudioProgress] = useState(0);
@@ -201,11 +205,56 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
               <Text style={[styles.title, { fontFamily: syneFont }]}>
                 Choose trip you liked
               </Text>
+              <Text style={{ fontSize: 13, color: '#64748B', marginTop: 4 }}>
+                {preferences.durationDays} days · {preferences.selectedCities.join(' & ')} ·{' '}
+                {formatCurrencyAmount(preferences.budgetUsd, preferences.budgetCurrency)} budget
+              </Text>
             </View>
 
-            <View style={styles.list}>
-              {variants.slice(0, 2).map((v) => {
-                    // Build day slides + separate Road/Train transfer slides between cities
+            {variantsLoading ? (
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 24,
+                  padding: 32,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginVertical: 24,
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                  gap: 14,
+                }}
+              >
+                <ActivityIndicator size="large" color="#D4AF37" />
+                <Text style={[styles.cardBadge, { fontFamily: syneFont, textAlign: 'center' }]}>
+                  Crafting Your Routes
+                </Text>
+                <Text style={{ fontSize: 14, color: '#64748B', textAlign: 'center', lineHeight: 20 }}>
+                  Matching real landmarks, hotels, and transit in{' '}
+                  {preferences.selectedCities.join(' & ')} to your tastes…
+                </Text>
+              </View>
+            ) : (
+              <>
+                {variantsError && (
+                  <View
+                    style={{
+                      backgroundColor: '#FEF2F2',
+                      borderRadius: 14,
+                      padding: 12,
+                      marginBottom: 14,
+                      borderWidth: 1,
+                      borderColor: '#FECACA',
+                    }}
+                  >
+                    <Text style={{ fontSize: 13, color: '#B91C1C', fontWeight: '600' }}>
+                      {variantsError} Showing curated backup routes.
+                    </Text>
+                  </View>
+                )}
+
+                <View style={styles.list}>
+                  {variants.map((v) => {
                     const slides: {
                       id: string;
                       badge: string;
@@ -214,56 +263,92 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
                       cost: number;
                       city: string;
                       image: any;
-                      type: 'place' | 'hotel';
+                      type: 'place' | 'hotel' | 'transfer';
+                      day?: TripPlanDay;
                     }[] = [];
 
-                    for (let i = 0; i < targetDays; i++) {
-                      const template = v.days[i % v.days.length];
-                      const prevTemplate = i > 0 ? v.days[(i - 1) % v.days.length] : null;
-                      const isTransfer = prevTemplate && prevTemplate.city !== template.city;
-
-                      if (isTransfer && prevTemplate) {
+                    v.days.forEach((day, i) => {
+                      if (day.transfer) {
                         slides.push({
-                          id: `transfer-${i}`,
-                          badge: `Day ${i + 1} · Transfer`,
-                          title: `${prevTemplate.city} → ${template.city}`,
-                          desc: `High-speed Afrosiyob train or private road transfer from ${prevTemplate.city} to ${template.city} (~2h 15m). Includes station pickup and luggage assistance.`,
-                          cost: 25,
-                          city: `${prevTemplate.city} → ${template.city}`,
+                          id: `transfer-${v.id}-${i}`,
+                          badge: `Day ${day.dayNumber} · ${day.transfer.mode.toUpperCase()}`,
+                          title: `${day.transfer.fromCity} → ${day.transfer.toCity}`,
+                          desc: `${day.transfer.serviceName} (${Math.floor(day.transfer.durationMinutes / 60)}h ${day.transfer.durationMinutes % 60}m)${day.transfer.departureTime ? ` departing ${day.transfer.departureTime}` : ''}. Smooth intercity transfer.`,
+                          cost: day.transfer.estCostUsd,
+                          city: `${day.transfer.fromCity} → ${day.transfer.toCity}`,
                           image: SILK_ROAD_IMG,
-                          type: 'place',
+                          type: 'transfer',
+                          day,
                         });
                       }
 
-                      const travelCost = Math.round(template.budgetEst * 0.45);
+                      const stayName = day.stay?.name || getHotelForCity(day.city, v.id);
                       slides.push({
-                        id: `day-${i}`,
-                        badge: `Day ${i + 1} · ${template.city}`,
-                        title: template.title,
-                        desc: `Explore ${template.monuments.join(', ')} with guided local stories, artisan workshops, and stay overnight at ${getHotelForCity(template.city, v.id)}.`,
-                        cost: travelCost,
-                        city: template.city,
-                        image: getCityImage(template.city, i),
+                        id: `day-${v.id}-${day.dayNumber}`,
+                        badge: `Day ${day.dayNumber} · ${day.city}`,
+                        title: day.title,
+                        desc:
+                          day.summary ||
+                          `Explore ${day.monuments.join(', ')} and stay overnight at ${stayName}.`,
+                        cost: day.budgetEst,
+                        city: day.city,
+                        image: day.imageUrl ? { uri: day.imageUrl } : getCityImage(day.city, i),
                         type: 'place',
+                        day,
                       });
-                    }
+                    });
 
                     return (
                       <View key={v.id} style={styles.card}>
                         {/* Top of container: Option badge + summary */}
                         <View style={styles.optionHeaderRow}>
-                          <Text style={[styles.cardBadge, { fontFamily: syneFont }]}>
-                            OPTION {v.id}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Text style={[styles.cardBadge, { fontFamily: syneFont }]}>
+                              OPTION {v.id}
+                            </Text>
+                            <View
+                              style={{
+                                backgroundColor: '#FEF3C7',
+                                paddingHorizontal: 8,
+                                paddingVertical: 3,
+                                borderRadius: 999,
+                              }}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#92400E' }}>
+                                {v.matchScore}% match
+                              </Text>
+                            </View>
+                          </View>
                           <View style={styles.metaBadge}>
                             <Text style={styles.metaText}>
-                              {targetDays} days ·{' '}
+                              {v.days.length} days ·{' '}
                               <Text style={{ color: '#EF4444', fontWeight: '700' }}>
-                                ~${v.totalBudget} total
+                                {formatCurrencyAmount(v.totalBudget, preferences.budgetCurrency)} total
                               </Text>
                             </Text>
                           </View>
                         </View>
+
+                        <Text
+                          style={{
+                            fontSize: 16,
+                            fontWeight: '800',
+                            color: '#0F172A',
+                            marginBottom: 2,
+                          }}
+                        >
+                          {v.name}
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            color: '#64748B',
+                            marginBottom: 12,
+                          }}
+                          numberOfLines={2}
+                        >
+                          {v.tagline}
+                        </Text>
 
                         {/* Horizontal Day-by-Day Slider */}
                         <DraggableHorizontalScroll
@@ -298,7 +383,7 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
                                 {/* Single Travelling Price + Centered Bigger Explore Button */}
                                 <View style={styles.dayFooter}>
                                   <Text style={[styles.costBreakdown, { fontFamily: interFont }]}>
-                                    ~${slide.cost}
+                                    {formatCurrencyAmount(slide.cost, preferences.budgetCurrency)}
                                   </Text>
 
                                   <AnimatedPressable
@@ -308,6 +393,7 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
                                         name: slide.title,
                                         city: slide.city,
                                         image: slide.image,
+                                        day: slide.day,
                                       })
                                     }
                                     activeScale={0.96}
@@ -337,8 +423,8 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
                           onPress={() =>
                             onSelectVariant({
                               variantId: v.id,
-                              name: '',
-                              originCountry: '',
+                              name: v.name,
+                              originCountry: preferences.originCountry,
                             })
                           }
                           activeScale={0.96}
@@ -351,17 +437,30 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
                       </View>
                     );
                   })}
-            </View>
+                </View>
 
-            <AnimatedPressable
-              onPress={onRegenerate}
-              activeScale={0.96}
-              style={styles.regenerateBtn}
-            >
-              <Text style={[styles.regenerateBtnText, { fontFamily: syneFont }]}>
-                Don’t like these? Regenerate
-              </Text>
-            </AnimatedPressable>
+                <AnimatedPressable
+                  onPress={onRegenerate}
+                  activeScale={0.96}
+                  style={styles.regenerateBtn}
+                >
+                  <Text style={[styles.regenerateBtnText, { fontFamily: syneFont }]}>
+                    Don’t like these? Regenerate
+                  </Text>
+                </AnimatedPressable>
+
+                {onEditPreferences && (
+                  <Pressable
+                    onPress={onEditPreferences}
+                    style={{ alignSelf: 'center', paddingVertical: 10, marginBottom: 12 }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '600', color: '#64748B' }}>
+                      Edit preferences, duration or budget
+                    </Text>
+                  </Pressable>
+                )}
+              </>
+            )}
           </ScrollView>
         </FadeTransition>
       </SafeAreaView>
@@ -400,35 +499,54 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
 
                 <View style={styles.sheetBody}>
                   <Text style={styles.sheetType}>
-                    {detailItem.type === 'hotel' ? 'ACCOMMODATION' : 'LANDMARK & PLACE'} · {detailItem.city.toUpperCase()}
+                    {detailItem.type === 'transfer'
+                      ? 'INTERCITY TRANSFER'
+                      : detailItem.type === 'hotel'
+                      ? 'ACCOMMODATION'
+                      : `DAY ${detailItem.day?.dayNumber ?? ''} ITINERARY`}{' '}
+                    · {detailItem.city.toUpperCase()}
                   </Text>
                   <Text style={[styles.sheetTitle, { fontFamily: syneFont }]}>
                     {detailItem.name}
                   </Text>
                   <Text style={styles.sheetDesc}>
-                    {detailItem.type === 'hotel'
-                      ? `Comfortable stay in the heart of ${detailItem.city}. Includes traditional Uzbek breakfast, high-speed Wi-Fi, and easy walking access to major Silk Road landmarks.`
-                      : `One of ${detailItem.city}'s iconic highlights. Explore centuries of Silk Road history, intricate tilework, and local culture.`}
+                    {detailItem.day?.summary ||
+                      (detailItem.type === 'hotel'
+                        ? `Comfortable stay in the heart of ${detailItem.city}.`
+                        : `Curated Silk Road highlights in ${detailItem.city}.`)}
                   </Text>
 
-                  {/* Hours & Working Days */}
+                  {/* Real Stops & Stay Breakdown */}
                   <View style={styles.infoBox}>
-                    <Text style={styles.infoRow}>
-                      <Text style={styles.infoLabel}>Working Days: </Text>
-                      {detailItem.type === 'hotel' ? 'Open 24/7 (Mon – Sun)' : 'Monday – Sunday'}
-                    </Text>
-                    <Text style={styles.infoRow}>
-                      <Text style={styles.infoLabel}>
-                        {detailItem.type === 'hotel' ? 'Check-in / Out: ' : 'Opening Hours: '}
+                    {detailItem.day?.stops && detailItem.day.stops.length > 0 && (
+                      <View style={{ gap: 6, marginBottom: 4 }}>
+                        <Text style={styles.infoLabel}>Planned Stops:</Text>
+                        {detailItem.day.stops.map((stop) => (
+                          <Text key={stop.placeId} style={styles.infoRow}>
+                            • {stop.name} ({stop.category.replace('_', ' ')})
+                            {stop.priceUsd > 0 ? ` · ~$${stop.priceUsd}` : ' · Free'}
+                          </Text>
+                        ))}
+                      </View>
+                    )}
+                    {detailItem.day?.stay && (
+                      <Text style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Overnight Stay: </Text>
+                        {detailItem.day.stay.name} (~${detailItem.day.stay.nightlyUsd}/night)
                       </Text>
-                      {detailItem.type === 'hotel' ? '14:00 · Check-out 12:00' : '09:00 – 19:00'}
-                    </Text>
-                    <Text style={styles.infoRow}>
-                      <Text style={styles.infoLabel}>Plans: </Text>
-                      {detailItem.type === 'hotel'
-                        ? 'Luggage drop-off, courtyard tea, airport transfer'
-                        : 'Guided walk, photo spots, local artisan market'}
-                    </Text>
+                    )}
+                    {detailItem.day?.transfer && (
+                      <Text style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Transfer: </Text>
+                        {detailItem.day.transfer.mode.toUpperCase()} · {detailItem.day.transfer.serviceName} ({detailItem.day.transfer.durationMinutes} min)
+                      </Text>
+                    )}
+                    {detailItem.day && (
+                      <Text style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Pace & Distance: </Text>
+                        {detailItem.day.duration} · {detailItem.day.distance}
+                      </Text>
+                    )}
                   </View>
 
                   {/* System-themed Full-Width Audio Player */}

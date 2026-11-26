@@ -56,14 +56,23 @@ export interface PriceRange {
   currency: string;
   min_price?: number | null;
   max_price?: number | null;
+  min_amount?: string | number | null;
+  max_amount?: string | number | null;
 }
 
 export interface PlaceSummary {
   place_id: string;
   destination_id: string;
-  category: 'market' | 'religious_site' | 'restaurant' | 'landmark' | 'museum';
+  category: 'market' | 'religious_site' | 'restaurant' | 'landmark' | 'museum' | 'accommodation';
+  tags?: string[];
   name: string;
-  coordinates: Coordinates;
+  coordinates?: Coordinates;
+  lat?: number | null;
+  lon?: number | null;
+  image_url?: string;
+  short_description?: string;
+  rating?: number | null;
+  reviews_count?: number;
   location_source?: {
     name?: string;
     url?: string;
@@ -118,6 +127,47 @@ export interface PlacePhoto {
   author?: string;
   license?: string;
   caption?: string | null;
+}
+
+export interface StayCatalogItem {
+  stay_id: string;
+  destination_id: string;
+  name: string;
+  address: string;
+  coordinates?: Coordinates | null;
+  amenities: string[];
+  website_url?: string | null;
+  nightly_estimate?: {
+    price: {
+      amount: string | number;
+      currency: string;
+    };
+    data_status?: string;
+  } | null;
+  rating?: number | null;
+  review_count?: number;
+}
+
+export interface TransportLeg {
+  origin_id: string;
+  destination_id: string;
+  departure_at: string;
+  arrival_at: string;
+  timezone: string;
+}
+
+export interface TransportOptionItem {
+  option_id: string;
+  mode: 'train' | 'bus' | 'flight' | 'taxi';
+  service_name: string;
+  service_date: string;
+  legs: TransportLeg[];
+  duration_minutes: number;
+  data_status?: string;
+  fare?: {
+    amount: string | number;
+    currency: string;
+  } | null;
 }
 
 const REMOTE_BASE_URL = 'https://samo-backend-production.up.railway.app';
@@ -240,6 +290,7 @@ export class SamoApi {
         const lon = s.coordinates?.lon ?? s.coordinates?.lng ?? s.lon ?? s.lng ?? s.longitude ?? null;
         return {
           place_id: s.stay_id || s.place_id || s.id,
+          destination_id: s.destination_id || '',
           name: s.name || s.title || 'Accommodation',
           category: 'accommodation',
           rating: s.rating ?? null,
@@ -258,11 +309,70 @@ export class SamoApi {
   }
 
   /**
+   * Fetch raw stay listings with nightly price estimates for trip planning
+   */
+  static async getDetailedStays(params: {
+    destination_id: string;
+    limit?: number;
+  }): Promise<StayCatalogItem[]> {
+    try {
+      const token = await this.getGuestToken();
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const limit = params.limit ?? 30;
+      const res = await fetch(
+        `${BASE_URL}/api/v1/stays?destination_id=${encodeURIComponent(params.destination_id)}&limit=${limit}`,
+        { headers }
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.items || [];
+    } catch (err) {
+      console.warn('[SamoApi] Failed to fetch detailed stays:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Search intercity transport options (trains, buses, flights) between destinations
+   */
+  static async searchTransport(params: {
+    origin_id: string;
+    destination_id: string;
+    date: string;
+    limit?: number;
+  }): Promise<TransportOptionItem[]> {
+    try {
+      const token = await this.getGuestToken();
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const query = new URLSearchParams({
+        origin_id: params.origin_id,
+        destination_id: params.destination_id,
+        date: params.date,
+        limit: String(params.limit ?? 10),
+      });
+      const res = await fetch(`${BASE_URL}/api/v1/transport/search?${query.toString()}`, {
+        headers,
+      });
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.items || [];
+    } catch (err) {
+      console.warn('[SamoApi] Failed to search transport:', err);
+      return [];
+    }
+  }
+
+  /**
    * Browse places filtered by destination and/or category
    */
   static async getPlaces(params?: {
     destination_id?: string;
     category?: string;
+    tag?: string;
     language?: string;
     limit?: number;
     cursor?: string;
@@ -271,6 +381,7 @@ export class SamoApi {
       const query = new URLSearchParams();
       if (params?.destination_id) query.append('destination_id', params.destination_id);
       if (params?.category) query.append('category', params.category);
+      if (params?.tag) query.append('tag', params.tag);
       if (params?.language) query.append('language', resolveBackendLanguage(params.language));
       if (params?.limit) query.append('limit', String(params.limit));
       if (params?.cursor) query.append('cursor', params.cursor);
@@ -325,6 +436,13 @@ export class SamoApi {
     } catch (err) {
       return [];
     }
+  }
+
+  /**
+   * Public helper for other API modules to reuse the active guest bearer token.
+   */
+  static async getAccessToken(): Promise<string | null> {
+    return this.getGuestToken();
   }
 
   /**

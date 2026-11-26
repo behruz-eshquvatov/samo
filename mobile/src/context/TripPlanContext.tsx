@@ -1,13 +1,53 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
+import { generatePersonalizedVariants } from '../services/tripPlanner';
+
+export type BudgetCurrency = 'USD' | 'EUR' | 'UZS';
+
+export interface TripPlanStop {
+  placeId: string;
+  name: string;
+  category: string;
+  tags: string[];
+  city: string;
+  priceUsd: number;
+  coordinates?: { lat: number; lon: number };
+  imageUrl?: string;
+  isPartner?: boolean;
+}
+
+export interface TripPlanStay {
+  stayId: string;
+  name: string;
+  nightlyUsd: number;
+  address?: string;
+  websiteUrl?: string | null;
+  coordinates?: { lat: number; lon: number };
+}
+
+export interface TripPlanTransfer {
+  fromCity: string;
+  toCity: string;
+  mode: string;
+  serviceName: string;
+  durationMinutes: number;
+  departureTime?: string;
+  estCostUsd: number;
+}
 
 export interface TripPlanDay {
   dayNumber: number;
   city: string;
+  destinationId?: string;
   title: string;
+  summary?: string;
   duration: string;
   distance: string;
   budgetEst: number;
   monuments: string[];
+  stops?: TripPlanStop[];
+  stay?: TripPlanStay;
+  transfer?: TripPlanTransfer;
+  imageUrl?: string;
   partnerStop?: {
     name: string;
     perk: string;
@@ -23,16 +63,23 @@ export interface TripPlanVariant {
   avgDailyBudget: number;
   totalBudget: number;
   matchScore: number;
+  paceLabel?: string;
+  source?: 'llm+backend' | 'backend' | 'fallback';
   days: TripPlanDay[];
 }
 
 export interface UserPreferences {
   language: string;
+  userName?: string;
   originCountry: string;
   durationDays: number;
   selectedCities: string[];
   budgetLevel: 'backpacker' | 'balanced' | 'luxury';
   totalBudget: number;
+  budgetCurrency: BudgetCurrency;
+  budgetUsd: number;
+  selectedCategories: string[];
+  selectedPlaceTypes: string[];
   selectedTastes: string[];
   skipMuseums: boolean;
   transcriptVoicePrompt: string;
@@ -43,33 +90,44 @@ interface TripPlanContextType {
   hasCompletedOnboarding: boolean;
   activePlanVariant: 'A' | 'B' | 'C';
   variants: TripPlanVariant[];
+  variantsLoading: boolean;
+  variantsError: string | null;
   updatePreferences: (partial: Partial<UserPreferences>) => void;
   setActivePlanVariant: (variantId: 'A' | 'B' | 'C') => void;
+  setVariants: (variants: TripPlanVariant[]) => void;
+  regenerateVariants: (overridePrefs?: Partial<UserPreferences>) => Promise<void>;
   completeOnboarding: () => void;
   resetOnboarding: () => void;
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
-  language: 'English (US)',
+  language: 'English',
   originCountry: 'Germany',
   durationDays: 5,
   selectedCities: ['Tashkent', 'Samarkand'],
   budgetLevel: 'balanced',
   totalBudget: 600,
-  selectedTastes: ['Historic Architecture', 'Authentic Chaikhanas & Plov', 'Ancient Bazaars', 'Silk Road Legends'],
+  budgetCurrency: 'USD',
+  budgetUsd: 600,
+  selectedCategories: ['historical', 'silk_road', 'food', 'bazaars'],
+  selectedPlaceTypes: ['madrasahs', 'parks'],
+  selectedTastes: ['historical', 'silk_road', 'food', 'bazaars', 'madrasahs', 'parks'],
   skipMuseums: true,
-  transcriptVoicePrompt: "I'm from Germany, staying 5 days in Tashkent and Samarkand. I brought around $600. I love historic architecture and street food, but I really don't like boring museums…",
+  transcriptVoicePrompt:
+    "I'm from Germany, staying 5 days in Tashkent and Samarkand. I brought around $600. I love historic architecture and street food, but I really don't like boring museums…",
 };
 
-const SAMPLE_VARIANTS: TripPlanVariant[] = [
+export const FALLBACK_VARIANTS: TripPlanVariant[] = [
   {
     id: 'A',
     name: 'Architectural Wonders & Plov Trail',
     tagline: 'Registan illuminations, Gur-e-Amir, hot tandir somsa & Chustiy Chaikhana',
-    highlightTheme: 'Historic Domes • Authentic Street Food • No Boring Museums',
+    highlightTheme: 'Historic Domes • Authentic Street Food • Curated Route',
     avgDailyBudget: 114,
     totalBudget: 570,
     matchScore: 98,
+    paceLabel: 'Balanced',
+    source: 'fallback',
     days: [
       {
         dayNumber: 1,
@@ -77,13 +135,8 @@ const SAMPLE_VARIANTS: TripPlanVariant[] = [
         title: 'Khast Imam & Ancient Kaffal Shashi',
         duration: '5.2 hrs',
         distance: '4.8 km walk',
-        budgetEst: 32,
-        monuments: ['Khast Imam Complex', '7th-Century Uthman Quran', 'Barak-Khan Madrassah'],
-        partnerStop: {
-          name: 'Chustiy Chaikhana (Ankhor Canal)',
-          perk: 'Free ceremonial piyola tea + 10% discount on Tashkent wedding plov',
-          distanceAway: '8 min walk',
-        },
+        budgetEst: 85,
+        monuments: ['Khast Imam Complex', 'Barak-Khan Madrassah', 'Chorsu Bazaar'],
       },
       {
         dayNumber: 2,
@@ -91,40 +144,8 @@ const SAMPLE_VARIANTS: TripPlanVariant[] = [
         title: 'Amir Timur & Gur-e-Amir Mausoleum',
         duration: '6.5 hrs',
         distance: '6.1 km walk',
-        budgetEst: 38,
-        monuments: ['Gur-e-Amir Azure Crypt', 'Amir Timur Equestrian Bronze', 'Ruhabad Mausoleum'],
-        partnerStop: {
-          name: 'Samarkand Somsa Tandir Guild',
-          perk: 'Fresh puff-pastry somsa with hot mountain cumin',
-          distanceAway: '5 min walk',
-        },
-      },
-      {
-        dayNumber: 3,
-        city: 'Samarkand',
-        title: 'Registan Ensemble & Siab Spice Market',
-        duration: '7.0 hrs',
-        distance: '5.4 km walk',
-        budgetEst: 45,
-        monuments: ['Ulugh Beg Madrassah', 'Sher-Dor Majolica Lions', 'Tilya-Kori Gilded Mosque'],
-      },
-      {
-        dayNumber: 4,
-        city: 'Samarkand',
-        title: 'Shah-i-Zinda Turquoise Avenue & Sunset Stroll',
-        duration: '5.8 hrs',
-        distance: '4.2 km walk',
-        budgetEst: 35,
-        monuments: ['Shah-i-Zinda Living King Staircase', 'Bibi-Khanym Colosseum Portal'],
-      },
-      {
-        dayNumber: 5,
-        city: 'Tashkent',
-        title: 'Chorsu Bazaar Silk & Spices Wrap-Up',
-        duration: '4.5 hrs',
-        distance: '3.8 km walk',
-        budgetEst: 28,
-        monuments: ['Chorsu Turquoise Dome', 'Artisan Bread Bakers Row', 'Kukeldash Madrassah'],
+        budgetEst: 115,
+        monuments: ['Gur-e-Amir Mausoleum', 'Registan Square', 'Siab Bazaar'],
       },
     ],
   },
@@ -132,111 +153,61 @@ const SAMPLE_VARIANTS: TripPlanVariant[] = [
     id: 'B',
     name: 'Hidden Mahallas & Artisan Crafts',
     tagline: 'Deep dive into local courtyards, ceramic workshops, Suzani guilds & tea culture',
-    highlightTheme: 'Artisan Tile Guilds • Ceramic Masterclasses • Bazaar Immersion',
+    highlightTheme: 'Artisan Guilds • Ceramic Workshops • Bazaar Immersion',
     avgDailyBudget: 92,
     totalBudget: 460,
-    matchScore: 92,
+    matchScore: 93,
+    paceLabel: 'Relaxed',
+    source: 'fallback',
     days: [
       {
         dayNumber: 1,
         city: 'Tashkent',
-        title: 'Old Town Mahalla Courtyards & Suzani Guild',
+        title: 'Old Town Mahalla Courtyards & Chorsu',
         duration: '4.8 hrs',
         distance: '4.1 km walk',
-        budgetEst: 28,
-        monuments: ['Old Mahalla Labyrinths', 'Traditional Woodcarver Guild'],
+        budgetEst: 75,
+        monuments: ['Chorsu Bazaar', 'Kukeldash Madrasah'],
       },
       {
         dayNumber: 2,
         city: 'Samarkand',
-        title: 'Konigil UNESCO Silk Paper Watermill',
+        title: 'Konigil Paper Mill & Bibi-Khanym',
         duration: '5.5 hrs',
         distance: '5.0 km walk',
-        budgetEst: 34,
-        monuments: ['Meros Mulberry Paper Mill', 'Ancient Siab Pottery Kiln'],
-      },
-      {
-        dayNumber: 3,
-        city: 'Samarkand',
-        title: 'Bibi-Khanym Arcades & Handcrafted Carpets',
-        duration: '6.0 hrs',
-        distance: '4.9 km walk',
-        budgetEst: 40,
-        monuments: ['Bibi-Khanym Mosque', 'Hujum Silk Carpet Workshop'],
-      },
-      {
-        dayNumber: 4,
-        city: 'Samarkand',
-        title: 'Ulugh Beg Astronomical Observatory & Stars',
-        duration: '4.5 hrs',
-        distance: '3.5 km walk',
-        budgetEst: 30,
-        monuments: ['Ulugh Beg Sextant Trench', 'Afrosiyob Murals Viewpoint'],
-      },
-      {
-        dayNumber: 5,
-        city: 'Tashkent',
-        title: 'Chorsu Spice Masters & Souvenir Guilds',
-        duration: '4.0 hrs',
-        distance: '3.2 km walk',
-        budgetEst: 25,
-        monuments: ['Chorsu Dome Inner Gallery', 'Gulbazar Copper Engravers'],
+        budgetEst: 95,
+        monuments: ['Konigil Silk Paper Mill', 'Bibi-Khanym Mosque'],
       },
     ],
   },
   {
     id: 'C',
-    name: 'Silk Guilds & Desert Stargazing',
-    tagline: 'Ancient oasis yurt camping, master weavers, astronomy & night minarets',
-    highlightTheme: 'Oasis Desert Lodging • UNESCO Silk Weavers • Night Registan',
+    name: 'Silk Road Legends & Stargazing',
+    tagline: 'Observatories, turquoise avenues, heritage tea houses & evening illuminations',
+    highlightTheme: 'Astronomy • Heritage Mosques • Evening Lights',
     avgDailyBudget: 124,
     totalBudget: 620,
     matchScore: 90,
+    paceLabel: 'Explorer',
+    source: 'fallback',
     days: [
       {
         dayNumber: 1,
         city: 'Tashkent',
-        title: 'Silk Weavers Guild & Khast Imam',
+        title: 'Hazrati Imam & Navoi Theater District',
         duration: '4.5 hrs',
         distance: '3.5 km walk',
-        budgetEst: 35,
-        monuments: ['Hazrati Imam Square', 'Silk Weavers Workshop'],
+        budgetEst: 90,
+        monuments: ['Hazrati Imam Complex', 'Navoi Opera Square'],
       },
       {
         dayNumber: 2,
         city: 'Samarkand',
-        title: 'Registan Evening Illumination & Masterclasses',
+        title: 'Ulugh Beg Observatory & Shah-i-Zinda',
         duration: '6.0 hrs',
         distance: '4.8 km walk',
-        budgetEst: 42,
-        monuments: ['Registan Night Lights', 'Ceramic Workshop Guild'],
-      },
-      {
-        dayNumber: 3,
-        city: 'Samarkand',
-        title: 'Ulugh Beg Ancient Observatory & Sextant',
-        duration: '5.0 hrs',
-        distance: '3.8 km walk',
-        budgetEst: 30,
-        monuments: ['Ulugh Beg Observatory', 'Silk Road Astronomy Museum'],
-      },
-      {
-        dayNumber: 4,
-        city: 'Aydarkul',
-        title: 'Desert Oasis Yurt Camp & Stargazing',
-        duration: '7.5 hrs',
-        distance: '2.5 km walk',
-        budgetEst: 55,
-        monuments: ['Kyzylkum Desert Dunes', 'Nomadic Yurt Settlement'],
-      },
-      {
-        dayNumber: 5,
-        city: 'Tashkent',
-        title: 'Chorsu Bazaar Ceramic Vault & Farewell Plov',
-        duration: '4.0 hrs',
-        distance: '3.0 km walk',
-        budgetEst: 28,
-        monuments: ['Chorsu Spice Vaults', 'Old City Tea House'],
+        budgetEst: 120,
+        monuments: ['Ulugh Beg Observatory', 'Shah-i-Zinda'],
       },
     ],
   },
@@ -246,9 +217,13 @@ const TripPlanContext = createContext<TripPlanContextType>({
   preferences: DEFAULT_PREFERENCES,
   hasCompletedOnboarding: false,
   activePlanVariant: 'A',
-  variants: SAMPLE_VARIANTS,
+  variants: FALLBACK_VARIANTS,
+  variantsLoading: false,
+  variantsError: null,
   updatePreferences: () => {},
   setActivePlanVariant: () => {},
+  setVariants: () => {},
+  regenerateVariants: async () => {},
   completeOnboarding: () => {},
   resetOnboarding: () => {},
 });
@@ -257,18 +232,56 @@ export const TripPlanProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(false);
   const [activePlanVariant, setActivePlanVariant] = useState<'A' | 'B' | 'C'>('A');
+  const [variants, setVariants] = useState<TripPlanVariant[]>(FALLBACK_VARIANTS);
+  const [variantsLoading, setVariantsLoading] = useState<boolean>(false);
+  const [variantsError, setVariantsError] = useState<string | null>(null);
 
-  const updatePreferences = (partial: Partial<UserPreferences>) => {
+  const updatePreferences = useCallback((partial: Partial<UserPreferences>) => {
     setPreferences((prev) => ({ ...prev, ...partial }));
-  };
+  }, []);
 
-  const completeOnboarding = () => {
+  const regenerateVariants = useCallback(
+    async (overridePrefs?: Partial<UserPreferences>) => {
+      const merged = { ...preferences, ...overridePrefs };
+      if (overridePrefs) {
+        setPreferences(merged);
+      }
+      setVariantsLoading(true);
+      setVariantsError(null);
+      try {
+        const generated = await generatePersonalizedVariants({
+          language: merged.language,
+          selectedCategories: merged.selectedCategories,
+          selectedPlaceTypes: merged.selectedPlaceTypes,
+          selectedCities: merged.selectedCities,
+          durationDays: merged.durationDays,
+          budgetUsd: merged.budgetUsd,
+          budgetCurrency: merged.budgetCurrency,
+          totalBudgetOriginal: merged.totalBudget,
+          userName: merged.userName,
+          originCountry: merged.originCountry,
+        });
+        if (generated.length > 0) {
+          setVariants(generated);
+          setActivePlanVariant('A');
+        }
+      } catch (err: any) {
+        console.warn('[TripPlanContext] Failed to generate variants:', err);
+        setVariantsError(err?.message || 'Could not generate personalized routes.');
+      } finally {
+        setVariantsLoading(false);
+      }
+    },
+    [preferences]
+  );
+
+  const completeOnboarding = useCallback(() => {
     setHasCompletedOnboarding(true);
-  };
+  }, []);
 
-  const resetOnboarding = () => {
+  const resetOnboarding = useCallback(() => {
     setHasCompletedOnboarding(false);
-  };
+  }, []);
 
   return (
     <TripPlanContext.Provider
@@ -276,9 +289,13 @@ export const TripPlanProvider: React.FC<{ children: ReactNode }> = ({ children }
         preferences,
         hasCompletedOnboarding,
         activePlanVariant,
-        variants: SAMPLE_VARIANTS,
+        variants,
+        variantsLoading,
+        variantsError,
         updatePreferences,
         setActivePlanVariant,
+        setVariants,
+        regenerateVariants,
         completeOnboarding,
         resetOnboarding,
       }}

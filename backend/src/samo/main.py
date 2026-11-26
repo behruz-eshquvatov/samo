@@ -53,6 +53,8 @@ from samo.modules.places.photos import router as photos_router
 from samo.modules.places.recommendation_events import router as recommendation_events_router
 from samo.modules.places.recommendations import router as recommendations_router
 from samo.modules.places.router import router as places_router
+from samo.modules.prices.models import ProductPrice, ProductPriceInquiry, ProductPriceReport
+from samo.modules.prices.router import router as prices_router
 from samo.modules.planning.models import PlanRequest
 from samo.modules.planning.router import router as planning_router
 from samo.modules.platform.editorial_catalog import Experience, Station
@@ -119,6 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api.include_router(guests_router)
     api.include_router(phrasebook_router)
     api.include_router(places_router)
+    api.include_router(prices_router)
     api.include_router(photos_router)
     api.include_router(transport_router)
     api.include_router(stays_nearby_router)
@@ -154,6 +157,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await db.execute(select(PushDevice.id).limit(0))
             await db.execute(select(MediaAsset.id).limit(0))
             await db.execute(select(Place.id).limit(0))
+            await db.execute(select(ProductPrice.id).limit(0))
+            await db.execute(select(ProductPriceInquiry.id).limit(0))
+            await db.execute(select(ProductPriceReport.id).limit(0))
             await db.execute(select(PlacePhoto.id).limit(0))
             await db.execute(select(PlaceImport.id).limit(0))
             await db.execute(select(Station.id).limit(0))

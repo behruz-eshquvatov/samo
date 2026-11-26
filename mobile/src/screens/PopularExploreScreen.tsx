@@ -69,27 +69,56 @@ export function PopularExploreScreen({ onGoToLocation }: PopularExploreScreenPro
       setLoading(true);
       let items: PlaceSummary[] = [];
       if (selectedCategory === 'accommodation') {
-        items = await SamoApi.getStays({ limit: 30 });
+        items = await SamoApi.getStays({ limit: 10 });
       } else if (selectedCategory === 'all') {
         const [placesItems, staysItems] = await Promise.all([
-          SamoApi.getPlaces({ limit: 30 }),
-          SamoApi.getStays({ limit: 15 }),
+          SamoApi.getPlaces({ limit: 10 }),
+          SamoApi.getStays({ limit: 10 }),
         ]);
         items = [...placesItems, ...staysItems];
       } else {
         items = await SamoApi.getPlaces({
           category: selectedCategory,
-          limit: 30,
+          limit: 10,
         });
       }
       if (!mounted) return;
-      const sorted = [...items].sort((a, b) => {
-        const ratingDiff = (b.rating ?? 0) - (a.rating ?? 0);
-        if (Math.abs(ratingDiff) > 0.05) return ratingDiff;
-        return (b.reviews_count ?? 0) - (a.reviews_count ?? 0);
-      });
+      const sorted = [...items]
+        .sort((a, b) => {
+          const ratingDiff = (b.rating ?? 0) - (a.rating ?? 0);
+          if (Math.abs(ratingDiff) > 0.05) return ratingDiff;
+          return (b.reviews_count ?? 0) - (a.reviews_count ?? 0);
+        })
+        .slice(0, 10);
       setPlaces(sorted);
       setLoading(false);
+
+      // Hydrate cover photos from /api/v1/places/{id}/photos
+      const hydrated = await Promise.all(
+        sorted.map(async (item) => {
+          if (item.image_url) return item;
+          if (item.category === 'accommodation') {
+            return {
+              ...item,
+              image_url: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=80',
+            };
+          }
+          try {
+            const photos = await SamoApi.getPlacePhotos(item.place_id);
+            if (photos.length > 0) {
+              const url = photos[0].url;
+              const fullUrl = url.startsWith('http')
+                ? url
+                : Platform.OS === 'web'
+                ? `/samo-proxy${url}`
+                : `https://samo-backend-production.up.railway.app${url}`;
+              return { ...item, image_url: fullUrl };
+            }
+          } catch {}
+          return item;
+        })
+      );
+      if (mounted) setPlaces(hydrated);
     })();
     return () => {
       mounted = false;

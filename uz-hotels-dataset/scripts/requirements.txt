@@ -1,3 +1,0 @@
-# 00_build_seed.py and 05_validate.py need only the Python standard library.
-requests>=2.31      # 01_fetch_osm.py, 02_geocode_gaps.py, 04_fetch_images.py
-Pillow>=10.0        # 03_make_placeholders.py

@@ -23,6 +23,7 @@ from samo_ai.llm.client import ToolCall
 from samo_ai.tools import partners as partner_tools
 from samo_ai.tools.itinerary import ItineraryPlanner
 from samo_ai.tools.places import MockPlaceSource, Place, PlaceSource, SamoBackendPlaceSource, compact, to_card
+from samo_ai.tools.prices import CsvPriceSource, PriceSource, SamoBackendPriceSource
 from samo_ai.tools.routes import FallbackRouteProvider, MockRouteProvider, OSRMRouteProvider, RouteError, RouteProvider
 from samo_ai.tools.story import nearby_story
 from samo_ai.voice.cache import Cache, InMemoryCache, make_key
@@ -37,6 +38,7 @@ class Deps:
 
     settings: Settings
     places: PlaceSource
+    prices: PriceSource
     partners: partner_tools.PartnerSource
     routes: RouteProvider
     kb: KnowledgeBase
@@ -46,10 +48,13 @@ class Deps:
 
 def build_deps(settings: Settings, cache: Cache | None = None) -> Deps:
     cache = cache or InMemoryCache()
+    csv_prices = CsvPriceSource(settings.prices_fixture, settings.usd_to_uzs)
     if settings.places_provider == "samo_backend":
         places: PlaceSource = SamoBackendPlaceSource(settings.samo_api_url or "", cache)
+        prices: PriceSource = SamoBackendPriceSource(settings.samo_api_url or "", cache, fallback=csv_prices)
     else:
         places = MockPlaceSource(settings.places_fixture)
+        prices = csv_prices
     routes: RouteProvider = MockRouteProvider()
     if settings.routing_provider == "osrm":
         routes = FallbackRouteProvider(
@@ -62,7 +67,7 @@ def build_deps(settings: Settings, cache: Cache | None = None) -> Deps:
         )
     kb = KnowledgeBase.load(settings.knowledge_dir, embedding_model=settings.embedding_model,
                             min_score=settings.rag_min_score, require_verified=settings.kb_require_verified)
-    return Deps(settings, places, partner_tools.JsonPartnerSource(settings.partners_file), routes, kb, cache,
+    return Deps(settings, places, prices, partner_tools.JsonPartnerSource(settings.partners_file), routes, kb, cache,
                 ItineraryPlanner(places, routes, settings.usd_to_uzs))
 
 
@@ -139,6 +144,10 @@ class GetNearbyStoryArgs(BaseModel):
 class ShowOnMapArgs(BaseModel):
     place_ids: list[str] = Field(default_factory=list)
     with_route: bool = Field(default=False, description="Also draw the route computed earlier in this turn.")
+
+
+class LookupProductPriceArgs(BaseModel):
+    query: str = Field(min_length=1, max_length=120, description="Product or item name in English, e.g. 'adras fabric', 'apples', 'americano'.")
 
 
 # --- Handlers --------------------------------------------------------------------------------
@@ -292,6 +301,20 @@ async def _show_on_map(args: ShowOnMapArgs, t: ToolContext) -> ToolOutcome:
     return ToolOutcome(result={"shown": True}, events=[MapActionEvent(action="show_places", place_ids=args.place_ids)])
 
 
+async def _lookup_product_price(args: LookupProductPriceArgs, t: ToolContext) -> ToolOutcome:
+    key = make_key("product_price", args.query.strip().lower())
+    items = t.deps.cache.get(key)
+    if items is None:
+        items = await t.deps.prices.search(args.query, limit=5)
+        t.deps.cache.set(key, items, ttl_s=120)
+    if not items:
+        return ToolOutcome(result={"items": [], "note": "No matching product in the price catalog. Say so honestly."})
+    return ToolOutcome(result={
+        "items": [item.model_dump(exclude_none=True) for item in items],
+        "note": "Approximate baseline local prices in Uzbekistan (USD and UZS), plus tourist-reported prices when available. Present as estimates.",
+    })
+
+
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
@@ -312,6 +335,7 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec("get_landmark_info", "Verified facts about a landmark from the knowledge base.", GetLandmarkInfoArgs, _get_landmark_info),
     ToolSpec("get_nearby_story", "Audio-guide story of the closest monument and which side it is on.", GetNearbyStoryArgs, _get_nearby_story),
     ToolSpec("show_on_map", "Show places (and optionally the last route) on the guest's map.", ShowOnMapArgs, _show_on_map),
+    ToolSpec("lookup_product_price", "Look up approximate local prices in Uzbekistan (USD and UZS) for groceries, drinks, coffee, or goods.", LookupProductPriceArgs, _lookup_product_price),
 )
 
 

@@ -21,7 +21,8 @@ import {
 } from '@expo-google-fonts/inter';
 import { Colors } from './theme/colors';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
-import { TripPlanProvider, useTripPlan } from './context/TripPlanContext';
+import { TripPlanProvider, useTripPlan, BudgetCurrency } from './context/TripPlanContext';
+import { convertToUsd, deriveBudgetLevel } from './services/tripPlanner';
 import { LanguageScreen, LANGUAGES } from './screens/onboarding/LanguageScreen';
 import { PermissionsScreen } from './screens/onboarding/PermissionsScreen';
 import { InstructionScreen } from './screens/onboarding/InstructionScreen';
@@ -51,12 +52,31 @@ import { AnimatedPressable } from './components/common/AnimatedPressable';
 import { FadeTransition } from './components/common/FadeTransition';
 
 type AppRoute = '/language' | '/permissions' | '/personalization' | '/duration' | '/budget' | '/variants' | '/hotels' | '/instruction' | '/chat' | '/app';
+type AppTab = 'explore' | 'routes' | 'prices' | 'popular';
+
+const TAB_PATHS: Record<AppTab, string> = {
+  explore: '/app/map',
+  routes: '/app/plan',
+  prices: '/app/prices',
+  popular: '/app/explore',
+};
+
+function getInitialTab(): AppTab {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const path = window.location.pathname;
+    if (path === '/app/plan') return 'routes';
+    if (path === '/app/prices') return 'prices';
+    if (path === '/app/explore') return 'popular';
+  }
+  return 'explore';
+}
 
 function getInitialRoute(): AppRoute {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    const path = window.location.pathname as AppRoute;
-    if (['/language', '/permissions', '/personalization', '/duration', '/budget', '/variants', '/hotels', '/instruction', '/chat', '/app'].includes(path)) {
-      return path;
+    const path = window.location.pathname;
+    if (path.startsWith('/app')) return '/app';
+    if (['/language', '/permissions', '/personalization', '/duration', '/budget', '/variants', '/hotels', '/instruction', '/chat'].includes(path)) {
+      return path as AppRoute;
     }
   }
   return '/language';
@@ -64,7 +84,13 @@ function getInitialRoute(): AppRoute {
 
 function MainApp() {
   const { isNight, colors } = useTheme();
-  const { completeOnboarding, updatePreferences, setActivePlanVariant } = useTripPlan();
+  const {
+    preferences,
+    completeOnboarding,
+    updatePreferences,
+    setActivePlanVariant,
+    regenerateVariants,
+  } = useTripPlan();
   const insets = useSafeAreaInsets();
   const [route, setRoute] = useState<AppRoute>(getInitialRoute);
   const [selectedLangCode, setSelectedLangCode] = useState('EN');
@@ -72,7 +98,7 @@ function MainApp() {
   const [locationAllowed, setLocationAllowed] = useState(false);
   const [notificationsAllowed, setNotificationsAllowed] = useState(false);
   const [wokenByVoice, setWokenByVoice] = useState(false);
-  const [activeTab, setActiveTab] = useState<'explore' | 'routes' | 'prices' | 'popular'>('explore');
+  const [activeTab, setActiveTab] = useState<AppTab>(getInitialTab);
   const [focusedPlace, setFocusedPlace] = useState<PlaceSummary | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
@@ -80,13 +106,24 @@ function MainApp() {
   const navigate = (nextRoute: AppRoute) => {
     setRoute(nextRoute);
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.history.pushState({}, '', nextRoute);
+      const targetUrl = nextRoute === '/app' ? TAB_PATHS[activeTab] : nextRoute;
+      window.history.pushState({}, '', targetUrl);
+    }
+  };
+
+  const selectTab = (tab: AppTab) => {
+    setActiveTab(tab);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.history.pushState({}, '', TAB_PATHS[tab]);
     }
   };
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      const onPopState = () => setRoute(getInitialRoute());
+      const onPopState = () => {
+        setRoute(getInitialRoute());
+        setActiveTab(getInitialTab());
+      };
       window.addEventListener('popstate', onPopState);
       return () => window.removeEventListener('popstate', onPopState);
     }
@@ -173,10 +210,19 @@ function MainApp() {
   if (route === '/personalization') {
     return (
       <PersonalizationScreen
+        initialSelected={{
+          categories: preferences.selectedCategories,
+          places: preferences.selectedPlaceTypes,
+          cities: preferences.selectedCities,
+        }}
         onContinue={({ categories, places, cities }) => {
+          const resolvedCities = cities.length > 0 ? cities : ['Tashkent', 'Samarkand'];
           updatePreferences({
+            selectedCategories: categories,
+            selectedPlaceTypes: places,
             selectedTastes: [...categories, ...places],
-            selectedCities: cities,
+            selectedCities: resolvedCities,
+            skipMuseums: !places.includes('museums'),
           });
           navigate('/duration');
         }}
@@ -187,8 +233,10 @@ function MainApp() {
   if (route === '/duration') {
     return (
       <DurationScreen
+        initialDays={preferences.durationDays}
         onContinue={(durationDays) => {
-          updatePreferences({ durationDays });
+          const clampedDays = Math.max(1, Math.min(30, durationDays));
+          updatePreferences({ durationDays: clampedDays });
           navigate('/budget');
         }}
       />
@@ -198,9 +246,23 @@ function MainApp() {
   if (route === '/budget') {
     return (
       <BudgetScreen
-        onComplete={({ totalBudget }) => {
-          updatePreferences({ totalBudget });
+        onComplete={({ totalBudget, currency, name, originCountry }) => {
+          const budgetCurrency = (['USD', 'EUR', 'UZS'].includes(currency)
+            ? currency
+            : 'USD') as BudgetCurrency;
+          const budgetUsd = convertToUsd(totalBudget, budgetCurrency);
+          const budgetLevel = deriveBudgetLevel(budgetUsd, preferences.durationDays);
+          const nextPrefs = {
+            totalBudget,
+            budgetCurrency,
+            budgetUsd,
+            budgetLevel,
+            ...(name ? { userName: name } : {}),
+            ...(originCountry ? { originCountry } : {}),
+          };
+          updatePreferences(nextPrefs);
           navigate('/variants');
+          void regenerateVariants(nextPrefs);
         }}
       />
     );
@@ -213,7 +275,10 @@ function MainApp() {
           setActivePlanVariant(variantId);
           navigate('/hotels');
         }}
-        onRegenerate={() => navigate('/personalization')}
+        onRegenerate={() => {
+          void regenerateVariants();
+        }}
+        onEditPreferences={() => navigate('/personalization')}
       />
     );
   }
@@ -277,7 +342,7 @@ function MainApp() {
             <PopularExploreScreen
               onGoToLocation={(place) => {
                 setFocusedPlace(place);
-                setActiveTab('explore');
+                selectTab('explore');
               }}
             />
           )}
@@ -298,7 +363,7 @@ function MainApp() {
       >
         {/* Tab 1: Explore */}
         <AnimatedPressable
-          onPress={() => setActiveTab('explore')}
+          onPress={() => selectTab('explore')}
           activeScale={0.88}
           style={styles.navItem}
         >
@@ -331,7 +396,7 @@ function MainApp() {
 
         {/* Tab 2: My Plan */}
         <AnimatedPressable
-          onPress={() => setActiveTab('routes')}
+          onPress={() => selectTab('routes')}
           activeScale={0.88}
           style={styles.navItem}
         >
@@ -388,7 +453,7 @@ function MainApp() {
 
         {/* Tab 3: Prices */}
         <AnimatedPressable
-          onPress={() => setActiveTab('prices')}
+          onPress={() => selectTab('prices')}
           activeScale={0.88}
           style={styles.navItem}
         >
@@ -421,7 +486,7 @@ function MainApp() {
 
         {/* Tab 4: Explore */}
         <AnimatedPressable
-          onPress={() => setActiveTab('popular')}
+          onPress={() => selectTab('popular')}
           activeScale={0.88}
           style={styles.navItem}
         >

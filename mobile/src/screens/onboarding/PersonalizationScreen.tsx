@@ -112,6 +112,11 @@ const CITIES: PersonalizationItem[] = [
 ];
 
 interface PersonalizationScreenProps {
+  initialSelected?: {
+    categories?: string[];
+    places?: string[];
+    cities?: string[];
+  };
   onContinue: (selected: {
     categories: string[];
     places: string[];
@@ -120,11 +125,18 @@ interface PersonalizationScreenProps {
 }
 
 export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
+  initialSelected,
   onContinue,
 }) => {
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [selectedPlaces, setSelectedPlaces] = useState<string[]>([]);
-  const [selectedCities, setSelectedCities] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(
+    initialSelected?.categories ?? []
+  );
+  const [selectedPlaces, setSelectedPlaces] = useState<string[]>(
+    initialSelected?.places ?? []
+  );
+  const [selectedCities, setSelectedCities] = useState<string[]>(
+    initialSelected?.cities ?? ['Tashkent', 'Samarkand']
+  );
   const canContinue = selectedCategories.length > 0;
   const scrollY = useRef(new Animated.Value(0)).current;
   const headerGap = scrollY.interpolate({

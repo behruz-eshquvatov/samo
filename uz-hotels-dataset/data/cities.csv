@@ -1,6 +1,0 @@
-city_key,city,city_uz,region,region_code,tourism_area,country,lat_center,lon_center,price_multiplier,hotel_count,centroid_note
-tashkent,Tashkent,Toshkent,Tashkent City,UZ-TK,Tashkent,Uzbekistan,41.2995,69.2401,1.15,52,Search/map anchor only; never a property coordinate.
-samarkand,Samarkand,Samarqand,Samarqand Region,UZ-SA,Samarkand,Uzbekistan,39.627,66.975,1.1,36,Search/map anchor only; never a property coordinate.
-bukhara,Bukhara,Buxoro,Bukhara Region,UZ-BU,Bukhara,Uzbekistan,39.7747,64.4286,0.92,45,Search/map anchor only; never a property coordinate.
-khiva,Khiva,Xiva,Xorazm Region,UZ-XO,Khorezm,Uzbekistan,41.3783,60.3639,0.85,60,Search/map anchor only; never a property coordinate.
-urgench,Urgench,Urganch,Xorazm Region,UZ-XO,Khorezm,Uzbekistan,41.55,60.6333,0.8,7,Search/map anchor only; never a property coordinate.

@@ -220,6 +220,15 @@ export const BudgetScreen: React.FC<BudgetScreenProps> = ({ onComplete }) => {
     setModalVisible(false);
   };
 
+  const liveAmount = (numIdx + 1) * Math.pow(10, SCALES[scaleIdx].replace(/\s/g, '').length);
+  const liveCurrency = CURRENCIES[currIdx];
+  const approxUsd =
+    liveCurrency === 'EUR'
+      ? Math.round(liveAmount * 1.08)
+      : liveCurrency === 'UZS'
+      ? Math.max(1, Math.round(liveAmount / 12850))
+      : liveAmount;
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
@@ -240,6 +249,22 @@ export const BudgetScreen: React.FC<BudgetScreenProps> = ({ onComplete }) => {
               <Text style={styles.subtitle}>
                 Select your approximate budget spend for this trip.
               </Text>
+              <View
+                style={{
+                  marginTop: 14,
+                  paddingHorizontal: 14,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
+                  {liveAmount.toLocaleString('en-US')} {liveCurrency}
+                  {liveCurrency !== 'USD' ? `  (≈ $${approxUsd} USD)` : ''}
+                </Text>
+              </View>
             </View>
 
             {/* Center: 3 Side-by-Side 3D Cylinder Pickers */}

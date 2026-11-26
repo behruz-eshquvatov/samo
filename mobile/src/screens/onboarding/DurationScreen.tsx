@@ -182,11 +182,12 @@ const NUMBERS = Array.from({ length: 30 }, (_, i) => String(i + 1));
 const UNITS = ['Day', 'Week', 'Month'];
 
 interface DurationScreenProps {
+  initialDays?: number;
   onContinue: (durationDays: number) => void;
 }
 
-export const DurationScreen: React.FC<DurationScreenProps> = ({ onContinue }) => {
-  const [numIdx, setNumIdx] = useState(4); // default 5
+export const DurationScreen: React.FC<DurationScreenProps> = ({ initialDays = 5, onContinue }) => {
+  const [numIdx, setNumIdx] = useState(Math.max(0, Math.min(29, initialDays - 1)));
   const [unitIdx, setUnitIdx] = useState(0); // default Day
 
   const syneFont = Platform.select({
@@ -197,8 +198,8 @@ export const DurationScreen: React.FC<DurationScreenProps> = ({ onContinue }) =>
   const handleContinue = () => {
     const count = numIdx + 1;
     const unit = UNITS[unitIdx];
-    const days = unit === 'Week' ? count * 7 : unit === 'Month' ? count * 30 : count;
-    onContinue(days);
+    const rawDays = unit === 'Week' ? count * 7 : unit === 'Month' ? count * 30 : count;
+    onContinue(Math.max(1, Math.min(30, rawDays)));
   };
 
   return (

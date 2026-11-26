@@ -215,7 +215,7 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
           if (activeCategory === 'All') {
             const stays = await SamoApi.getStays({
               destination_id: selectedDestination ? selectedDestination.id : undefined,
-              limit: 30,
+              limit: 100,
             });
             res = [...res, ...stays.filter((s) => s.lat != null && s.lon != null)];
           }

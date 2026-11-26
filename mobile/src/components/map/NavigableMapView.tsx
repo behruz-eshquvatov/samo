@@ -56,34 +56,64 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
       -webkit-user-select: none;
     }
     .pin-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 20px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
-      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      border: 1px solid #FFFFFF;
       transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     }
+    .pin-icon svg, .cluster-marker svg {
+      width: 11px;
+      height: 11px;
+    }
     .pin-icon.selected {
-      transform: scale(1.25);
+      transform: scale(1.2);
       border-color: #2E9B68;
-      box-shadow: 0 0 0 4px rgba(46, 155, 104, 0.4), 0 8px 18px rgba(0,0,0,0.5);
+      box-shadow: 0 0 0 2px rgba(46, 155, 104, 0.4), 0 4px 10px rgba(0,0,0,0.45);
     }
     .pin-label {
       background: ${isNight ? '#1E293B' : '#FFFFFF'};
       color: ${isNight ? '#F1F5F9' : '#0F172A'};
-      font-size: 11px;
+      font-size: 9px;
       font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 6px;
-      margin-top: 4px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-top: 2px;
       white-space: nowrap;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.22);
       border: 1px solid ${isNight ? '#334155' : '#E2E8F0'};
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .cluster-marker {
+      height: 22px;
+      min-width: 28px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: #E11D48;
+      color: #FFFFFF;
+      border: 1px solid #FFFFFF;
+      box-shadow: 0 2px 7px rgba(0,0,0,0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      transition: transform 0.2s ease;
+    }
+    .cluster-marker.large {
+      height: 25px;
+      min-width: 32px;
+      padding: 0 7px;
+      font-size: 11px;
     }
 
     /* MapLibre Popup Styling */
@@ -208,54 +238,142 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
       } catch (e) {}
     });
 
+    const SVG_ICONS = {
+      landmark: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V10"/><path d="M9 21V10"/><path d="M15 21V10"/><path d="M19 21V10"/><path d="M2 10l10-6 10 6H2z"/></svg>',
+      religious_site: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M6 21v-8a6 6 0 0 1 12 0v8"/><path d="M12 3v4"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/></svg>',
+      restaurant: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>',
+      market: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+      museum: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M4 21V9l8-5 8 5v12"/><path d="M9 21v-6a3 3 0 0 1 6 0v6"/></svg>',
+      hotel: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>',
+      default: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>'
+    };
+
     const categoryConfigs = {
-      landmark: { emoji: '🏛️', bg: '#0284C7' },
-      religious_site: { emoji: '🕌', bg: '#0891B2' },
-      restaurant: { emoji: '🍲', bg: '#D97706' },
-      market: { emoji: '🧺', bg: '#059669' },
-      museum: { emoji: '🏺', bg: '#7C3AED' }
+      landmark: { icon: SVG_ICONS.landmark, bg: '#0284C7' },
+      religious_site: { icon: SVG_ICONS.religious_site, bg: '#0891B2' },
+      restaurant: { icon: SVG_ICONS.restaurant, bg: '#D97706' },
+      market: { icon: SVG_ICONS.market, bg: '#059669' },
+      museum: { icon: SVG_ICONS.museum, bg: '#7C3AED' },
+      hotel: { icon: SVG_ICONS.hotel, bg: '#E11D48' },
+      accommodation: { icon: SVG_ICONS.hotel, bg: '#E11D48' }
     };
 
     const places = ${JSON.stringify(places)};
     const selectedId = ${JSON.stringify(selectedPlaceId)};
-    const markers = {};
+    let activeMarkers = [];
+    const CLUSTER_ZOOM_MAX = 15.4;
+    const CLUSTER_RADIUS_PX = 60;
 
-    places.forEach(place => {
-      const isSel = place.place_id === selectedId;
-      const conf = categoryConfigs[place.category] || { emoji: '📍', bg: '#2E9B68' };
-
-      const el = document.createElement('div');
-      el.className = 'custom-marker';
-      el.innerHTML = \`
-        <div class="pin-icon \${isSel ? 'selected' : ''}" style="background: \${conf.bg};">
-          \${conf.emoji}
-        </div>
-        <div class="pin-label">\${place.name}</div>
-      \`;
-
-      const popup = new maplibregl.Popup({ offset: 25, closeButton: false }).setHTML(\`
-        <div class="popup-card">
-          <div class="popup-category">\${place.category.replace('_', ' ')}</div>
-          <div class="popup-title">\${place.name}</div>
-          <div class="popup-sub">\${place.opening_hours ? 'Open · 09:00 - 18:00' : 'Samo Verified Monument'}</div>
-          <div class="popup-btn" onclick="handleMarkerClick('\${place.place_id}')">Open Story & Details →</div>
-        </div>
-      \`);
-
-      el.addEventListener('click', () => {
-        handleMarkerClick(place.place_id);
-      });
-
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([place.coordinates.lon, place.coordinates.lat])
-        .setPopup(popup)
-        .addTo(map);
-
-      markers[place.place_id] = marker;
-      if (isSel) {
-        popup.addTo(map);
+    function buildClusters() {
+      const zoom = map.getZoom();
+      if (zoom >= CLUSTER_ZOOM_MAX) {
+        return places.map(p => ({ places: [p], lat: p.coordinates.lat, lon: p.coordinates.lon }));
       }
-    });
+      const projected = places.map(p => ({
+        place: p,
+        pt: map.project([p.coordinates.lon, p.coordinates.lat]),
+      }));
+      const visited = new Array(projected.length).fill(false);
+      const clusters = [];
+      for (let i = 0; i < projected.length; i++) {
+        if (visited[i]) continue;
+        visited[i] = true;
+        const group = [projected[i].place];
+        let sumLat = projected[i].place.coordinates.lat;
+        let sumLon = projected[i].place.coordinates.lon;
+        for (let j = i + 1; j < projected.length; j++) {
+          if (visited[j]) continue;
+          const dx = projected[i].pt.x - projected[j].pt.x;
+          const dy = projected[i].pt.y - projected[j].pt.y;
+          if (dx * dx + dy * dy <= CLUSTER_RADIUS_PX * CLUSTER_RADIUS_PX) {
+            visited[j] = true;
+            group.push(projected[j].place);
+            sumLat += projected[j].place.coordinates.lat;
+            sumLon += projected[j].place.coordinates.lon;
+          }
+        }
+        clusters.push({
+          places: group,
+          lat: sumLat / group.length,
+          lon: sumLon / group.length,
+        });
+      }
+      return clusters;
+    }
+
+    function renderMarkers() {
+      activeMarkers.forEach(m => m.remove());
+      activeMarkers = [];
+
+      const clusters = buildClusters();
+      clusters.forEach(cluster => {
+        if (cluster.places.length > 1) {
+          const counts = {};
+          cluster.places.forEach(p => { counts[p.category] = (counts[p.category] || 0) + 1; });
+          const topCategory = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+          const clusterConf = categoryConfigs[topCategory] || { icon: SVG_ICONS.hotel, bg: '#E11D48' };
+
+          const el = document.createElement('div');
+          el.className = 'cluster-marker' + (cluster.places.length >= 10 ? ' large' : '');
+          el.style.background = clusterConf.bg;
+          el.innerHTML = \`<span style="display:flex;align-items:center;">\${clusterConf.icon}</span><span>\${cluster.places.length}</span>\`;
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            map.flyTo({
+              center: [cluster.lon, cluster.lat],
+              zoom: Math.min(map.getZoom() + 2.2, 16),
+              speed: 1.2,
+              essential: true,
+            });
+          });
+          const marker = new maplibregl.Marker({ element: el })
+            .setLngLat([cluster.lon, cluster.lat])
+            .addTo(map);
+          activeMarkers.push(marker);
+          return;
+        }
+
+        const place = cluster.places[0];
+        const isSel = place.place_id === selectedId;
+        const conf = categoryConfigs[place.category] || { icon: SVG_ICONS.default, bg: '#2E9B68' };
+
+        const el = document.createElement('div');
+        el.className = 'custom-marker';
+        el.innerHTML = \`
+          <div class="pin-icon \${isSel ? 'selected' : ''}" style="background: \${conf.bg};">
+            \${conf.icon}
+          </div>
+          <div class="pin-label">\${place.name}</div>
+        \`;
+
+        const popup = new maplibregl.Popup({ offset: 25, closeButton: false }).setHTML(\`
+          <div class="popup-card">
+            <div class="popup-category">\${place.category.replace('_', ' ')}</div>
+            <div class="popup-title">\${place.name}</div>
+            <div class="popup-sub">\${place.opening_hours ? 'Open · 09:00 - 18:00' : 'Samo Verified Monument'}</div>
+            <div class="popup-btn" onclick="handleMarkerClick('\${place.place_id}')">Open Story & Details →</div>
+          </div>
+        \`);
+
+        el.addEventListener('click', () => {
+          handleMarkerClick(place.place_id);
+        });
+
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([place.coordinates.lon, place.coordinates.lat])
+          .setPopup(popup)
+          .addTo(map);
+
+        activeMarkers.push(marker);
+        if (isSel) {
+          popup.addTo(map);
+        }
+      });
+    }
+
+    renderMarkers();
+    map.on('zoomend', renderMarkers);
+    map.on('moveend', renderMarkers);
 
     // Live User Location Marker
     let userMarker = null;
