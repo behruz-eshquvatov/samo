@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -124,14 +124,11 @@ const DraggableHorizontalScroll: React.FC<DraggableHorizontalScrollProps> = ({
         ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
-        snapToInterval={snapToInterval}
-        snapToAlignment="start"
-        decelerationRate="fast"
         scrollEventThrottle={16}
-        onScrollEndDrag={snapToNearest}
-        onMomentumScrollEnd={snapToNearest}
         onScroll={(e) => {
-          currentScrollX.current = e.nativeEvent.contentOffset.x;
+          if (!isDragging.current) {
+            currentScrollX.current = e.nativeEvent.contentOffset.x;
+          }
         }}
         contentContainerStyle={contentContainerStyle}
       >
@@ -147,9 +144,13 @@ interface VariantsScreenProps {
     name: string;
     originCountry: string;
   }) => void;
+  onRegenerate: () => void;
 }
 
-export const VariantsScreen: React.FC<VariantsScreenProps> = ({ onSelectVariant }) => {
+export const VariantsScreen: React.FC<VariantsScreenProps> = ({
+  onSelectVariant,
+  onRegenerate,
+}) => {
   const { variants, preferences } = useTripPlan();
   const [detailItem, setDetailItem] = useState<{
     type: 'place' | 'hotel';
@@ -158,6 +159,21 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({ onSelectVariant 
     image: any;
   } | null>(null);
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [audioProgress, setAudioProgress] = useState(0);
+
+  useEffect(() => {
+    if (!isAudioPlaying) return;
+    const interval = setInterval(() => {
+      setAudioProgress((prev) => {
+        if (prev >= 32) {
+          setIsAudioPlaying(false);
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 250);
+    return () => clearInterval(interval);
+  }, [isAudioPlaying]);
 
   const syneFont = Platform.select({
     web: "'Syne', 'Inter', system-ui, sans-serif",
@@ -188,7 +204,7 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({ onSelectVariant 
             </View>
 
             <View style={styles.list}>
-              {variants.map((v) => {
+              {variants.slice(0, 2).map((v) => {
                     // Build day slides + separate Road/Train transfer slides between cities
                     const slides: {
                       id: string;
@@ -336,6 +352,16 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({ onSelectVariant 
                     );
                   })}
             </View>
+
+            <AnimatedPressable
+              onPress={onRegenerate}
+              activeScale={0.96}
+              style={styles.regenerateBtn}
+            >
+              <Text style={[styles.regenerateBtnText, { fontFamily: syneFont }]}>
+                Don’t like these? Regenerate
+              </Text>
+            </AnimatedPressable>
           </ScrollView>
         </FadeTransition>
       </SafeAreaView>
@@ -405,7 +431,7 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({ onSelectVariant 
                     </Text>
                   </View>
 
-                  {/* Telegram-style Audio Player */}
+                  {/* System-themed Full-Width Audio Player */}
                   {detailItem.type === 'place' && (
                     <Pressable
                       onPress={() => setIsAudioPlaying(!isAudioPlaying)}
@@ -416,25 +442,29 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({ onSelectVariant 
                       </View>
                       <View style={styles.audioWaveWrap}>
                         <View style={styles.waveformRow}>
-                          {[10, 18, 12, 24, 16, 22, 10, 20, 26, 14, 18, 24, 12, 16, 22, 14, 10, 18].map(
-                            (h, idx) => (
-                              <View
-                                key={idx}
-                                style={[
-                                  styles.waveBar,
-                                  {
-                                    height: h,
-                                    backgroundColor:
-                                      isAudioPlaying && idx < 9 ? '#2DD4BF' : '#64748B',
-                                  },
-                                ]}
-                              />
-                            )
-                          )}
+                          {[
+                            10, 18, 12, 24, 16, 22, 10, 20, 26, 14, 18, 24, 12, 16, 22, 14,
+                            10, 18, 24, 14, 20, 26, 12, 18, 22, 14, 10, 20, 16, 24, 14, 10,
+                          ].map((h, idx) => (
+                            <View
+                              key={idx}
+                              style={[
+                                styles.waveBar,
+                                {
+                                  height: h,
+                                  backgroundColor:
+                                    idx < audioProgress ? '#D4AF37' : '#CBD5E1',
+                                },
+                              ]}
+                            />
+                          ))}
                         </View>
-                        <Text style={styles.audioMeta}>
-                          {isAudioPlaying ? 'Playing… ' : ''}01:24 · Audio Story
-                        </Text>
+                        <View style={styles.audioMetaRow}>
+                          <Text style={styles.audioMeta}>
+                            {isAudioPlaying ? 'Playing Audio Story…' : 'Audio Story'}
+                          </Text>
+                          <Text style={styles.audioMeta}>01:24</Text>
+                        </View>
                       </View>
                     </Pressable>
                   )}
@@ -498,8 +528,8 @@ const styles = StyleSheet.create({
   card: {
     paddingTop: 24,
     paddingBottom: 24,
-    borderBottomWidth: 1.5,
-    borderBottomColor: '#CBD5E1',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   optionHeaderRow: {
     flexDirection: 'row',
@@ -655,6 +685,21 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0F172A',
   },
+  regenerateBtn: {
+    marginTop: 20,
+    paddingVertical: 14,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  regenerateBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#334155',
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
@@ -805,7 +850,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     borderRadius: 18,
     padding: 14,
     marginTop: 6,
@@ -814,7 +861,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#2DD4BF',
+    backgroundColor: '#D4AF37',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -830,16 +877,22 @@ const styles = StyleSheet.create({
   waveformRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    justifyContent: 'space-between',
+    width: '100%',
     height: 26,
   },
   waveBar: {
     width: 3,
     borderRadius: 2,
   },
+  audioMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   audioMeta: {
     fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '500',
+    color: '#64748B',
+    fontWeight: '600',
   },
 });

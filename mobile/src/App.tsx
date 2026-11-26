@@ -206,6 +206,7 @@ function MainApp() {
           setActivePlanVariant(variantId);
           navigate('/hotels');
         }}
+        onRegenerate={() => navigate('/personalization')}
       />
     );
   }

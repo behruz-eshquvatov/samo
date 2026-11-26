@@ -164,8 +164,9 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
       0% { transform: scale(0.7); opacity: 0.9; }
       100% { transform: scale(1.9); opacity: 0; }
     }
-    .maplibregl-ctrl-bottom-right {
+    .maplibregl-ctrl-bottom-left {
       margin-bottom: ${controlsBottomOffset}px;
+      margin-left: 10px;
       transition: margin-bottom 0.2s ease;
     }
   </style>
@@ -187,7 +188,7 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
       attributionControl: false
     });
 
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true }), 'bottom-right');
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true }), 'bottom-left');
 
     // Translate OpenFreeMap vector tile labels to the user's selected language
     const targetLang = ${JSON.stringify(mapLanguage)};
@@ -389,12 +390,33 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
 
   if (Platform.OS === 'web') {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { minHeight: '100vh' as any }]}>
         <iframe
           ref={iframeRef}
           title="MapLibre OpenFreeMap"
           srcDoc={htmlContent}
           style={{ width: '100%', height: '100%', border: 'none' } as any}
+        />
+      </View>
+    );
+  }
+
+  if (Platform.OS === 'web') {
+    return (
+      <View style={[styles.container, { minHeight: '100vh' as any }]}>
+        <iframe
+          srcDoc={htmlContent}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: '100%',
+            height: '100%',
+            border: 'none',
+          }}
+          title="Samo Map"
         />
       </View>
     );

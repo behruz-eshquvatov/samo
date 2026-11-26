@@ -16,6 +16,13 @@ import {
   Image,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import {
+  AudioModule,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+} from 'expo-audio';
+import * as Speech from 'expo-speech';
 import { StopSquareIcon, MicIcon } from '../components/common/SvgIcons';
 import { VoiceRibbonWave } from '../components/audio/VoiceRibbonWave';
 import { askGemma, ChatMessage } from '../services/openrouter';
@@ -40,6 +47,7 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
   const [inputText, setInputText] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>(sessionChatHistory);
   const [isLoading, setIsLoading] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
 
   useEffect(() => {
     sessionChatHistory = messages;
@@ -103,9 +111,37 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
   ).current;
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const nativeRecordingRef = useRef<InstanceType<typeof AudioModule.AudioRecorder> | null>(null);
 
   const speakText = async (text: string, onDone?: () => void) => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    if (isMuted) {
+      onDone?.();
+      return;
+    }
+
+    if (Platform.OS !== 'web') {
+      try {
+        Speech.stop();
+        const clean = text.replace(/\*\*/g, '').replace(/[#*_`]/g, '');
+        setIsSpeaking(true);
+        Speech.speak(clean, {
+          onDone: () => {
+            setIsSpeaking(false);
+            onDone?.();
+          },
+          onError: () => {
+            setIsSpeaking(false);
+            onDone?.();
+          },
+        });
+      } catch {
+        setIsSpeaking(false);
+        onDone?.();
+      }
+      return;
+    }
+
+    if (typeof window === 'undefined') {
       onDone?.();
       return;
     }
@@ -198,14 +234,40 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
     }
   };
 
-  const toggleMic = () => {
+  const toggleMic = async () => {
     if (isRecording) {
+      if (Platform.OS !== 'web' && nativeRecordingRef.current) {
+        try {
+          await nativeRecordingRef.current.stop();
+        } catch {}
+        nativeRecordingRef.current = null;
+        setIsRecording(false);
+        return;
+      }
       stopListeningAndSend();
       return;
     }
 
-    if (Platform.OS !== 'web' || typeof window === 'undefined') {
-      setErrorMsg('Voice-to-text is currently enabled for web preview.');
+    if (Platform.OS !== 'web') {
+      try {
+        const perm = await requestRecordingPermissionsAsync();
+        if (!perm.granted) {
+          setErrorMsg('Microphone permission is required.');
+          return;
+        }
+        await setAudioModeAsync({
+          allowsRecording: true,
+          playsInSilentMode: true,
+        });
+        const recorder = new AudioModule.AudioRecorder(RecordingPresets.HIGH_QUALITY);
+        await recorder.prepareToRecordAsync();
+        recorder.record();
+        nativeRecordingRef.current = recorder;
+        setErrorMsg(null);
+        setIsRecording(true);
+      } catch {
+        setErrorMsg('Could not start microphone recording.');
+      }
       return;
     }
 
@@ -260,7 +322,7 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.safeArea}>
-        {/* Top Half: Dynamic State Mascot */}
+        {/* Top Half: Dynamic State Mascot + Mute Toggle */}
         <View style={styles.topHalf}>
           <View style={styles.mascotWrap}>
             <Image
@@ -277,6 +339,62 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
               resizeMode="contain"
             />
           </View>
+
+          <Pressable
+            onPress={() => {
+              const next = !isMuted;
+              setIsMuted(next);
+              if (next) {
+                if (audioRef.current) {
+                  audioRef.current.pause();
+                  audioRef.current = null;
+                }
+                if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                  window.speechSynthesis.cancel();
+                } else {
+                  Speech.stop();
+                }
+                setIsSpeaking(false);
+              }
+            }}
+            style={styles.muteBtn}
+          >
+            {isMuted ? (
+              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M11 5L6 9H2V15H6L11 19V5Z"
+                  stroke="#EF4444"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <Path
+                  d="M23 9L17 15M17 9L23 15"
+                  stroke="#EF4444"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            ) : (
+              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M11 5L6 9H2V15H6L11 19V5Z"
+                  stroke="#0F172A"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <Path
+                  d="M15.54 8.46C16.4774 9.39764 17.004 10.6692 17.004 11.995C17.004 13.3208 16.4774 14.5924 15.54 15.53M19.07 4.93C20.9447 6.80528 21.9979 9.34836 21.9979 12C21.9979 14.6516 20.9447 17.1947 19.07 19.07"
+                  stroke="#0F172A"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            )}
+          </Pressable>
         </View>
 
         {/* Bottom Half: Draggable Chat Sheet */}
@@ -406,6 +524,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingTop: 16,
     paddingHorizontal: 24,
+    position: 'relative',
+  },
+  muteBtn: {
+    position: 'absolute',
+    bottom: 16,
+    right: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   brandText: {
     fontSize: 15,

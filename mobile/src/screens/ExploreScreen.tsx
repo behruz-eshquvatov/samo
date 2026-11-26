@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { ChevronRightIcon } from '../components/common/SvgIcons';
+import Svg, { Path, Circle } from 'react-native-svg';
 import {
   View,
   Text,
@@ -8,6 +10,8 @@ import {
   StatusBar,
   ActivityIndicator,
   Linking,
+  ImageBackground,
+  ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -376,6 +380,29 @@ export const ExploreScreen: React.FC = () => {
       .catch(() => Linking.openURL(googleUrl));
   };
 
+  const [isCityMenuOpen, setIsCityMenuOpen] = useState(false);
+  const [isPlacesMenuOpen, setIsPlacesMenuOpen] = useState(false);
+
+  const CITY_IMAGES: Record<string, string> = {
+    tashkent: 'https://images.unsplash.com/photo-1622547748225-3fc4abd2cca0?w=600&q=80',
+    samarkand: 'https://images.unsplash.com/photo-1596484552834-6a58f850e0a1?w=600&q=80',
+    bukhara: 'https://images.unsplash.com/photo-1580674285054-bed31e145f59?w=600&q=80',
+    khiva: 'https://images.unsplash.com/photo-1600100397608-f010e423b971?w=600&q=80',
+  };
+
+  const cityName =
+    selectedDestination?.names?.[apiLang] || selectedDestination?.names?.en || 'Tashkent';
+
+  const selectCityByName = (slug: string) => {
+    setIsCityMenuOpen(false);
+    const found = destinations.find((d) => d.slug === slug);
+    if (found) {
+      setSelectedDestination(found);
+    } else {
+      toggleDestination();
+    }
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* =========================================
@@ -388,7 +415,7 @@ export const ExploreScreen: React.FC = () => {
           centerCoordinates={mapCenter}
           userLocation={userLocation}
           recenterNonce={recenterNonce}
-          controlsBottomOffset={isSpeaking ? 92 : 0}
+          controlsBottomOffset={isSpeaking ? 120 : 24}
           mapLanguage={mapLang}
           isNight={isNight}
           onSelectPlace={(placeId: string) => {
@@ -416,13 +443,22 @@ export const ExploreScreen: React.FC = () => {
             style={[
               styles.locateMeBtn,
               {
-                bottom: isSpeaking ? 214 : 122,
+                bottom: isSpeaking ? 242 : 146,
                 backgroundColor: isNight ? '#121215' : '#FFFFFF',
                 borderColor: colors.border,
               },
             ]}
           >
-            <Text style={[styles.locateMeIcon, { color: '#2563EB' }]}>⌖</Text>
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M12 2v3m0 14v3M2 12h3m14 0h3"
+                stroke="#2563EB"
+                strokeWidth={2}
+                strokeLinecap="round"
+              />
+              <Circle cx="12" cy="12" r="6" stroke="#2563EB" strokeWidth={2} />
+              <Circle cx="12" cy="12" r="2.2" fill="#2563EB" />
+            </Svg>
           </AnimatedPressable>
         )}
       </View>
@@ -430,95 +466,240 @@ export const ExploreScreen: React.FC = () => {
       {/* =========================================
           2. UNIFIED TOP OVERLAY (NO OVERLAP)
       ========================================= */}
-      <View pointerEvents="box-none" style={[styles.topOverlay, { top: topOffset }]}>
-        {/* Top Floating Status, Theme & City Toggle */}
-        <View
-          style={[
-            styles.topCard,
-            {
-              backgroundColor: isNight ? '#121215' : '#FFFFFF',
-              borderColor: colors.border,
-              borderWidth: 1,
-            },
-          ]}
-        >
+      <View pointerEvents="box-none" style={[styles.topOverlay, { top: 0 }]}>
+        {/* Top Floating Status & City Selector */}
+        <View style={{ position: 'relative', zIndex: 30 }}>
+          <View
+            style={[
+              styles.topCard,
+              {
+                backgroundColor: isNight ? '#121215' : '#FFFFFF',
+                borderColor: colors.border,
+                borderWidth: 1,
+              },
+            ]}
+          >
           <AnimatedPressable
-            onPress={toggleDestination}
+            onPress={() => {
+              setIsPlacesMenuOpen(false);
+              setIsCityMenuOpen((prev) => !prev);
+            }}
             activeScale={0.97}
             style={styles.weatherLeft}
           >
-            <AnimatedPressable
-              onPress={toggleTheme}
-              style={[styles.sunIconWrapper, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}
-            >
-              {isNight ? (
-                <MoonIcon size={20} color={colors.secondary} />
-              ) : (
-                <SunIcon size={20} color={colors.tertiary} />
-              )}
-            </AnimatedPressable>
-            <View>
-              <View style={styles.cityRow}>
-                <Text style={[styles.cityTitle, { color: colors.onSurface, fontFamily: Typography.display }]}>
-                  {selectedDestination?.names?.[apiLang] || selectedDestination?.names?.en || 'Tashkent'}
-                </Text>
-                <View style={[styles.themeTag, { backgroundColor: isNight ? '#27272A' : '#F4F4F5', borderColor: colors.border }]}>
-                  <Text style={[styles.themeTagText, { color: colors.textSecondary, fontFamily: Typography.bodySemiBold }]}>
-                    {destinations.length > 1 ? 'Switch City' : isNight ? 'Oy · Night' : 'Kun · Day'}
-                  </Text>
-                </View>
-              </View>
-              <Text style={[styles.weatherSubtitle, { color: colors.onSurfaceVariant, fontFamily: Typography.body }]}>
-                {selectedDestination?.slug === 'samarkand' ? '24°C clear · Silk Road Oasis' : '31°C sunny · Capital City'}
+            <View style={styles.cityRow}>
+              <Text style={[styles.cityTitle, { color: colors.onSurface, fontFamily: Typography.display }]}>
+                {cityName}
               </Text>
+              <View style={{ marginLeft: 4, transform: [{ rotate: isCityMenuOpen ? '-90deg' : '90deg' }] }}>
+                <ChevronRightIcon size={18} color={colors.onSurface} />
+              </View>
             </View>
           </AnimatedPressable>
 
-          <View style={styles.budgetRight}>
-            <Text style={[styles.budgetAmount, { color: colors.success }]}>
-              {places.length} Places Live
-            </Text>
-            <View style={[styles.progressBarBg, { backgroundColor: isNight ? '#27272A' : '#F4F4F5' }]}>
-              <View style={[styles.progressBarFill, { width: 52, backgroundColor: colors.success }]} />
-            </View>
-          </View>
+          <AnimatedPressable
+            onPress={() => {
+              setIsCityMenuOpen(false);
+              setIsPlacesMenuOpen((prev) => !prev);
+            }}
+            activeScale={0.95}
+            style={{
+              padding: 6,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M3 6h18M7 12h10M10 18h4"
+                stroke={colors.onSurface}
+                strokeWidth={2.2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </AnimatedPressable>
         </View>
 
-        {/* Category Filter Chips Row */}
-        <View style={styles.categoryRow}>
-          {(['All', 'See', 'Eat', 'Shop'] as const).map((cat) => {
-            const isActive = activeCategory === cat;
-            return (
-              <AnimatedPressable
-                key={cat}
-                onPress={() => setActiveCategory(cat)}
-                activeScale={0.92}
-                style={[
-                  styles.categoryPill,
-                  isActive
-                    ? [styles.categoryPillActive, { backgroundColor: isNight ? '#FAFAFA' : '#09090B', borderColor: isNight ? '#FAFAFA' : '#09090B' }]
-                    : [
-                        styles.categoryPillInactive,
-                        {
-                          backgroundColor: isNight ? '#121215' : '#FFFFFF',
-                          borderColor: colors.border,
-                        },
-                      ],
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.categoryText,
-                    isActive
-                      ? [styles.categoryTextActive, { color: isNight ? '#09090B' : '#FAFAFA' }]
-                      : [styles.categoryTextInactive, { color: colors.onSurfaceVariant }],
-                  ]}
-                >
-                  {cat}
-                </Text>
-              </AnimatedPressable>
-            );
-          })}
+        {/* City Dropdown Menu */}
+        {isCityMenuOpen && (
+          <View
+            style={{
+              position: 'absolute',
+              top: '100%',
+              left: 0,
+              right: 0,
+              zIndex: 30,
+              backgroundColor: isNight ? '#121215' : '#FFFFFF',
+              borderColor: colors.border,
+              borderWidth: 1,
+              paddingVertical: 12,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
+                paddingHorizontal: 14,
+                gap: 10,
+              }}
+            >
+              {(destinations.length > 0
+                ? destinations.map((d) => ({
+                    slug: d.slug,
+                    label: d.names?.[apiLang] || d.names?.en || d.slug,
+                  }))
+                : [
+                    { slug: 'tashkent', label: 'Tashkent' },
+                    { slug: 'samarkand', label: 'Samarkand' },
+                    { slug: 'bukhara', label: 'Bukhara' },
+                    { slug: 'khiva', label: 'Khiva' },
+                  ]
+              ).map((city) => {
+                const isSelected = (selectedDestination?.slug || 'tashkent') === city.slug;
+                return (
+                  <AnimatedPressable
+                    key={city.slug}
+                    onPress={() => selectCityByName(city.slug)}
+                    activeScale={0.96}
+                    style={{
+                      width: '48%',
+                      height: 92,
+                      borderRadius: 16,
+                      overflow: 'hidden',
+                      borderWidth: isSelected ? 2 : 0,
+                      borderColor: '#FFFFFF',
+                    }}
+                  >
+                    <ImageBackground
+                      source={{ uri: CITY_IMAGES[city.slug] || CITY_IMAGES.tashkent }}
+                      style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+                      resizeMode="cover"
+                    >
+                      <View
+                        style={{
+                          ...StyleSheet.absoluteFillObject,
+                          backgroundColor: isSelected ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.48)',
+                        }}
+                      />
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: 17,
+                          fontWeight: '800',
+                          fontFamily: Typography.display,
+                          textAlign: 'center',
+                          paddingHorizontal: 8,
+                        }}
+                      >
+                        {city.label}
+                      </Text>
+                    </ImageBackground>
+                  </AnimatedPressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {/* Filter Category Dropdown Menu */}
+        {isPlacesMenuOpen && (
+          <View
+            style={{
+              position: 'absolute',
+              top: '100%',
+              left: 0,
+              right: 0,
+              zIndex: 30,
+              backgroundColor: isNight ? '#121215' : '#FFFFFF',
+              borderColor: colors.border,
+              borderWidth: 1,
+              paddingVertical: 12,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
+                paddingHorizontal: 14,
+                gap: 10,
+              }}
+            >
+              {(
+                [
+                  {
+                    key: 'All',
+                    label: 'All',
+                    image: 'https://images.unsplash.com/photo-1596484552834-6a58f850e0a1?w=600&q=80',
+                  },
+                  {
+                    key: 'See',
+                    label: 'Museums & Sights',
+                    image: 'https://images.unsplash.com/photo-1580674285054-bed31e145f59?w=600&q=80',
+                  },
+                  {
+                    key: 'Eat',
+                    label: 'Eat & Cafes',
+                    image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&q=80',
+                  },
+                  {
+                    key: 'Shop',
+                    label: 'Bazaars & Shop',
+                    image: 'https://images.unsplash.com/photo-1600100397608-f010e423b971?w=600&q=80',
+                  },
+                ] as const
+              ).map((cat) => {
+                const isSelected = activeCategory === cat.key;
+                return (
+                  <AnimatedPressable
+                    key={cat.key}
+                    onPress={() => {
+                      setActiveCategory(cat.key);
+                      setIsPlacesMenuOpen(false);
+                    }}
+                    activeScale={0.96}
+                    style={{
+                      width: '48%',
+                      height: 92,
+                      borderRadius: 16,
+                      overflow: 'hidden',
+                      borderWidth: isSelected ? 2 : 0,
+                      borderColor: '#FFFFFF',
+                    }}
+                  >
+                    <ImageBackground
+                      source={{ uri: cat.image }}
+                      style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
+                      resizeMode="cover"
+                    >
+                      <View
+                        style={{
+                          ...StyleSheet.absoluteFillObject,
+                          backgroundColor: isSelected ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.52)',
+                        }}
+                      />
+                      <Text
+                        numberOfLines={2}
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: 15,
+                          fontWeight: '800',
+                          fontFamily: Typography.display,
+                          textAlign: 'center',
+                          paddingHorizontal: 10,
+                        }}
+                      >
+                        {cat.label}
+                      </Text>
+                    </ImageBackground>
+                  </AnimatedPressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
         </View>
 
         {/* Floating Route Guidance: Look Ahead */}
@@ -719,15 +900,15 @@ const styles = StyleSheet.create({
   // Top Status Card (shadcn style)
   topOverlay: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 0,
+    right: 0,
     zIndex: 20,
     gap: 8,
   },
   topCard: {
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 0,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -765,7 +946,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cityTitle: {
-    fontSize: 15,
+    fontSize: 18,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -797,10 +978,11 @@ const styles = StyleSheet.create({
   categoryRow: {
     flexDirection: 'row',
     gap: 8,
+    paddingHorizontal: 16,
   },
   categoryPill: {
     flex: 1,
-    height: 34,
+    height: 44,
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
@@ -815,7 +997,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   categoryText: {
-    fontSize: 12,
+    fontSize: 14,
   },
   categoryTextActive: {
     fontWeight: '600',
@@ -847,7 +1029,7 @@ const styles = StyleSheet.create({
   },
   locateMeBtn: {
     position: 'absolute',
-    right: 10,
+    left: 10,
     width: 36,
     height: 36,
     borderRadius: 10,
