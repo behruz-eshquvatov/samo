@@ -20,6 +20,7 @@ const CATEGORY_CONFIGS: Record<string, { emoji: string; bg: string }> = {
   restaurant: { emoji: '🍲', bg: '#D97706' },
   market: { emoji: '🧺', bg: '#059669' },
   museum: { emoji: '🏺', bg: '#7C3AED' },
+  accommodation: { emoji: '🏨', bg: '#E11D48' },
 };
 
 const MAPLIBRE_CSS_ID = 'safar-maplibre-css';
@@ -293,6 +294,7 @@ export const NavigableMapView: React.FC<NavigableMapViewProps> = ({
     markersRef.current = [];
 
     places.forEach((place) => {
+      if (!place.coordinates) return;
       const isSel = place.place_id === selectedPlaceId;
       const conf = CATEGORY_CONFIGS[place.category] || { emoji: '📍', bg: '#2E9B68' };
 

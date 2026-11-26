@@ -221,7 +221,7 @@ export class SamoApi {
       const destIds = params?.destination_id
         ? [params.destination_id]
         : this.STAY_DESTINATION_IDS;
-      const limit = params?.limit ?? 100;
+      const limit = params?.limit ?? 10;
 
       const responses = await Promise.all(
         destIds.map(async (destId) => {
@@ -235,17 +235,22 @@ export class SamoApi {
         })
       );
 
-      return responses.flat().map((s: any) => ({
-        place_id: s.stay_id || s.place_id || s.id,
-        name: s.name || s.title || 'Accommodation',
-        category: 'accommodation',
-        rating: s.rating ?? null,
-        reviews_count: s.review_count ?? s.reviews_count ?? 0,
-        image_url: s.image_url || s.photo_url || s.photos?.[0]?.url || '',
-        short_description: s.address || s.short_description || s.description || '',
-        lat: s.coordinates?.lat ?? s.lat ?? s.latitude ?? null,
-        lon: s.coordinates?.lon ?? s.coordinates?.lng ?? s.lon ?? s.lng ?? s.longitude ?? null,
-      }));
+      return responses.flat().map((s: any) => {
+        const lat = s.coordinates?.lat ?? s.lat ?? s.latitude ?? null;
+        const lon = s.coordinates?.lon ?? s.coordinates?.lng ?? s.lon ?? s.lng ?? s.longitude ?? null;
+        return {
+          place_id: s.stay_id || s.place_id || s.id,
+          name: s.name || s.title || 'Accommodation',
+          category: 'accommodation',
+          rating: s.rating ?? null,
+          reviews_count: s.review_count ?? s.reviews_count ?? 0,
+          image_url: s.image_url || s.photo_url || s.photos?.[0]?.url || '',
+          short_description: s.address || s.short_description || s.description || '',
+          coordinates: lat != null && lon != null ? { lat, lon } : undefined,
+          lat,
+          lon,
+        };
+      });
     } catch (err) {
       console.warn('[SamoApi] Failed to fetch stays:', err);
       return [];
