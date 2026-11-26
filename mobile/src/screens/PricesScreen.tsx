@@ -9,10 +9,14 @@ import {
   ActivityIndicator,
   Modal,
   Platform,
+  ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../context/ThemeContext';
+import { ProfileIcon } from '../components/common/SvgIcons';
+import { PricesCarousel, PricesNoResults } from '../components/prices/PricesDiscovery';
+import Svg, { Path, Circle } from 'react-native-svg';
 import {
   PricesApi,
   MarketProduct,
@@ -33,14 +37,20 @@ const VENUE_TYPES: { code: VenueType; label: string }[] = [
   { code: 'other', label: 'Other' },
 ];
 
-export function PricesScreen() {
+interface PricesScreenProps {
+  onOpenProfile?: () => void;
+  onAskSamo: (draft?: string) => void;
+}
+
+export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
   const { colors, isNight } = useTheme();
   const insets = useSafeAreaInsets();
 
   const [mode, setMode] = useState<PriceMode>('home');
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<PriceCategoryCode | undefined>(undefined);
-  const [results, setResults] = useState<MarketProduct[]>([]);
+  const [searchResponse, setSearchResponse] = useState<{ key: string; items: MarketProduct[] | null } | null>(null);
+  const [searchRevision, setSearchRevision] = useState(0);
   const [loading, setLoading] = useState(false);
   const [scannedProduct, setScannedProduct] = useState<MarketProduct | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -59,7 +69,11 @@ export function PricesScreen() {
   const [submittingReport, setSubmittingReport] = useState(false);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
 
-  const showResults = query.trim().length > 0 || selectedCategory !== undefined;
+  const searchQuery = query.trim();
+  const showResults = searchQuery.length > 0 || selectedCategory !== undefined;
+  const searchKey = JSON.stringify([searchQuery, selectedCategory, searchRevision]);
+  const currentSearch = searchResponse?.key === searchKey ? searchResponse : null;
+  const askAboutSearch = () => onAskSamo(searchQuery ? `What’s a fair price for ${searchQuery} in Uzbekistan?` : undefined);
 
   const refreshPending = useCallback(async () => {
     const items = await PricesApi.getPendingInquiries(3);
@@ -70,36 +84,19 @@ export function PricesScreen() {
     refreshPending();
   }, [refreshPending]);
 
-  const fetchSearchResults = useCallback(async () => {
-    if (mode !== 'search' || !showResults) {
-      setResults([]);
-      return;
-    }
-    setLoading(true);
-    const items = await PricesApi.searchProducts({
-      query: query.trim() || undefined,
-      category: selectedCategory,
-    });
-    setResults(items);
-    setLoading(false);
-  }, [mode, query, selectedCategory, showResults]);
-
   useEffect(() => {
     if (mode !== 'search' || !showResults) {
-      setResults([]);
+      setSearchResponse(null);
       return;
     }
 
     let mounted = true;
     const timer = setTimeout(async () => {
-      setLoading(true);
-      const items = await PricesApi.searchProducts({
-        query: query.trim() || undefined,
-        category: selectedCategory,
-      });
-      if (mounted) {
-        setResults(items);
-        setLoading(false);
+      try {
+        const items = await PricesApi.searchProducts({ query: searchQuery || undefined, category: selectedCategory });
+        if (mounted) setSearchResponse({ key: searchKey, items });
+      } catch {
+        if (mounted) setSearchResponse({ key: searchKey, items: null });
       }
     }, 250);
 
@@ -107,7 +104,7 @@ export function PricesScreen() {
       mounted = false;
       clearTimeout(timer);
     };
-  }, [mode, query, selectedCategory, showResults]);
+  }, [mode, searchKey, searchQuery, selectedCategory, showResults]);
 
   const handleOpenScanner = async () => {
     setMode('scanner');
@@ -175,7 +172,7 @@ export function PricesScreen() {
     setMode('home');
     setQuery('');
     setSelectedCategory(undefined);
-    setResults([]);
+    setSearchResponse(null);
     setScannedProduct(null);
     setScanError(null);
   };
@@ -234,7 +231,7 @@ export function PricesScreen() {
       );
     }
     setReportTarget(null);
-    await fetchSearchResults();
+    setSearchRevision((previous) => previous + 1);
   };
 
   const cardBg = isNight ? '#18181B' : '#FFFFFF';
@@ -261,13 +258,49 @@ export function PricesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top + 16 }]}>
-      <View style={styles.headerRow}>
+      <View
+        style={[
+          styles.headerRow,
+          {
+            paddingBottom: 12,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+            marginBottom: 8,
+          },
+        ]}
+      >
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: colors.onSurface }]}>Prices</Text>
-          <Text style={[styles.subtitle, { color: colors.onSurfaceVariant }]}>
-            Average local & tourist-reported prices in Uzbekistan
+          <Text
+            style={[
+              styles.title,
+              {
+                color: colors.onSurface,
+                fontFamily: Platform.select({
+                  web: "'Syne', 'Inter', system-ui, sans-serif",
+                  default: 'Syne_800ExtraBold',
+                }),
+              },
+            ]}
+          >
+            Prices
           </Text>
         </View>
+        {onOpenProfile && (
+          <TouchableOpacity
+            onPress={onOpenProfile}
+            activeOpacity={0.85}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 9,
+              backgroundColor: isNight ? '#27272A' : '#F4F4F5',
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <ProfileIcon size={18} color={colors.onSurface} />
+          </TouchableOpacity>
+        )}
         {mode !== 'home' && (
           <TouchableOpacity onPress={resetToHome} style={[styles.backBtn, { backgroundColor: subtleBg }]}>
             <Text style={[styles.backBtnText, { color: colors.onSurface }]}>Back</Text>
@@ -311,41 +344,50 @@ export function PricesScreen() {
 
       {/* Search Bar (always visible in home & search modes) */}
       {mode !== 'scanner' && (
-        <TextInput
-          value={query}
-          onChangeText={(text) => {
-            setQuery(text);
-            if (mode !== 'search') setMode('search');
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: subtleBg,
+            borderWidth: 1,
+            borderColor: mode === 'search' ? colors.primary : colors.border,
+            borderRadius: 12,
+            paddingHorizontal: 12,
+            marginBottom: 14,
           }}
-          onFocus={() => setMode('search')}
-          placeholder="Search bread, coffee, adras fabric, apples..."
-          placeholderTextColor={colors.onSurfaceVariant}
-          style={[
-            styles.searchInput,
-            {
-              backgroundColor: subtleBg,
-              color: colors.onSurface,
-              borderColor: mode === 'search' ? colors.primary : colors.border,
-            },
-          ]}
-        />
-      )}
-
-      {/* Home Mode: Scanner Option */}
-      {mode === 'home' && (
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={handleOpenScanner}
-          style={[styles.scannerCard, { backgroundColor: cardBg, borderColor: colors.border }]}
         >
-          <Text style={[styles.scannerTitle, { color: colors.onSurface }]}>Scan Product</Text>
-          <Text style={[styles.scannerSubtitle, { color: colors.onSurfaceVariant }]}>
-            Use your camera to identify an item and check its average market price
-          </Text>
-          <View style={[styles.scannerBadge, { backgroundColor: colors.primary }]}>
-            <Text style={styles.scannerBadgeText}>Open Camera</Text>
-          </View>
-        </TouchableOpacity>
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" style={{ marginRight: 8 }}>
+            <Circle cx="11" cy="11" r="7" stroke={colors.onSurfaceVariant} strokeWidth={2} />
+            <Path
+              d="M20 20l-3.5-3.5"
+              stroke={colors.onSurfaceVariant}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+          </Svg>
+          <TextInput
+            value={query}
+            onChangeText={(text) => {
+              setQuery(text);
+              if (mode !== 'search') setMode('search');
+            }}
+            onFocus={() => setMode('search')}
+            placeholder="Search bread, coffee, adras fabric, apples..."
+            placeholderTextColor={colors.onSurfaceVariant}
+            style={[
+              styles.searchInput,
+              {
+                flex: 1,
+                backgroundColor: 'transparent',
+                borderWidth: 0,
+                marginBottom: 0,
+                paddingHorizontal: 0,
+                color: colors.onSurface,
+                ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null),
+              },
+            ]}
+          />
+        </View>
       )}
 
       {/* Search Mode: Categories (shown until user types or picks a category) */}
@@ -367,24 +409,38 @@ export function PricesScreen() {
         </View>
       )}
 
+      {mode !== 'scanner' && !showResults && (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.discoveryContent}>
+          <PricesCarousel onAskSamo={() => onAskSamo()} />
+        </ScrollView>
+      )}
+
       {/* Search Mode: Results */}
       {mode === 'search' && showResults && (
-        loading ? (
+        !currentSearch ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={colors.primary} />
           </View>
+        ) : currentSearch.items === null ? (
+          <View style={styles.center}>
+            <Text style={[styles.scanError, { color: colors.onSurface }]}>Couldn’t load prices.</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => setSearchRevision((previous) => previous + 1)}
+              style={[styles.reportLink, { alignSelf: 'center', backgroundColor: subtleBg }]}
+            >
+              <Text style={[styles.reportLinkText, { color: colors.onSurface }]}>Try again</Text>
+            </TouchableOpacity>
+          </View>
+        ) : currentSearch.items.length === 0 ? (
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.discoveryContent}>
+            <PricesNoResults onAskSamo={askAboutSearch} />
+          </ScrollView>
         ) : (
           <FlatList
-            data={results}
+            data={currentSearch.items}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
-            ListEmptyComponent={
-              <View style={styles.center}>
-                <Text style={{ color: colors.onSurfaceVariant }}>
-                  No matching products found.
-                </Text>
-              </View>
-            }
             renderItem={({ item }) => (
               <View style={[styles.resultCard, { backgroundColor: cardBg, borderColor: colors.border }]}>
                 <View style={{ flex: 1 }}>
@@ -596,8 +652,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 22,
+    fontWeight: '800',
   },
   subtitle: {
     fontSize: 13,
@@ -711,6 +767,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 32,
+  },
+  discoveryContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
   },
   listContent: {
     paddingBottom: 24,

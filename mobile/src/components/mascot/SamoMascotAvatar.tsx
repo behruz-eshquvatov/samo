@@ -272,9 +272,11 @@ const styles = StyleSheet.create({
   speechBubble: {
     position: 'absolute',
     top: -34,
+    minWidth: 150,
+    alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     borderRadius: 14,
     shadowColor: '#000',
     shadowOpacity: 0.15,

@@ -10,6 +10,7 @@ import {
   Platform,
   StatusBar,
   Modal,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -58,6 +59,9 @@ interface RoutesScreenProps {
 export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpdateTrip, onStartRouteOnMap }) => {
   const { isNight, colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const mascotSize = Math.min(168, Math.round((width - 32) * 0.44));
+  const mascotClearance = Math.round(mascotSize * 0.78);
   const { variants, activePlanVariant, setActivePlanVariant, preferences } = useTripPlan();
   const [showVariants, setShowVariants] = useState(false);
   const [selectedDay, setSelectedDay] = useState(1);
@@ -161,8 +165,18 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: topInset }]}>
       <View style={styles.contentWrap}>
-        {/* Header */}
-        <View style={styles.header}>
+        {/* Fixed Header */}
+        <View
+          style={[
+            styles.header,
+            {
+              paddingBottom: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+              marginBottom: 8,
+            },
+          ]}
+        >
           <View>
             <Text
               style={[
@@ -197,6 +211,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
           )}
         </View>
 
+        <ScrollView style={styles.timelineScroll} showsVerticalScrollIndicator={false}>
         <View style={styles.variantBanner}>
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             <Svg width="100%" height="100%">
@@ -209,29 +224,41 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
               <Rect width="100%" height="100%" fill="url(#routeBannerGold)" />
             </Svg>
           </View>
+          <View pointerEvents="none" style={[styles.variantBannerTrail, { right: mascotSize * 0.55 }]}>
+            <Svg width="100%" height="100%" viewBox="0 0 260 42" preserveAspectRatio="none">
+              <Path
+                d="M 3 31 C 28 13 51 13 75 26 S 117 42 145 28 S 180 13 202 19 S 232 22 257 5"
+                fill="none"
+                stroke="#FFF4CD"
+                strokeOpacity={0.48}
+                strokeWidth={1.8}
+                strokeDasharray="5 6"
+                strokeLinecap="round"
+              />
+            </Svg>
+          </View>
           <Image
             accessible={false}
             source={require('../assets/agent/agent_route_map.png')}
             resizeMode="contain"
-            style={styles.variantBannerMascot}
+            style={[styles.variantBannerMascot, { width: mascotSize, height: mascotSize }]}
           />
           <Text accessibilityRole="header" selectable style={styles.variantBannerTitle}>
             Plans changed?
           </Text>
-          <Text selectable style={styles.variantBannerSub}>
+          <Text selectable style={[styles.variantBannerSub, { marginRight: mascotClearance }]}>
             Find another route that fits your trip.
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => (onUpdateTrip ? onUpdateTrip() : setShowVariants(true))}
-            style={({ pressed }) => [styles.switchVariantBtn, pressed && styles.switchVariantBtnPressed]}
+            style={({ pressed }) => [styles.switchVariantBtn, { marginRight: mascotClearance }, pressed && styles.switchVariantBtnPressed]}
           >
             <Text style={[styles.switchVariantBtnText, { color: '#FFFFFF' }]}>Update trip</Text>
           </Pressable>
         </View>
 
         {/* Days Accordion List grouped by City (Day 1 / Today opened by default) */}
-        <ScrollView style={styles.timelineScroll} showsVerticalScrollIndicator={false}>
           {days
             .reduce<{ city: string; days: typeof days }[]>((groups, d) => {
               const last = groups[groups.length - 1];
@@ -851,16 +878,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     marginTop: 3,
-    marginRight: 96,
   },
   variantBannerMascot: {
     position: 'absolute',
-    right: 0,
-    bottom: -16,
-    width: 220,
-    height: 220,
-    width: 96,
-    height: 96,
+    right: -3,
+    bottom: -10,
+  },
+  variantBannerTrail: {
+    position: 'absolute',
+    bottom: 11,
+    left: 16,
+    height: 42,
   },
   currentRoute: {
     fontSize: 12,
@@ -873,7 +901,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.4)',
     marginTop: 10,
-    marginRight: 96,
     minHeight: 34,
     paddingHorizontal: 14,
     paddingVertical: 7,

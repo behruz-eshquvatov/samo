@@ -58,7 +58,7 @@ const TAB_PATHS: Record<AppTab, string> = {
   explore: '/app/map',
   routes: '/app/plan',
   prices: '/app/prices',
-  popular: '/app/explore',
+  popular: '/app/hotels',
 };
 
 function getInitialTab(): AppTab {
@@ -66,7 +66,7 @@ function getInitialTab(): AppTab {
     const path = window.location.pathname;
     if (path === '/app/map') return 'explore';
     if (path === '/app/prices') return 'prices';
-    if (path === '/app/explore') return 'popular';
+    if (path === '/app/hotels' || path === '/app/explore') return 'popular';
   }
   return 'routes';
 }
@@ -115,6 +115,12 @@ function MainApp() {
   const [activeRouteStops, setActiveRouteStops] = useState<{ lat: number; lon: number; name?: string }[]>([]);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
+  const [voiceDraft, setVoiceDraft] = useState('');
+
+  const openVoiceAssistant = (draft = '') => {
+    setVoiceDraft(draft);
+    setIsVoiceOverlayOpen(true);
+  };
 
   const navigate = (nextRoute: AppRoute) => {
     setRoute(nextRoute);
@@ -372,13 +378,19 @@ function MainApp() {
             />
           )}
           {activeTab === 'prices' && (
-            <PricesScreen />
+            <PricesScreen onOpenProfile={() => setIsProfileModalOpen(true)} onAskSamo={openVoiceAssistant} />
           )}
           {activeTab === 'popular' && (
-            <PopularExploreScreen
-              onGoToLocation={(place) => {
-                setFocusedPlace(place);
+            <HotelsScreen
+              onOpenProfile={() => setIsProfileModalOpen(true)}
+              onShowOnMap={(hotel) => {
+                setFocusedPlace(null);
+                setActiveRouteStops([{ lat: hotel.lat, lon: hotel.lon, name: hotel.name }]);
                 selectTab('explore');
+              }}
+              onComplete={({ originCountry }) => {
+                updatePreferences({ originCountry });
+                selectTab('routes');
               }}
             />
           )}
@@ -467,7 +479,7 @@ function MainApp() {
               outfit="doppi"
               showBubble
               onPress={() => {
-                setTimeout(() => setIsVoiceOverlayOpen(true), 400);
+                setTimeout(openVoiceAssistant, 400);
               }}
             />
           </View>
@@ -491,25 +503,17 @@ function MainApp() {
           activeScale={0.88}
           style={styles.navItem}
         >
-          <View
-            style={[
-              styles.navIconContainer,
-              activeTab === 'prices' && [
-                styles.navIconContainerActive,
-                { backgroundColor: isNight ? '#27272A' : '#F4F4F5' },
-              ],
-            ]}
-          >
+          <View style={styles.navIconContainer}>
             <AveragePriceIcon
               size={20}
-              color={activeTab === 'prices' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant}
+              color={activeTab === 'prices' ? '#D4AF37' : colors.onSurfaceVariant}
             />
           </View>
           <Text
             style={[
               styles.navLabel,
               {
-                color: activeTab === 'prices' ? (isNight ? '#FAFAFA' : '#09090B') : colors.onSurfaceVariant,
+                color: activeTab === 'prices' ? '#D4AF37' : colors.onSurfaceVariant,
                 fontWeight: activeTab === 'prices' ? '700' : '500',
               },
             ]}
@@ -539,7 +543,7 @@ function MainApp() {
               },
             ]}
           >
-            Explore
+            Hotels
           </Text>
         </AnimatedPressable>
       </View>
@@ -580,7 +584,7 @@ function MainApp() {
           >
             <Text style={{ fontSize: 22, fontWeight: '600', color: colors.textPrimary }}>✕</Text>
           </Pressable>
-          <VoiceProfilingScreen />
+          {isVoiceOverlayOpen && <VoiceProfilingScreen initialInput={voiceDraft} />}
         </View>
       </Modal>
     </View>

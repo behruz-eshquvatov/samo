@@ -38,15 +38,17 @@ let sessionChatHistory: ChatMessage[] = [];
 
 interface VoiceProfilingScreenProps {
   autoGreetAndListen?: boolean;
+  initialInput?: string;
 }
 
 export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
   autoGreetAndListen = false,
+  initialInput = '',
 }) => {
   const { isNight, colors } = useTheme();
   const [isRecording, setIsRecording] = useState(false);
   const [persona, setPersona] = useState<'kun' | 'oy'>('kun');
-  const [inputText, setInputText] = useState('');
+  const [inputText, setInputText] = useState(initialInput);
   const [messages, setMessages] = useState<ChatMessage[]>(sessionChatHistory);
   const [isLoading, setIsLoading] = useState(false);
   const [isMuted, setIsMuted] = useState(false);

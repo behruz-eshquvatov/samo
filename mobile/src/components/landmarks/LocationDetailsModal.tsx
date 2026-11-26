@@ -148,6 +148,8 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
 
   const priceText = activePlace?.price_range?.min_price != null
     ? `${activePlace.price_range.min_price.toLocaleString()} ${activePlace.price_range.currency}`
+    : placeSummary?.entry_fee_usd != null
+    ? `$${placeSummary.entry_fee_usd}${placeSummary.category === 'hotel' ? '/night' : ''}`
     : curatedLandmark?.ticketUzs || (activePlace?.category === 'religious_site' ? 'Free Entry' : 'See on site');
 
   const distanceText = activePlace?.travel_duration_s
@@ -323,46 +325,20 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
         },
       ]}
     >
-      <View style={[styles.root, { backgroundColor: colors.background, paddingTop: topInset }]}>
+      <View style={[styles.root, { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 6) }]}>
         <StatusBar barStyle={isNight ? 'light-content' : 'dark-content'} />
 
         {/* 1. TOP NAV BAR */}
-        <View style={[styles.topNavBar, { backgroundColor: colors.surfaceContainerLowest, borderBottomColor: colors.outlineVariant }]}>
+        <View style={[styles.topNavBar, { backgroundColor: colors.background, borderBottomColor: colors.border, paddingVertical: 8 }]}>
           <AnimatedPressable
             onPress={onClose}
             activeScale={0.92}
-            style={[styles.navCircleBtn, { backgroundColor: isNight ? '#24324E' : '#F1F5F9' }]}
+            style={styles.navCircleBtn}
           >
             <CloseIcon size={20} color={colors.textPrimary} />
           </AnimatedPressable>
 
-          <View style={styles.navTitleCenter}>
-            <Text style={[styles.navSubtitle, { color: colors.brandSecondary, fontFamily: Typography.bodyBold }]}>{displayCity}</Text>
-            <Text style={[styles.navMainTitle, { color: colors.textPrimary, fontFamily: Typography.displayBold }]} numberOfLines={1}>
-              {displayName}
-            </Text>
-          </View>
-
-          <View style={styles.navActionsRight}>
-            <AnimatedPressable
-              onPress={() => setIsBookmarked(!isBookmarked)}
-              activeScale={0.9}
-              style={[styles.navCircleBtn, { backgroundColor: isNight ? '#24324E' : '#F1F5F9' }]}
-            >
-              <BookmarkIcon
-                size={20}
-                color={isBookmarked ? colors.accentGold : colors.textSecondary}
-              />
-            </AnimatedPressable>
-
-            <AnimatedPressable
-              onPress={() => {}}
-              activeScale={0.9}
-              style={[styles.navCircleBtn, { backgroundColor: isNight ? '#24324E' : '#F1F5F9' }]}
-            >
-              <ShareIcon size={18} color={colors.textSecondary} />
-            </AnimatedPressable>
-          </View>
+          <View style={styles.navCircleBtn} />
         </View>
 
         {/* 2. SCROLLABLE CONTENT BODY */}
@@ -371,50 +347,40 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* HERO PHOTO OR LIVE MAP PREVIEW */}
-          <View style={styles.heroWrapper}>
-            {renderHeroVisual()}
-
-            <View style={styles.heroTopBadges} pointerEvents="none">
-              <View style={[styles.categoryBadge, { backgroundColor: isNight ? '#1E293B' : '#FFFFFF' }]}>
-                <Text style={[styles.categoryBadgeText, { color: colors.brandPrimary }]}>
-                  {displayCategory}
-                </Text>
-              </View>
-
-              {apiPhotos.length > 0 ? (
-                <View style={[styles.badge3DPill, { backgroundColor: colors.brandSecondary }]}>
-                  <CameraIcon size={13} color="#FFFFFF" />
-                  <Text style={styles.badge3DLabel}>{apiPhotos.length} Photo{apiPhotos.length > 1 ? 's' : ''}</Text>
-                </View>
-              ) : (
-                <View style={[styles.badge3DPill, { backgroundColor: colors.accentGold }]}>
-                  <Badge3DIcon size={14} color="#FFFFFF" />
-                  <Text style={styles.badge3DLabel}>Live Map</Text>
-                </View>
-              )}
+          {/* HERO PHOTO (ONLY WHEN AVAILABLE) */}
+          {apiPhotos.length > 0 && (
+            <View style={styles.heroWrapper}>
+              {renderHeroVisual()}
             </View>
-          </View>
+          )}
 
           {/* LANDMARK TITLE & HEADER */}
-          <View style={[styles.titleCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
+          <View style={[styles.titleCard, { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingHorizontal: 0 }]}>
             <View style={styles.titleRow}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.monumentName, { color: colors.textPrimary, fontFamily: Typography.display }]}>{displayName}</Text>
                 {curatedLandmark?.uzbekName && (
-                  <Text style={[styles.uzbekNativeName, { color: colors.brandSecondary, fontFamily: Typography.bodySemiBold }]}>
+                  <Text style={[styles.uzbekNativeName, { color: colors.primary, fontFamily: Typography.bodySemiBold }]}>
                     {curatedLandmark.uzbekName}
                   </Text>
                 )}
               </View>
               {curatedLandmark ? (
                 <View style={styles.ratingBox}>
-                  <StarIcon size={18} color="#F59E0B" />
+                  <StarIcon size={18} color={colors.primary} />
                   <Text style={[styles.ratingScore, { color: colors.textPrimary }]}>{curatedLandmark.rating}</Text>
                   <Text style={[styles.reviewsCount, { color: colors.textSecondary }]}>({curatedLandmark.reviewsCount})</Text>
                 </View>
+              ) : placeSummary?.rating != null ? (
+                <View style={styles.ratingBox}>
+                  <StarIcon size={18} color={colors.primary} />
+                  <Text style={[styles.ratingScore, { color: colors.textPrimary }]}>{placeSummary.rating.toFixed(1)}</Text>
+                  {placeSummary.reviews_count != null && (
+                    <Text style={[styles.reviewsCount, { color: colors.textSecondary }]}>({placeSummary.reviews_count})</Text>
+                  )}
+                </View>
               ) : (
-                isLoadingApi && <ActivityIndicator size="small" color={colors.brandSecondary} />
+                isLoadingApi && <ActivityIndicator size="small" color={colors.primary} />
               )}
             </View>
 
@@ -433,9 +399,9 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
 
           {/* PLACE DESCRIPTION / INFO BOX (FROM API OR CURATED) */}
           {!!storyBody && (
-            <View style={[styles.infoDialogBox, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
+            <View style={[styles.infoDialogBox, { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingHorizontal: 0 }]}>
               <View style={styles.infoDialogHeader}>
-                <InfoIcon size={16} color={colors.brandSecondary} />
+                <InfoIcon size={16} color={colors.primary} />
                 <Text style={[styles.infoDialogTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>About this place</Text>
               </View>
               <Text style={[styles.infoDialogText, { color: colors.textSecondary, fontFamily: Typography.body }]}>{storyBody}</Text>
@@ -444,24 +410,24 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
 
           {/* QUICK TRAVELER METRICS STRIP */}
           <View style={styles.metricsGrid}>
-            <View style={[styles.metricCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
-              <WalletIcon size={18} color={colors.accentGold} />
+            <View style={[styles.metricCard, { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingHorizontal: 0 }]}>
+              <WalletIcon size={18} color={colors.primary} />
               <Text style={[styles.metricValue, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{priceText}</Text>
               <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                 {curatedLandmark?.ticketUsd || 'Admission'}
               </Text>
             </View>
 
-            <View style={[styles.metricCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
-              <FootprintsIcon size={18} color={colors.brandSecondary} />
-              <Text style={[styles.metricValue, { color: colors.brandSecondary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{distanceText}</Text>
+            <View style={[styles.metricCard, { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingHorizontal: 0 }]}>
+              <FootprintsIcon size={18} color={colors.primary} />
+              <Text style={[styles.metricValue, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{distanceText}</Text>
               <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                 {activePlace?.road_distance_m ? `${Math.round(activePlace.road_distance_m)}m` : curatedLandmark?.walkDistance || 'Access'}
               </Text>
             </View>
 
-            <View style={[styles.metricCard, { backgroundColor: colors.bgSurface, borderColor: colors.border }]}>
-              <ClockIcon size={18} color={colors.brandPrimary} />
+            <View style={[styles.metricCard, { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingHorizontal: 0 }]}>
+              <ClockIcon size={18} color={colors.primary} />
               <Text style={[styles.metricValue, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{hoursText}</Text>
               <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                 {activePlace?.opening_hours?.entry_note || (curatedLandmark ? `Best: ${curatedLandmark.bestTime.split('(')[0].trim()}` : 'Hours')}
@@ -469,62 +435,34 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
             </View>
           </View>
 
-          {/* SAMO'S VOICE AUDIO STORY */}
-          <View style={[styles.audioStoryCard, { backgroundColor: isNight ? '#111827' : '#F0F9FF', borderColor: isNight ? '#1E3A5F' : colors.brandSecondary }]}>
-            <View style={styles.audioStoryHeader}>
-              <View style={styles.samoAvatarHolder}>
-                <SamoMascotAvatar
-                  persona={isNight ? 'oy' : 'kun'}
-                  emotion={isPlayingAudio ? 'listening' : 'guiding'}
-                  size={42}
-                  outfit="doppi"
-                />
-              </View>
-
-              <View style={styles.audioStoryInfo}>
-                <View style={styles.samoBadgeRow}>
-                  <SparklesIcon size={14} color={colors.accentGold} />
-                  <Text style={[styles.samoBadgeText, { color: colors.brandSecondary, fontFamily: Typography.bodyBold }]}>
-                    SAMO'S VOICE STORY
+          {(() => {
+            const sourceLink =
+              apiDetail?.identity_source?.url ||
+              activePlace?.price_range?.source?.url ||
+              activePlace?.location_source?.url;
+            const sourceName =
+              apiDetail?.identity_source?.name ||
+              activePlace?.price_range?.source?.name ||
+              activePlace?.location_source?.name;
+            const tags = activePlace?.tags?.filter(Boolean) ?? [];
+            if (!sourceLink && tags.length === 0) return null;
+            return (
+              <View style={{ marginTop: 12, gap: 6 }}>
+                {tags.length > 0 && (
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, fontFamily: Typography.body }}>
+                    {tags.join(' · ')}
                   </Text>
-                </View>
-                <Text style={[styles.audioStoryTitle, { color: colors.textPrimary, fontFamily: Typography.displayBold }]} numberOfLines={1}>
-                  {storyTitle}
-                </Text>
-              </View>
-
-              <AnimatedPressable
-                onPress={handleToggleStoryAudio}
-                activeScale={0.92}
-                style={[styles.audioPlayBtn, { backgroundColor: colors.primary }]}
-              >
-                {isPlayingAudio ? (
-                  <PauseIcon size={16} color={colors.onPrimary} />
-                ) : (
-                  <PlayIcon size={16} color={colors.onPrimary} />
                 )}
-              </AnimatedPressable>
-            </View>
-
-            <View style={styles.waveformRow}>
-              <LiveAudioVisualizerBars
-                isPlaying={isPlayingAudio}
-                barCount={18}
-                color={colors.brandSecondary}
-                maxHeight={20}
-              />
-              <Text style={[styles.waveformTime, { color: colors.textSecondary }]}>
-                {isPlayingAudio ? 'Speaking...' : 'Tap Play to listen'}
-              </Text>
-            </View>
-
-            {!!storyTakeaway && (
-              <View style={[styles.takeawayBox, { backgroundColor: isNight ? '#283548' : '#FFFFFF' }]}>
-                <Text style={[styles.takeawayLabel, { color: colors.accentGold }]}>KEY INFO</Text>
-                <Text style={[styles.takeawayText, { color: colors.textPrimary }]}>{storyTakeaway}</Text>
+                {sourceLink && (
+                  <AnimatedPressable onPress={() => Linking.openURL(sourceLink)} activeScale={0.98}>
+                    <Text style={{ fontSize: 13, color: colors.primary, fontFamily: Typography.bodySemiBold }}>
+                      {sourceName ? `Source: ${sourceName} ↗` : 'View source ↗'}
+                    </Text>
+                  </AnimatedPressable>
+                )}
               </View>
-            )}
-          </View>
+            );
+          })()}
 
           {/* API OFFERS (IF ANY) */}
           {apiOffers.length > 0 && (
@@ -669,23 +607,6 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
                   ))}
                 </View>
               )}
-
-              <View style={[styles.highlightCard, { backgroundColor: colors.bgSurface, borderColor: colors.bgSubtle }]}>
-                <Text style={[styles.highlightTitle, { color: colors.textPrimary, marginBottom: 6 }]}>Place Details</Text>
-                <Text style={[styles.highlightDesc, { color: colors.textSecondary }]}>
-                  • Coordinates: {displayCoords.lat.toFixed(5)}, {displayCoords.lon.toFixed(5)}
-                </Text>
-                {activePlace?.wheelchair_accessible != null && (
-                  <Text style={[styles.highlightDesc, { color: colors.textSecondary }]}>
-                    • Wheelchair Accessible: {activePlace.wheelchair_accessible ? 'Yes' : 'Limited'}
-                  </Text>
-                )}
-                {activePlace?.location_source?.name && (
-                  <Text style={[styles.highlightDesc, { color: colors.textSecondary }]}>
-                    • Listing Source: {activePlace.location_source.name}
-                  </Text>
-                )}
-              </View>
             </View>
           )}
         </ScrollView>
@@ -702,21 +623,30 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           ]}
         >
           <AnimatedPressable
-            onPress={() => onAskSamo?.({ id: landmarkId, name: displayName })}
-            activeScale={0.94}
-            style={[styles.bottomAskBtn, { backgroundColor: isNight ? '#18181B' : '#F4F4F5', borderColor: colors.border }]}
-          >
-            <MicIcon size={20} color={colors.textPrimary} />
-            <Text style={[styles.bottomAskText, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>Ask Samo</Text>
-          </AnimatedPressable>
-
-          <AnimatedPressable
             onPress={() => onStartDirections?.({ id: landmarkId, name: displayName, coordinates: displayCoords })}
             activeScale={0.96}
-            style={[styles.bottomDirectionsBtn, { backgroundColor: colors.primary }]}
+            style={[
+              styles.bottomDirectionsBtn,
+              {
+                backgroundColor: '#D4AF37',
+                borderRadius: 999,
+              },
+            ]}
           >
-            <DirectionArrowIcon size={20} color={colors.onPrimary} />
-            <Text style={[styles.bottomDirectionsText, { color: colors.onPrimary, fontFamily: Typography.displayBold }]}>Start Directions</Text>
+            <Text
+              style={[
+                styles.bottomDirectionsText,
+                {
+                  color: '#0F172A',
+                  fontFamily: Platform.select({
+                    web: "'Syne', 'Inter', system-ui, sans-serif",
+                    default: 'Syne_800ExtraBold',
+                  }),
+                },
+              ]}
+            >
+              Start Directions
+            </Text>
           </AnimatedPressable>
         </View>
       </View>
