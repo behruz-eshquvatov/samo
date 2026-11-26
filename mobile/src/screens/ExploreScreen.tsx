@@ -901,7 +901,7 @@ const styles = StyleSheet.create({
   // Loading overlay
   loadingOverlay: {
     position: 'absolute',
-    top: 130,
+    bottom: 24,
     alignSelf: 'center',
     backgroundColor: 'rgba(0,0,0,0.7)',
     paddingHorizontal: 14,

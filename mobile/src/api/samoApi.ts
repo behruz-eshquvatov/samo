@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 /**
  * Samo Backend API Types and Client
  * Connected to: https://samo-backend-production.up.railway.app
@@ -118,7 +120,14 @@ export interface PlacePhoto {
   caption?: string | null;
 }
 
-const BASE_URL = 'https://samo-backend-production.up.railway.app';
+const REMOTE_BASE_URL = 'https://samo-backend-production.up.railway.app';
+
+const BASE_URL =
+  Platform.OS === 'web' &&
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? '/samo-proxy'
+    : REMOTE_BASE_URL;
 
 export function resolveBackendLanguage(language?: string): 'en' | 'uz' | 'ru' {
   const norm = (language || '').toLowerCase();

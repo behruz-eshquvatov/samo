@@ -479,7 +479,7 @@ function MainApp() {
         style={[
           styles.devFloatingBtn,
           route === '/app'
-            ? { bottom: 72 + insets.bottom, left: 14, right: undefined }
+            ? { bottom: 72 + insets.bottom, left: 14 }
             : { top: Math.max(insets.top, Platform.OS === 'android' ? 24 : 12) + 8, right: 14 },
         ]}
       >
@@ -637,7 +637,6 @@ const styles = StyleSheet.create({
   },
   devFloatingBtn: {
     position: 'absolute',
-    right: 14,
     backgroundColor: '#09090B',
     paddingHorizontal: 12,
     paddingVertical: 7,
