@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from samo.modules.prices.service import parse_product_prices_csv
 
 revision = "0024_product_prices"
-down_revision = "0023_seed_top_place_photos"
+down_revision = "0024_hotel_coordinates"
 branch_labels = None
 depends_on = None
 

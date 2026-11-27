@@ -117,13 +117,47 @@ def compute_community_stats(
     )
 
 
+SEARCH_ALIASES: dict[str, str] = {
+    "non": "bread",
+    "ekmek": "bread",
+    "brot": "bread",
+    "choy": "tea",
+    "çay": "tea",
+    "tee": "tea",
+    "qahva": "coffee",
+    "kahve": "coffee",
+    "kaffee": "coffee",
+    "suv": "water",
+    "su": "water",
+    "wasser": "water",
+    "sut": "milk",
+    "süt": "milk",
+    "milch": "milk",
+    "olma": "apple",
+    "elma": "apple",
+    "apfel": "apple",
+    "shakar": "sugar",
+    "şeker": "sugar",
+    "zucker": "sugar",
+    "guruch": "rice",
+    "pirinç": "rice",
+    "reis": "rice",
+    "yogurt": "yogurt",
+    "yoğurt": "yogurt",
+    "joghurt": "yogurt",
+    "shokolad": "chocolate",
+    "çikolata": "chocolate",
+    "schokolade": "chocolate",
+}
+
+
 async def search_product_prices(
     db: AsyncSession,
     query: str,
     limit: int = 10,
     usd_to_uzs: int = DEFAULT_USD_TO_UZS,
 ) -> ProductPriceSearchResponse:
-    tokens = [t for t in query.strip().lower().split() if t]
+    tokens = [SEARCH_ALIASES.get(t, t) for t in query.strip().lower().split() if t]
     if not tokens:
         return ProductPriceSearchResponse(items=[], total=0, usd_to_uzs=usd_to_uzs)
 
