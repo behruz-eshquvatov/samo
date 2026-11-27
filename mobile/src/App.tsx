@@ -412,15 +412,7 @@ function MainApp() {
                     s.lat != null && s.lon != null
                 );
                 setActiveRouteStops(valid.map((s) => ({ lat: s.lat, lon: s.lon, name: s.name })));
-                const firstStop = valid[0];
-                if (firstStop) {
-                  setFocusedPlace({
-                    place_id: firstStop.placeId || firstStop.name,
-                    name: firstStop.name,
-                    category: 'landmark',
-                    coordinates: { lat: firstStop.lat, lon: firstStop.lon },
-                  } as PlaceSummary);
-                }
+                setFocusedPlace(null);
                 selectTab('explore');
               }}
             />
