@@ -52,7 +52,7 @@ import { SamoMascotAvatar } from './components/mascot/SamoMascotAvatar';
 import { AnimatedPressable } from './components/common/AnimatedPressable';
 import { FadeTransition } from './components/common/FadeTransition';
 
-type AppRoute = '/language' | '/permissions' | '/personalization' | '/duration' | '/budget' | '/variants' | '/hotels' | '/instruction' | '/chat' | '/app';
+type AppRoute = '/language' | '/permissions' | '/personalization' | '/duration' | '/budget' | '/variants' | '/instruction' | '/chat' | '/app';
 type AppTab = 'explore' | 'routes' | 'prices' | 'popular';
 
 const TAB_PATHS: Record<AppTab, string> = {
@@ -76,7 +76,7 @@ function getInitialRoute(): AppRoute {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const path = window.location.pathname;
     if (path.startsWith('/app')) return '/app';
-    if (['/language', '/permissions', '/personalization', '/duration', '/budget', '/variants', '/hotels', '/instruction', '/chat'].includes(path)) {
+    if (['/language', '/permissions', '/personalization', '/duration', '/budget', '/variants', '/instruction', '/chat'].includes(path)) {
       return path as AppRoute;
     }
   }
@@ -360,18 +360,6 @@ function MainApp() {
           void regenerateVariants();
         }}
         onEditPreferences={() => navigate('/personalization')}
-      />
-    );
-  }
-
-  if (route === '/hotels') {
-    return (
-      <HotelsScreen
-        onComplete={({ originCountry }) => {
-          updatePreferences({ originCountry });
-          completeOnboarding();
-          navigate('/app', { completed: true });
-        }}
       />
     );
   }
