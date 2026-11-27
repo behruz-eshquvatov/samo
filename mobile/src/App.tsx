@@ -130,7 +130,7 @@ function MainApp() {
     const initial = getInitialRoute();
     const guarded = resolveGuardedRoute(initial);
     if (guarded !== initial && Platform.OS === 'web' && typeof window !== 'undefined') {
-      const targetUrl = guarded === '/app' ? TAB_PATHS[activeTab] : guarded;
+      const targetUrl = guarded === '/app' ? TAB_PATHS[getInitialTab()] : guarded;
       window.history.replaceState({}, '', targetUrl);
     }
     return guarded;
