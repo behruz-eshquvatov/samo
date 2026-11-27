@@ -445,35 +445,6 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
             </View>
           </View>
 
-          {(() => {
-            const sourceLink =
-              apiDetail?.identity_source?.url ||
-              (activePlace?.price_range as any)?.source?.url ||
-              activePlace?.location_source?.url;
-            const sourceName =
-              apiDetail?.identity_source?.name ||
-              (activePlace?.price_range as any)?.source?.name ||
-              activePlace?.location_source?.name;
-            const tags = activePlace?.tags?.filter(Boolean) ?? [];
-            if (!sourceLink && tags.length === 0) return null;
-            return (
-              <View style={{ marginTop: 12, gap: 6 }}>
-                {tags.length > 0 && (
-                  <Text style={{ fontSize: 12, color: colors.textSecondary, fontFamily: Typography.body }}>
-                    {tags.join(' · ')}
-                  </Text>
-                )}
-                {sourceLink && (
-                  <AnimatedPressable onPress={() => Linking.openURL(sourceLink)} activeScale={0.98}>
-                    <Text style={{ fontSize: 13, color: colors.primary, fontFamily: Typography.bodySemiBold }}>
-                      {sourceName ? `${t('place.source', { source: sourceName })} ↗` : t('place.viewSource')}
-                    </Text>
-                  </AnimatedPressable>
-                )}
-              </View>
-            );
-          })()}
-
           {/* API OFFERS (IF ANY) */}
           {apiOffers.length > 0 && (
             <View style={[styles.perkContainer, { backgroundColor: isNight ? '#2A2312' : '#FFFDF5', borderColor: colors.accentGold, marginTop: 14 }]}>
