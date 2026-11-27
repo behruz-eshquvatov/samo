@@ -22,7 +22,7 @@ import {
 import { Colors } from './theme/colors';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { TripPlanProvider, useTripPlan, BudgetCurrency } from './context/TripPlanContext';
-import { useTranslation } from './i18n/translations';
+import { useTranslation } from './i18n/useTranslation';
 import { convertToUsd, deriveBudgetLevel } from './services/tripPlanner';
 import { LanguageScreen, LANGUAGES } from './screens/onboarding/LanguageScreen';
 import { PermissionsScreen } from './screens/onboarding/PermissionsScreen';
@@ -94,18 +94,46 @@ function MainApp() {
     regenerateVariants,
   } = useTripPlan();
   const insets = useSafeAreaInsets();
-  const [route, setRoute] = useState<AppRoute>(() => {
-    const initial = getInitialRoute();
-    if (hasCompletedOnboarding && initial === '/language') {
-      return '/app';
+  const resolveGuardedRoute = (
+    target: AppRoute,
+    overrides?: { languageSelected?: boolean; hasPreferences?: boolean; completed?: boolean }
+  ): AppRoute => {
+    const completed = overrides?.completed ?? hasCompletedOnboarding;
+    if (completed) {
+      return target === '/language' ? '/app' : target;
     }
-    if (!hasCompletedOnboarding && initial === '/app') {
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        window.history.replaceState({}, '', '/language');
-      }
+
+    const hasLanguage = overrides?.languageSelected ?? Boolean(preferences.languageSelected);
+    if (!hasLanguage) {
       return '/language';
     }
-    return initial;
+
+    const hasPrefs =
+      overrides?.hasPreferences ??
+      (preferences.selectedCategories.length > 0 ||
+        preferences.selectedPlaceTypes.length > 0 ||
+        preferences.selectedCities.length > 0);
+    if (!hasPrefs) {
+      if (target === '/language' || target === '/permissions' || target === '/personalization') {
+        return target;
+      }
+      return '/personalization';
+    }
+
+    if (target === '/app') {
+      return '/variants';
+    }
+    return target;
+  };
+
+  const [route, setRoute] = useState<AppRoute>(() => {
+    const initial = getInitialRoute();
+    const guarded = resolveGuardedRoute(initial);
+    if (guarded !== initial && Platform.OS === 'web' && typeof window !== 'undefined') {
+      const targetUrl = guarded === '/app' ? TAB_PATHS[activeTab] : guarded;
+      window.history.replaceState({}, '', targetUrl);
+    }
+    return guarded;
   });
   const [micAllowed, setMicAllowed] = useState(false);
   const [locationAllowed, setLocationAllowed] = useState(false);
@@ -125,15 +153,27 @@ function MainApp() {
     setIsVoiceOverlayOpen(true);
   };
 
-  const navigate = (nextRoute: AppRoute) => {
-    setRoute(nextRoute);
+  const navigate = (
+    nextRoute: AppRoute,
+    overrides?: { languageSelected?: boolean; hasPreferences?: boolean; completed?: boolean }
+  ) => {
+    const guarded = resolveGuardedRoute(nextRoute, overrides);
+    setRoute(guarded);
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      const targetUrl = nextRoute === '/app' ? TAB_PATHS[activeTab] : nextRoute;
+      const targetUrl = guarded === '/app' ? TAB_PATHS[activeTab] : guarded;
       window.history.pushState({}, '', targetUrl);
     }
   };
 
   const selectTab = (tab: AppTab) => {
+    if (!hasCompletedOnboarding) {
+      const guarded = resolveGuardedRoute('/app');
+      setRoute(guarded);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.history.replaceState({}, '', guarded);
+      }
+      return;
+    }
     setActiveTab(tab);
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       window.history.pushState({}, '', TAB_PATHS[tab]);
@@ -141,15 +181,31 @@ function MainApp() {
   };
 
   useEffect(() => {
+    const guarded = resolveGuardedRoute(route);
+    if (guarded !== route) {
+      setRoute(guarded);
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        const targetUrl = guarded === '/app' ? TAB_PATHS[activeTab] : guarded;
+        window.history.replaceState({}, '', targetUrl);
+      }
+    }
+  }, [route, hasCompletedOnboarding, preferences.languageSelected, preferences.selectedCategories.length, preferences.selectedPlaceTypes.length, preferences.selectedCities.length]);
+
+  useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const onPopState = () => {
-        setRoute(getInitialRoute());
+        const nextRoute = resolveGuardedRoute(getInitialRoute());
+        setRoute(nextRoute);
         setActiveTab(getInitialTab());
+        if (nextRoute !== getInitialRoute()) {
+          const targetUrl = nextRoute === '/app' ? TAB_PATHS[getInitialTab()] : nextRoute;
+          window.history.replaceState({}, '', targetUrl);
+        }
       };
       window.addEventListener('popstate', onPopState);
       return () => window.removeEventListener('popstate', onPopState);
     }
-  }, []);
+  }, [hasCompletedOnboarding, preferences.languageSelected, preferences.selectedCategories.length, preferences.selectedPlaceTypes.length, preferences.selectedCities.length]);
 
   useEffect(() => {
     (async () => {
@@ -205,10 +261,11 @@ function MainApp() {
         selectedLangCode={activeLang.code}
         onSelectLanguage={(code) => {
           const lang = LANGUAGES.find((l) => l.code === code);
-          if (lang) updatePreferences({ language: lang.enName });
+          if (lang) updatePreferences({ language: lang.enName, languageSelected: true });
         }}
         onContinue={() => {
-          navigate('/personalization');
+          updatePreferences({ language: activeLang.enName, languageSelected: true });
+          navigate('/personalization', { languageSelected: true });
         }}
       />
     );
@@ -246,7 +303,7 @@ function MainApp() {
             selectedCities: resolvedCities,
             skipMuseums: !places.includes('museums'),
           });
-          navigate('/duration');
+          navigate('/duration', { hasPreferences: true });
         }}
       />
     );
@@ -297,7 +354,7 @@ function MainApp() {
         onSelectVariant={({ variantId }) => {
           setActivePlanVariant(variantId);
           completeOnboarding();
-          navigate('/app');
+          navigate('/app', { completed: true });
         }}
         onRegenerate={() => {
           void regenerateVariants();
@@ -313,7 +370,7 @@ function MainApp() {
         onComplete={({ originCountry }) => {
           updatePreferences({ originCountry });
           completeOnboarding();
-          navigate('/app');
+          navigate('/app', { completed: true });
         }}
       />
     );
@@ -328,7 +385,7 @@ function MainApp() {
         }}
         onContinueToApp={() => {
           completeOnboarding();
-          navigate('/app');
+          navigate('/app', { completed: true });
         }}
       />
     );

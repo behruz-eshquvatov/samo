@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, ReactNode } from 'react';
+import { AppLangCode, getLangCode, translate, TranslationKey } from '../i18n/translations';
 import { generatePersonalizedVariants } from '../services/tripPlanner';
 import { readLocalValue, writeLocalValue } from '../services/localStorage';
 
@@ -38,6 +39,8 @@ export interface TripPlanStop {
   tags: string[];
   city: string;
   priceUsd: number;
+  timeSlot?: string;
+  estCostUsd?: number;
   coordinates?: { lat: number; lon: number };
   imageUrl?: string;
   isPartner?: boolean;
@@ -98,6 +101,7 @@ export interface TripPlanVariant {
 
 export interface UserPreferences {
   language: string;
+  languageSelected?: boolean;
   userName?: string;
   offlineAudioEnabled?: boolean;
   originCountry: string;
@@ -132,6 +136,7 @@ interface TripPlanContextType {
 
 const DEFAULT_PREFERENCES: UserPreferences = {
   language: 'English',
+  languageSelected: false,
   userName: `Tourist${Math.floor(1000 + Math.random() * 9000)}`,
   originCountry: 'Germany',
   durationDays: 5,
@@ -244,6 +249,44 @@ export const FALLBACK_VARIANTS: TripPlanVariant[] = [
   },
 ];
 
+const FALLBACK_NAME_KEYS = {
+  A: 'routes.sampleTitleA',
+  B: 'routes.fallbackNameB',
+  C: 'routes.fallbackNameC',
+} as const;
+
+const FALLBACK_DAY_KEYS: Record<TripPlanVariant['id'], readonly TranslationKey[]> = {
+  A: ['routes.fallbackA1', 'routes.fallbackA2'],
+  B: ['routes.fallbackB1', 'routes.fallbackB2'],
+  C: ['routes.fallbackC1', 'routes.fallbackC2'],
+};
+
+function localizeFallbackVariants(variants: TripPlanVariant[], lang: AppLangCode): TripPlanVariant[] {
+  if (lang === 'en') return variants;
+  return variants.map((variant) => {
+    const sample = FALLBACK_VARIANTS.find((item) => item.id === variant.id);
+    if (variant.source !== 'fallback' || variant.name !== sample?.name) return variant;
+    const number = new Intl.NumberFormat(lang);
+    return {
+      ...variant,
+      name: translate(lang, FALLBACK_NAME_KEYS[variant.id]),
+      tagline: translate(lang, `routes.fallbackTagline${variant.id}`),
+      highlightTheme: translate(lang, `routes.fallbackTheme${variant.id}`),
+      paceLabel: translate(lang, `routes.pace${variant.id}`),
+      days: variant.days.map((day, index) => {
+        const titleKey = FALLBACK_DAY_KEYS[variant.id][index];
+        if (!titleKey || day.title !== sample.days[index]?.title) return day;
+        return {
+          ...day,
+          title: translate(lang, titleKey),
+          duration: translate(lang, 'routes.hours', { count: number.format(parseFloat(day.duration)) }),
+          distance: translate(lang, 'routes.walkKm', { count: number.format(parseFloat(day.distance)) }),
+        };
+      }),
+    };
+  });
+}
+
 const TripPlanContext = createContext<TripPlanContextType>({
   deviceId: '',
   preferences: DEFAULT_PREFERENCES,
@@ -275,6 +318,8 @@ export const TripPlanProvider: React.FC<{ children: ReactNode }> = ({ children }
   const [variants, setVariants] = useState<TripPlanVariant[]>(
     () => (savedInitial.variants && savedInitial.variants.length > 0 ? savedInitial.variants : FALLBACK_VARIANTS)
   );
+  const lang = getLangCode(preferences.language);
+  const localizedVariants = useMemo(() => localizeFallbackVariants(variants, lang), [variants, lang]);
   const [variantsLoading, setVariantsLoading] = useState<boolean>(false);
   const [variantsError, setVariantsError] = useState<string | null>(null);
 
@@ -341,7 +386,7 @@ export const TripPlanProvider: React.FC<{ children: ReactNode }> = ({ children }
         preferences,
         hasCompletedOnboarding,
         activePlanVariant,
-        variants,
+        variants: localizedVariants,
         variantsLoading,
         variantsError,
         updatePreferences,
