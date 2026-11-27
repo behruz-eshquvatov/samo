@@ -299,11 +299,6 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
             <ProfileIcon size={18} color={colors.onSurface} />
           </TouchableOpacity>
         )}
-        {mode !== 'home' && (
-          <TouchableOpacity onPress={resetToHome} style={[styles.backBtn, { backgroundColor: subtleBg }]}>
-            <Text style={[styles.backBtnText, { color: colors.onSurface }]}>{t('prices.back')}</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* Pending Tourist-to-Tourist Questionnaire Banner */}
@@ -385,6 +380,25 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
               },
             ]}
           />
+          {(mode !== 'home' || query.length > 0) && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t('prices.back')}
+              onPress={resetToHome}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={{ paddingLeft: 8, justifyContent: 'center', alignItems: 'center' }}
+            >
+              <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M18 6L6 18M6 6l12 12"
+                  stroke={colors.onSurfaceVariant}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
