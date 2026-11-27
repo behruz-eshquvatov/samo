@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../context/ThemeContext';
-import { useTranslation } from '../i18n/translations';
+import { TranslationKey, useTranslation } from '../i18n/translations';
 import { ProfileIcon } from '../components/common/SvgIcons';
 import { PricesCarousel, PricesNoResults } from '../components/prices/PricesDiscovery';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -30,13 +30,7 @@ import {
 
 type PriceMode = 'home' | 'search' | 'scanner';
 
-const VENUE_TYPES: { code: VenueType; label: string }[] = [
-  { code: 'bazaar', label: 'Bazaar' },
-  { code: 'supermarket', label: 'Shop' },
-  { code: 'cafe', label: 'Cafe' },
-  { code: 'workshop', label: 'Workshop' },
-  { code: 'other', label: 'Other' },
-];
+const VENUE_TYPES: VenueType[] = ['bazaar', 'supermarket', 'cafe', 'workshop', 'other'];
 
 interface PricesScreenProps {
   onOpenProfile?: () => void;
@@ -45,7 +39,7 @@ interface PricesScreenProps {
 
 export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
   const { colors, isNight } = useTheme();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const insets = useSafeAreaInsets();
 
   const [mode, setMode] = useState<PriceMode>('home');
@@ -55,7 +49,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
   const [searchRevision, setSearchRevision] = useState(0);
   const [loading, setLoading] = useState(false);
   const [scannedProduct, setScannedProduct] = useState<MarketProduct | null>(null);
-  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<TranslationKey | null>(null);
 
   const [pendingInquiries, setPendingInquiries] = useState<PriceInquiry[]>([]);
   const [reportTarget, setReportTarget] = useState<{
@@ -69,13 +63,13 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
   const [venueType, setVenueType] = useState<VenueType>('bazaar');
   const [cityInput, setCityInput] = useState('');
   const [submittingReport, setSubmittingReport] = useState(false);
-  const [reportMessage, setReportMessage] = useState<string | null>(null);
+  const [reportMessage, setReportMessage] = useState<TranslationKey | null>(null);
 
   const searchQuery = query.trim();
   const showResults = searchQuery.length > 0 || selectedCategory !== undefined;
   const searchKey = JSON.stringify([searchQuery, selectedCategory, searchRevision]);
   const currentSearch = searchResponse?.key === searchKey ? searchResponse : null;
-  const askAboutSearch = () => onAskSamo(searchQuery ? `What’s a fair price for ${searchQuery} in Uzbekistan?` : undefined);
+  const askAboutSearch = () => onAskSamo(searchQuery ? t('prices.fairPriceQuestion', { product: searchQuery }) : undefined);
 
   const refreshPending = useCallback(async () => {
     const items = await PricesApi.getPendingInquiries(3);
@@ -131,7 +125,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
         if (product) {
           setScannedProduct(product);
         } else {
-          setScanError('Could not identify product. Try searching by name.');
+          setScanError('prices.scanUnrecognized');
         }
       };
       input.click();
@@ -141,7 +135,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        setScanError('Camera permission is required to scan products.');
+        setScanError('prices.cameraPermission');
         return;
       }
 
@@ -162,11 +156,11 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
       if (product) {
         setScannedProduct(product);
       } else {
-        setScanError('Could not identify product. Try searching by name.');
+        setScanError('prices.scanUnrecognized');
       }
     } catch {
       setLoading(false);
-      setScanError('Camera is unavailable on this device.');
+      setScanError('prices.cameraUnavailable');
     }
   };
 
@@ -203,7 +197,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
     const quoted = quotedInput.trim() ? Number(quotedInput.trim()) : null;
     const paid = paidInput.trim() ? Number(paidInput.trim()) : null;
     if ((quoted === null || Number.isNaN(quoted)) && (paid === null || Number.isNaN(paid))) {
-      setReportMessage('Enter at least one valid price (quoted or paid).');
+      setReportMessage('prices.invalidReport');
       return;
     }
 
@@ -223,7 +217,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
     setSubmittingReport(false);
 
     if (!ok) {
-      setReportMessage('Could not save report. Please try again.');
+      setReportMessage('prices.reportFailed');
       return;
     }
 
@@ -245,15 +239,17 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
     if (!c || c.report_count <= 0) return null;
     const parts: string[] = [];
     if (c.approx_median_paid_uzs != null) {
-      parts.push(`paid ~${c.approx_median_paid_uzs.toLocaleString()} UZS`);
+      parts.push(t('prices.communityPaid', { price: c.approx_median_paid_uzs.toLocaleString(lang) }));
     }
     if (c.approx_median_quoted_uzs != null) {
-      parts.push(`asked ~${c.approx_median_quoted_uzs.toLocaleString()} UZS`);
+      parts.push(t('prices.communityAsked', { price: c.approx_median_quoted_uzs.toLocaleString(lang) }));
     }
     if (!parts.length) return null;
     return (
       <Text style={[styles.communityMeta, { color: colors.primary }]}>
-        {c.report_count} {c.report_count === 1 ? 'tourist' : 'tourists'}: {parts.join(' • ')}
+        {t(c.report_count === 1 ? 'prices.communityOne' : 'prices.communityMany', {
+          count: c.report_count, prices: parts.join(' • '),
+        })}
       </Text>
     );
   };
@@ -315,10 +311,10 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
         <View style={[styles.inquiryBanner, { backgroundColor: cardBg, borderColor: colors.primary }]}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.inquiryTitle, { color: colors.onSurface }]}>
-              Quick price check: {nextInquiry.product_name}
+              {t('prices.quickCheck', { product: nextInquiry.product_name })}
             </Text>
             <Text style={[styles.inquirySubtitle, { color: colors.onSurfaceVariant }]}>
-              How much did they quote you or did you pay? Help other tourists avoid overpaying.
+              {t('prices.quickCheckPrompt')}
             </Text>
           </View>
           <View style={styles.inquiryActions}>
@@ -332,13 +328,13 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
               }
               style={[styles.inquiryAnswerBtn, { backgroundColor: colors.primary }]}
             >
-              <Text style={styles.inquiryAnswerText}>Share</Text>
+              <Text style={styles.inquiryAnswerText}>{t('common.share')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleDismissInquiry(nextInquiry.inquiry_id)}
               style={[styles.inquirySkipBtn, { backgroundColor: subtleBg }]}
             >
-              <Text style={[styles.inquirySkipText, { color: colors.onSurfaceVariant }]}>Skip</Text>
+              <Text style={[styles.inquirySkipText, { color: colors.onSurfaceVariant }]}>{t('common.skip')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -402,9 +398,9 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
               onPress={() => setSelectedCategory(cat.code)}
               style={[styles.categoryCard, { backgroundColor: cardBg, borderColor: colors.border }]}
             >
-              <Text style={[styles.categoryTitle, { color: colors.onSurface }]}>{cat.label}</Text>
+              <Text style={[styles.categoryTitle, { color: colors.onSurface }]}>{t(`prices.category.${cat.code}`)}</Text>
               <Text style={[styles.categorySubtitle, { color: colors.onSurfaceVariant }]}>
-                {cat.subtitle}
+                {t(`prices.categoryExample.${cat.code}`)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -425,32 +421,34 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
           </View>
         ) : currentSearch.items === null ? (
           <View style={styles.center}>
-            <Text style={[styles.scanError, { color: colors.onSurface }]}>Couldn’t load prices.</Text>
+            <Text style={[styles.scanError, { color: colors.onSurface }]}>{t('prices.loadError')}</Text>
             <TouchableOpacity
               accessibilityRole="button"
               onPress={() => setSearchRevision((previous) => previous + 1)}
               style={[styles.reportLink, { alignSelf: 'center', backgroundColor: subtleBg }]}
             >
-              <Text style={[styles.reportLinkText, { color: colors.onSurface }]}>Try again</Text>
+              <Text style={[styles.reportLinkText, { color: colors.onSurface }]}>{t('prices.tryAgain')}</Text>
             </TouchableOpacity>
           </View>
         ) : currentSearch.items.length === 0 ? (
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.discoveryContent}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.discoveryContent}>
             <PricesNoResults onAskSamo={askAboutSearch} />
           </ScrollView>
         ) : (
           <FlatList
             data={currentSearch.items}
             keyExtractor={(item) => item.id}
+            showsVerticalScrollIndicator={false}
+            style={Platform.OS === 'web' ? ({ scrollbarWidth: 'none' } as any) : undefined}
             contentContainerStyle={styles.listContent}
             renderItem={({ item }) => (
               <View style={[styles.resultCard, { backgroundColor: cardBg, borderColor: colors.border }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.resultName, { color: colors.onSurface }]}>{item.name}</Text>
                   <Text style={[styles.resultMeta, { color: colors.onSurfaceVariant }]}>
-                    Baseline local estimate
+                    {t('prices.baseline')}
                     {item.region ? ` • ${item.region}` : ''}
-                    {item.unit ? ` • per ${item.unit}` : ''}
+                    {item.unit ? ` • ${t('prices.perUnit', { unit: item.unit })}` : ''}
                   </Text>
                   {renderCommunityLine(item)}
                   <TouchableOpacity
@@ -463,13 +461,13 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
                     style={[styles.reportLink, { backgroundColor: subtleBg }]}
                   >
                     <Text style={[styles.reportLinkText, { color: colors.onSurface }]}>
-                      Share what you paid
+                      {t('prices.sharePaid')}
                     </Text>
                   </TouchableOpacity>
                 </View>
                 <View style={styles.priceBox}>
                   <Text style={[styles.priceUzs, { color: colors.primary }]}>
-                    {item.avg_price_uzs.toLocaleString()} UZS
+                    {item.avg_price_uzs.toLocaleString(lang)} UZS
                   </Text>
                   {item.avg_price_usd != null && (
                     <Text style={[styles.priceUsd, { color: colors.onSurfaceVariant }]}>
@@ -488,21 +486,21 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
         <View style={styles.center}>
           {loading && <ActivityIndicator size="large" color={colors.primary} />}
           {scanError && (
-            <Text style={[styles.scanError, { color: colors.onSurfaceVariant }]}>{scanError}</Text>
+            <Text style={[styles.scanError, { color: colors.onSurfaceVariant }]}>{t(scanError)}</Text>
           )}
           {scannedProduct && (
             <View style={[styles.resultCard, { backgroundColor: cardBg, borderColor: colors.border, width: '100%' }]}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.resultName, { color: colors.onSurface }]}>{scannedProduct.name}</Text>
                 <Text style={[styles.resultMeta, { color: colors.onSurfaceVariant }]}>
-                  {scannedProduct.category}
+                  {t(`prices.category.${scannedProduct.category}`)}
                   {scannedProduct.region ? ` • ${scannedProduct.region}` : ''}
                 </Text>
                 {renderCommunityLine(scannedProduct)}
               </View>
               <View style={styles.priceBox}>
                 <Text style={[styles.priceUzs, { color: colors.primary }]}>
-                  {scannedProduct.avg_price_uzs.toLocaleString()} UZS
+                  {scannedProduct.avg_price_uzs.toLocaleString(lang)} UZS
                 </Text>
                 {scannedProduct.avg_price_usd != null && (
                   <Text style={[styles.priceUsd, { color: colors.onSurfaceVariant }]}>
@@ -525,7 +523,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: cardBg, borderColor: colors.border }]}>
             <Text style={[styles.modalTitle, { color: colors.onSurface }]}>
-              Share Tourist Price
+              {t('prices.reportTitle')}
             </Text>
             <Text style={[styles.modalProduct, { color: colors.primary }]} numberOfLines={2}>
               {reportTarget?.product_name}
@@ -560,7 +558,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
               value={quotedInput}
               onChangeText={setQuotedInput}
               keyboardType="decimal-pad"
-              placeholder={`Seller asked (${currency}) — optional`}
+              placeholder={t('prices.quotedPlaceholder', { currency })}
               placeholderTextColor={colors.onSurfaceVariant}
               style={[
                 styles.modalInput,
@@ -571,7 +569,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
               value={paidInput}
               onChangeText={setPaidInput}
               keyboardType="decimal-pad"
-              placeholder={`You actually paid (${currency}) — optional`}
+              placeholder={t('prices.paidPlaceholder', { currency })}
               placeholderTextColor={colors.onSurfaceVariant}
               style={[
                 styles.modalInput,
@@ -581,7 +579,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
             <TextInput
               value={cityInput}
               onChangeText={setCityInput}
-              placeholder="City (e.g. Samarkand, Tashkent) — optional"
+              placeholder={t('prices.cityPlaceholder')}
               placeholderTextColor={colors.onSurfaceVariant}
               style={[
                 styles.modalInput,
@@ -592,30 +590,30 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
             <View style={styles.toggleRow}>
               {VENUE_TYPES.map((v) => (
                 <TouchableOpacity
-                  key={v.code}
-                  onPress={() => setVenueType(v.code)}
+                  key={v}
+                  onPress={() => setVenueType(v)}
                   style={[
                     styles.chip,
                     {
-                      backgroundColor: venueType === v.code ? colors.primary : subtleBg,
+                      backgroundColor: venueType === v ? colors.primary : subtleBg,
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      color: venueType === v.code ? '#FFFFFF' : colors.onSurface,
+                      color: venueType === v ? '#FFFFFF' : colors.onSurface,
                       fontWeight: '600',
                       fontSize: 11,
                     }}
                   >
-                    {v.label}
+                    {t(`prices.venue.${v}`)}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
 
             {reportMessage && (
-              <Text style={[styles.reportError, { color: '#EF4444' }]}>{reportMessage}</Text>
+              <Text style={[styles.reportError, { color: '#EF4444' }]}>{t(reportMessage)}</Text>
             )}
 
             <View style={styles.modalActions}>
@@ -623,7 +621,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
                 onPress={() => setReportTarget(null)}
                 style={[styles.modalCancelBtn, { backgroundColor: subtleBg }]}
               >
-                <Text style={{ color: colors.onSurface, fontWeight: '600' }}>Cancel</Text>
+                <Text style={{ color: colors.onSurface, fontWeight: '600' }}>{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 disabled={submittingReport}
