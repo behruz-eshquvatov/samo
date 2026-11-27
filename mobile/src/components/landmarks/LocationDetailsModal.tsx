@@ -17,9 +17,11 @@ import { WebView } from 'react-native-webview';
 import * as Speech from 'expo-speech';
 import { setAudioModeAsync } from 'expo-audio';
 import { useTheme } from '../../context/ThemeContext';
-import { useTranslation } from '../../i18n/translations';
+import { translatePlaceCategory } from '../../i18n/translations';
+import { useTranslation } from '../../i18n/useTranslation';
 import { Typography } from '../../theme/typography';
-import { LandmarkDetail, getLandmarkById } from '../../data/landmarksData';
+import { localizeLandmark } from '../../data/landmarkTranslations';
+import { getLandmarkById } from '../../data/landmarksData';
 import { SamoApi, PlaceSummary, PlaceDetail, PlacePhoto, PlaceOffer, resolveBackendLanguage } from '../../api/samoApi';
 import {
   CloseIcon,
@@ -59,13 +61,13 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
   visible,
   landmarkId,
   placeSummary = null,
-  cityName = 'Uzbekistan',
+  cityName,
   language = 'en',
   onClose,
   onStartDirections,
   onAskSamo,
 }) => {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const { isNight, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -96,7 +98,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
     async function fetchPlaceData() {
       setIsLoadingApi(true);
       try {
-        const apiLang = resolveBackendLanguage(language);
+        const apiLang = resolveBackendLanguage(lang === 'en' ? language : lang);
         const [detail, photos, offers] = await Promise.all([
           SamoApi.getPlaceDetail(landmarkId!, apiLang),
           SamoApi.getPlacePhotos(landmarkId!),
@@ -119,27 +121,28 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
       isMounted = false;
       Speech.stop().catch(() => {});
     };
-  }, [visible, landmarkId]);
+  }, [visible, landmarkId, language, lang]);
 
-  const curatedLandmark: LandmarkDetail | undefined = useMemo(() => {
-    if (!landmarkId) return undefined;
-    return getLandmarkById(landmarkId) || (placeSummary?.name ? getLandmarkById(placeSummary.name) : undefined);
-  }, [landmarkId, placeSummary?.name]);
+  const curatedLandmark = useMemo(() => {
+    if (!landmarkId || placeSummary?.category === 'accommodation') return undefined;
+    const landmark = getLandmarkById(landmarkId) ?? (placeSummary?.name ? getLandmarkById(placeSummary.name) : undefined);
+    return landmark ? localizeLandmark(landmark, lang) : undefined;
+  }, [landmarkId, placeSummary?.category, placeSummary?.name, lang]);
 
   const activePlace = apiDetail || placeSummary;
-  const displayName = activePlace?.name || curatedLandmark?.name || 'Place Details';
+  const displayName = activePlace?.name || curatedLandmark?.name || t('place.title');
   const displayCategory = activePlace?.category
-    ? activePlace.category.replace('_', ' ').toUpperCase()
-    : curatedLandmark?.category || 'PLACE';
-  const displayCity = curatedLandmark?.city || cityName;
+    ? translatePlaceCategory(lang, activePlace.category)
+    : curatedLandmark?.category || t('place.generic');
+  const displayCity = curatedLandmark?.city || cityName || t('common.uzbekistan');
   const displayCoords = activePlace?.coordinates || { lat: 41.32677, lon: 69.23506 };
 
   // Build story text from API description or curated story
-  const storyTitle = curatedLandmark?.samoStory?.title || `Story of ${displayName}`;
+  const storyTitle = curatedLandmark?.samoStory?.title || t('place.storyOf', { place: displayName });
   const storyBody =
-    apiDetail?.description ||
-    curatedLandmark?.samoStory?.audioExcerpt ||
-    `${displayName} is a verified ${displayCategory.toLowerCase()} in ${displayCity}.`;
+    (lang === 'tr' || lang === 'de' ? curatedLandmark?.samoStory.audioExcerpt : apiDetail?.description) ||
+    curatedLandmark?.samoStory.audioExcerpt || apiDetail?.description ||
+    t('place.verifiedStory', { place: displayName, city: displayCity });
   const storyTakeaway = curatedLandmark?.samoStory?.keyTakeaway || apiDetail?.identity_source?.name || '';
 
   // Format real opening hours & price info from API
@@ -148,15 +151,15 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
     : curatedLandmark?.openHours?.split('(')[0].trim() || t('place.hoursNA');
 
   const priceText = activePlace?.price_range?.min_price != null
-    ? `${activePlace.price_range.min_price.toLocaleString()} ${activePlace.price_range.currency}`
-    : (placeSummary as any)?.entry_fee_usd != null
-    ? `$${(placeSummary as any).entry_fee_usd}${(placeSummary as any).category === 'hotel' || placeSummary?.category === 'accommodation' ? t('hotels.perNight') : ''}`
+    ? `${activePlace.price_range.min_price.toLocaleString(lang)} ${activePlace.price_range.currency}`
+    : placeSummary?.entry_fee_usd != null
+    ? `$${placeSummary.entry_fee_usd}${placeSummary.category === 'accommodation' ? t('hotels.perNight') : ''}`
     : curatedLandmark?.ticketUzs || (activePlace?.category === 'religious_site' ? t('place.freeEntry') : t('place.seeOnSite'));
 
   const distanceText = activePlace?.travel_duration_s
     ? `${Math.max(1, Math.round(activePlace.travel_duration_s / 60))} min`
     : curatedLandmark
-    ? `${curatedLandmark.walkMinutes} min walk`
+    ? t('place.minutesWalk', { count: curatedLandmark.walkMinutes })
     : activePlace?.wheelchair_accessible === true
     ? t('place.accessible')
     : t('place.gpsVerified');
@@ -224,7 +227,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
       await Speech.stop().catch(() => {});
       const speechContent = `${displayName}. ${storyBody}`;
       Speech.speak(speechContent, {
-        language: 'en-US',
+        language: lang,
         rate: 0.96,
         onDone: () => setIsPlayingAudio(false),
         onError: () => setIsPlayingAudio(false),
@@ -252,7 +255,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
               {(photo.caption || photo.author) && (
                 <View style={styles.photoCreditOverlay}>
                   <Text style={styles.photoCreditText} numberOfLines={1}>
-                    {photo.caption || `Photo by ${photo.author}`}
+                    {photo.caption || t('place.photoCredit', { name: photo.author || '' })}
                   </Text>
                 </View>
               )}
@@ -265,7 +268,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
     if (Platform.OS === 'web') {
       return (
         <iframe
-          title="Place Map Preview"
+          title={t('place.mapPreview')}
           srcDoc={miniMapHtml}
           style={{ width: '100%', height: '100%', border: 'none' } as any}
         />
@@ -394,11 +397,11 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
             <View style={styles.eraRow}>
               <Text style={[styles.eraText, { color: colors.textSecondary }]}>
                 {curatedLandmark
-                  ? `${curatedLandmark.era} · Built ${curatedLandmark.yearBuilt}`
+                  ? `${curatedLandmark.era} · ${t('place.built', { year: curatedLandmark.yearBuilt })}`
                   : apiDetail?.identity_source?.name
-                  ? `Verified by ${apiDetail.identity_source.name}`
+                  ? t('place.verifiedBy', { source: apiDetail.identity_source.name })
                   : activePlace?.location_source?.name
-                  ? `Source: ${activePlace.location_source.name}`
+                  ? t('place.source', { source: activePlace.location_source.name })
                   : `${displayCoords.lat.toFixed(4)}, ${displayCoords.lon.toFixed(4)}`}
               </Text>
             </View>
@@ -437,7 +440,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
               <ClockIcon size={18} color={colors.primary} />
               <Text style={[styles.metricValue, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{hoursText}</Text>
               <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                {activePlace?.opening_hours?.entry_note || (curatedLandmark ? `Best: ${curatedLandmark.bestTime.split('(')[0].trim()}` : t('place.hours'))}
+                {activePlace?.opening_hours?.entry_note || (curatedLandmark ? t('place.bestTime', { time: curatedLandmark.bestTime.split('(')[0].trim() }) : t('place.hours'))}
               </Text>
             </View>
           </View>
@@ -463,7 +466,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
                 {sourceLink && (
                   <AnimatedPressable onPress={() => Linking.openURL(sourceLink)} activeScale={0.98}>
                     <Text style={{ fontSize: 13, color: colors.primary, fontFamily: Typography.bodySemiBold }}>
-                      {sourceName ? `Source: ${sourceName} ↗` : 'View source ↗'}
+                      {sourceName ? `${t('place.source', { source: sourceName })} ↗` : t('place.viewSource')}
                     </Text>
                   </AnimatedPressable>
                 )}
@@ -479,14 +482,14 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
                   <TagIcon size={20} color="#FFFFFF" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.perkBadge, { color: colors.accentGold }]}>LIVE PARTNER OFFER</Text>
+                  <Text style={[styles.perkBadge, { color: colors.accentGold }]}>{t('place.partnerOffer')}</Text>
                   <Text style={[styles.perkPartnerName, { color: colors.textPrimary }]}>{apiOffers[0].title}</Text>
                 </View>
               </View>
               <Text style={[styles.perkOfferText, { color: colors.textPrimary }]}>{apiOffers[0].description}</Text>
               {apiOffers[0].promo_code && (
                 <Text style={[styles.perkDistance, { color: colors.accentGold, fontWeight: '700' }]}>
-                  Promo Code: {apiOffers[0].promo_code}
+                  {t('place.promoCode', { code: apiOffers[0].promo_code })}
                 </Text>
               )}
             </View>
@@ -505,7 +508,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
                   ]}
                 >
                   <Text style={[styles.tabItemText, { color: activeTab === 'highlights' ? colors.brandPrimary : colors.textSecondary }, activeTab === 'highlights' && styles.tabItemTextBold]}>
-                    Highlights ({curatedLandmark.architecturalHighlights.length})
+                    {t('place.highlights', { count: curatedLandmark.architecturalHighlights.length })}
                   </Text>
                 </AnimatedPressable>
 
@@ -518,7 +521,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
                   ]}
                 >
                   <Text style={[styles.tabItemText, { color: activeTab === 'tips' ? colors.brandPrimary : colors.textSecondary }, activeTab === 'tips' && styles.tabItemTextBold]}>
-                    Visitor Tips ({curatedLandmark.practicalTips.length})
+                    {t('place.visitorTips', { count: curatedLandmark.practicalTips.length })}
                   </Text>
                 </AnimatedPressable>
 
@@ -533,7 +536,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
                   >
                     <View style={styles.perkTabRow}>
                       <Text style={[styles.tabItemText, { color: activeTab === 'perk' ? colors.accentGold : colors.textSecondary }, activeTab === 'perk' && styles.tabItemTextBold]}>
-                        Partner Perk
+                        {t('place.partnerPerk')}
                       </Text>
                       <View style={[styles.perkDot, { backgroundColor: colors.accentGold }]} />
                     </View>
@@ -606,7 +609,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
             <View style={[styles.tabContentList, { marginTop: 14 }]}>
               {dishesList.length > 0 && (
                 <View style={[styles.highlightCard, { backgroundColor: colors.bgSurface, borderColor: colors.bgSubtle }]}>
-                  <Text style={[styles.highlightTitle, { color: colors.textPrimary, marginBottom: 6 }]}>Popular Dishes</Text>
+                  <Text style={[styles.highlightTitle, { color: colors.textPrimary, marginBottom: 6 }]}>{t('place.popularDishes')}</Text>
                   {dishesList.map(([dishName, val]) => (
                     <Text key={dishName} style={[styles.highlightDesc, { color: colors.textSecondary }]}>
                       • {dishName}{typeof val === 'string' || typeof val === 'number' ? `: ${val}` : ''}
@@ -630,7 +633,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           ]}
         >
           <AnimatedPressable
-            onPress={() => onStartDirections?.({ id: landmarkId, name: displayName, coordinates: displayCoords })}
+            onPress={onClose}
             activeScale={0.96}
             style={[
               styles.bottomDirectionsBtn,
