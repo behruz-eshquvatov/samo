@@ -22,6 +22,7 @@ import {
 import { Colors } from './theme/colors';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { TripPlanProvider, useTripPlan, BudgetCurrency } from './context/TripPlanContext';
+import { useTranslation } from './i18n/translations';
 import { convertToUsd, deriveBudgetLevel } from './services/tripPlanner';
 import { LanguageScreen, LANGUAGES } from './screens/onboarding/LanguageScreen';
 import { PermissionsScreen } from './screens/onboarding/PermissionsScreen';
@@ -116,6 +117,8 @@ function MainApp() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
   const [voiceDraft, setVoiceDraft] = useState('');
+
+  const { t } = useTranslation();
 
   const openVoiceAssistant = (draft = '') => {
     setVoiceDraft(draft);
@@ -430,7 +433,7 @@ function MainApp() {
               },
             ]}
           >
-            My Plan
+            {t('tab.plan')}
           </Text>
         </AnimatedPressable>
 
@@ -455,7 +458,7 @@ function MainApp() {
               },
             ]}
           >
-            Map
+            {t('tab.map')}
           </Text>
         </AnimatedPressable>
 
@@ -493,7 +496,7 @@ function MainApp() {
               },
             ]}
           >
-            Samo AI
+            {t('tab.samo')}
           </Text>
         </View>
 
@@ -518,7 +521,7 @@ function MainApp() {
               },
             ]}
           >
-            Prices
+            {t('tab.prices')}
           </Text>
         </AnimatedPressable>
 
@@ -543,7 +546,7 @@ function MainApp() {
               },
             ]}
           >
-            Hotels
+            {t('tab.hotels')}
           </Text>
         </AnimatedPressable>
       </View>

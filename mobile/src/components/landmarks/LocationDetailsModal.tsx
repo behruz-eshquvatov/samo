@@ -5,18 +5,19 @@ import {
   StyleSheet,
   Modal,
   ScrollView,
-  Dimensions,
   Platform,
   StatusBar,
   Animated,
   Image,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import * as Speech from 'expo-speech';
 import { setAudioModeAsync } from 'expo-audio';
 import { useTheme } from '../../context/ThemeContext';
+import { useTranslation } from '../../i18n/translations';
 import { Typography } from '../../theme/typography';
 import { LandmarkDetail, getLandmarkById } from '../../data/landmarksData';
 import { SamoApi, PlaceSummary, PlaceDetail, PlacePhoto, PlaceOffer, resolveBackendLanguage } from '../../api/samoApi';
@@ -43,8 +44,6 @@ import { AnimatedPressable } from '../common/AnimatedPressable';
 import { SamoMascotAvatar } from '../mascot/SamoMascotAvatar';
 import { LiveAudioVisualizerBars } from '../audio/LiveAudioVisualizerBars';
 
-const { width } = Dimensions.get('window');
-
 interface LocationDetailsModalProps {
   visible: boolean;
   landmarkId: string | null;
@@ -66,6 +65,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
   onStartDirections,
   onAskSamo,
 }) => {
+  const { t } = useTranslation();
   const { isNight, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -75,6 +75,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
   // Live Backend API Data
   const [apiDetail, setApiDetail] = useState<PlaceDetail | null>(null);
   const [apiPhotos, setApiPhotos] = useState<PlacePhoto[]>([]);
+  const [photoPageWidth, setPhotoPageWidth] = useState(0);
   const [apiOffers, setApiOffers] = useState<PlaceOffer[]>([]);
   const [isLoadingApi, setIsLoadingApi] = useState(false);
 
@@ -144,21 +145,21 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
   // Format real opening hours & price info from API
   const hoursText = activePlace?.opening_hours?.opens_at && activePlace?.opening_hours?.closes_at
     ? `${activePlace.opening_hours.opens_at.slice(0, 5)} – ${activePlace.opening_hours.closes_at.slice(0, 5)}`
-    : curatedLandmark?.openHours?.split('(')[0].trim() || 'Hours N/A';
+    : curatedLandmark?.openHours?.split('(')[0].trim() || t('place.hoursNA');
 
   const priceText = activePlace?.price_range?.min_price != null
     ? `${activePlace.price_range.min_price.toLocaleString()} ${activePlace.price_range.currency}`
-    : placeSummary?.entry_fee_usd != null
-    ? `$${placeSummary.entry_fee_usd}${placeSummary.category === 'hotel' ? '/night' : ''}`
-    : curatedLandmark?.ticketUzs || (activePlace?.category === 'religious_site' ? 'Free Entry' : 'See on site');
+    : (placeSummary as any)?.entry_fee_usd != null
+    ? `$${(placeSummary as any).entry_fee_usd}${(placeSummary as any).category === 'hotel' || placeSummary?.category === 'accommodation' ? t('hotels.perNight') : ''}`
+    : curatedLandmark?.ticketUzs || (activePlace?.category === 'religious_site' ? t('place.freeEntry') : t('place.seeOnSite'));
 
   const distanceText = activePlace?.travel_duration_s
     ? `${Math.max(1, Math.round(activePlace.travel_duration_s / 60))} min`
     : curatedLandmark
     ? `${curatedLandmark.walkMinutes} min walk`
     : activePlace?.wheelchair_accessible === true
-    ? 'Accessible'
-    : 'GPS Verified';
+    ? t('place.accessible')
+    : t('place.gpsVerified');
 
   // Mini MapLibre preview HTML when no API photo is provided
   const miniMapHtml = useMemo(() => {
@@ -238,9 +239,15 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
   const renderHeroVisual = () => {
     if (apiPhotos.length > 0) {
       return (
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ width: '100%', height: 190 }}>
-          {apiPhotos.map((photo) => (
-            <View key={photo.photo_id} style={{ width, height: 190 }}>
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          style={{ width: '100%', height: 190 }}
+          onLayout={(event) => setPhotoPageWidth(event.nativeEvent.layout.width)}
+        >
+          {photoPageWidth > 0 && apiPhotos.map((photo) => (
+            <View key={photo.photo_id} style={{ width: photoPageWidth, height: 190 }}>
               <Image source={{ uri: photo.url }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
               {(photo.caption || photo.author) && (
                 <View style={styles.photoCreditOverlay}>
@@ -402,7 +409,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
             <View style={[styles.infoDialogBox, { backgroundColor: 'transparent', borderWidth: 0, borderRadius: 0, paddingHorizontal: 0 }]}>
               <View style={styles.infoDialogHeader}>
                 <InfoIcon size={16} color={colors.primary} />
-                <Text style={[styles.infoDialogTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>About this place</Text>
+                <Text style={[styles.infoDialogTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>{t('place.about')}</Text>
               </View>
               <Text style={[styles.infoDialogText, { color: colors.textSecondary, fontFamily: Typography.body }]}>{storyBody}</Text>
             </View>
@@ -414,7 +421,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
               <WalletIcon size={18} color={colors.primary} />
               <Text style={[styles.metricValue, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{priceText}</Text>
               <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                {curatedLandmark?.ticketUsd || 'Admission'}
+                {curatedLandmark?.ticketUsd || t('place.admission')}
               </Text>
             </View>
 
@@ -422,7 +429,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
               <FootprintsIcon size={18} color={colors.primary} />
               <Text style={[styles.metricValue, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{distanceText}</Text>
               <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                {activePlace?.road_distance_m ? `${Math.round(activePlace.road_distance_m)}m` : curatedLandmark?.walkDistance || 'Access'}
+                {activePlace?.road_distance_m ? `${Math.round(activePlace.road_distance_m)}m` : curatedLandmark?.walkDistance || t('place.access')}
               </Text>
             </View>
 
@@ -430,7 +437,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
               <ClockIcon size={18} color={colors.primary} />
               <Text style={[styles.metricValue, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]} numberOfLines={1}>{hoursText}</Text>
               <Text style={[styles.metricSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                {activePlace?.opening_hours?.entry_note || (curatedLandmark ? `Best: ${curatedLandmark.bestTime.split('(')[0].trim()}` : 'Hours')}
+                {activePlace?.opening_hours?.entry_note || (curatedLandmark ? `Best: ${curatedLandmark.bestTime.split('(')[0].trim()}` : t('place.hours'))}
               </Text>
             </View>
           </View>
@@ -438,11 +445,11 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
           {(() => {
             const sourceLink =
               apiDetail?.identity_source?.url ||
-              activePlace?.price_range?.source?.url ||
+              (activePlace?.price_range as any)?.source?.url ||
               activePlace?.location_source?.url;
             const sourceName =
               apiDetail?.identity_source?.name ||
-              activePlace?.price_range?.source?.name ||
+              (activePlace?.price_range as any)?.source?.name ||
               activePlace?.location_source?.name;
             const tags = activePlace?.tags?.filter(Boolean) ?? [];
             if (!sourceLink && tags.length === 0) return null;
@@ -645,7 +652,7 @@ export const LocationDetailsModal: React.FC<LocationDetailsModalProps> = ({
                 },
               ]}
             >
-              Start Directions
+              {t('place.startDirections')}
             </Text>
           </AnimatedPressable>
         </View>

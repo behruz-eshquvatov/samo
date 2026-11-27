@@ -22,6 +22,7 @@ import { Colors } from '../theme/colors';
 import { Typography } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
 import { useTripPlan } from '../context/TripPlanContext';
+import { useTranslation } from '../i18n/translations';
 import {
   SunIcon,
   MoonIcon,
@@ -70,6 +71,7 @@ interface ExploreScreenProps {
 }
 
 export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, focusPlace, routeStops }) => {
+  const { t } = useTranslation();
   const { isNight, colors, toggleTheme } = useTheme();
   const { preferences } = useTripPlan();
   const [isLookAheadDismissed, setIsLookAheadDismissed] = useState(false);
@@ -711,27 +713,27 @@ export const ExploreScreen: React.FC<ExploreScreenProps> = ({ onOpenProfile, foc
                 [
                   {
                     key: 'All',
-                    label: 'All',
+                    label: t('explore.all'),
                     image: 'https://images.unsplash.com/photo-1596484552834-6a58f850e0a1?w=600&q=80',
                   },
                   {
                     key: 'See',
-                    label: 'Museums & Sights',
+                    label: t('explore.see'),
                     image: 'https://images.unsplash.com/photo-1580674285054-bed31e145f59?w=600&q=80',
                   },
                   {
                     key: 'Eat',
-                    label: 'Eat & Cafes',
+                    label: t('explore.eat'),
                     image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=600&q=80',
                   },
                   {
                     key: 'Shop',
-                    label: 'Bazaars & Shop',
+                    label: t('explore.shop'),
                     image: 'https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?w=600&q=80',
                   },
                   {
                     key: 'Accommodation',
-                    label: 'Accommodations',
+                    label: t('explore.accommodation'),
                     image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600&q=80',
                   },
                 ] as const

@@ -16,6 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 import { FadeTransition } from '../../components/common/FadeTransition';
+import { useTranslation } from '../../i18n/translations';
 
 interface WheelColumnProps {
   items: string[];
@@ -201,6 +202,7 @@ interface BudgetScreenProps {
 }
 
 export const BudgetScreen: React.FC<BudgetScreenProps> = ({ initialPreferences, onComplete }) => {
+  const { t } = useTranslation();
   const initialBudget = initialPreferences?.totalBudget ?? 50;
   const initialScale = Math.max(0, SCALES.findIndex((_, index) =>
     NUMBERS.includes(String(initialBudget / 10 ** (index + 1)))
@@ -257,10 +259,10 @@ export const BudgetScreen: React.FC<BudgetScreenProps> = ({ initialPreferences, 
                 adjustsFontSizeToFit
                 style={[styles.title, { fontFamily: syneFont }]}
               >
-                Trip Budget
+                {t('budget.title')}
               </Text>
               <Text style={styles.subtitle}>
-                Select your approximate budget spend for this trip.
+                {t('budget.subtitle')}
               </Text>
               <View
                 style={{
@@ -370,7 +372,7 @@ export const BudgetScreen: React.FC<BudgetScreenProps> = ({ initialPreferences, 
               ]}
             >
               <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
-                Continue
+                {t('common.continue')}
               </Text>
             </AnimatedPressable>
           </View>

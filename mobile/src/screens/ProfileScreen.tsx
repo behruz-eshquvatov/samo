@@ -13,6 +13,7 @@ import { Colors } from '../theme/colors';
 import { Typography } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
 import { useTripPlan } from '../context/TripPlanContext';
+import { useTranslation } from '../i18n/translations';
 import {
   GlobeIcon,
   DownloadIcon,
@@ -32,6 +33,7 @@ interface ProfileScreenProps {
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }) => {
   const { isNight, colors, toggleTheme, autoThemeByTime, setAutoThemeByTime } = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { preferences, activePlanVariant, deviceId, updatePreferences } = useTripPlan();
   const offlineAudioEnabled = preferences.offlineAudioEnabled ?? false;
@@ -101,7 +103,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }
                     borderRadius: 999,
                   }}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#09090B' }}>Save</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#09090B' }}>{t('common.save')}</Text>
                 </AnimatedPressable>
                 <AnimatedPressable
                   onPress={() => {
@@ -118,7 +120,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }
                     borderColor: colors.border,
                   }}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textSecondary }}>Cancel</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textSecondary }}>{t('common.cancel')}</Text>
                 </AnimatedPressable>
               </View>
             </View>
@@ -165,7 +167,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }
           }}
         >
           <Text style={[styles.sectionHeader, { color: colors.textSecondary, fontFamily: Typography.bodyBold }]}>
-            Trip Budget Tracker
+            {t('profile.budgetTracker')}
           </Text>
           <View style={styles.budgetRow}>
             <View>
@@ -173,12 +175,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }
                 ${preferences.totalBudget}
               </Text>
               <Text style={[styles.budgetSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                Total {preferences.budgetCurrency} budget
+                {t('profile.total')} {preferences.budgetCurrency} {t('profile.budgetLabel')}
               </Text>
             </View>
             <View style={styles.budgetRightAlign}>
               <Text style={[styles.spentText, { color: colors.textSecondary, fontFamily: Typography.bodyMedium }]}>
-                Avg ~${Math.round(preferences.totalBudget / Math.max(1, preferences.durationDays))}/day
+                {t('profile.avgPerDay')}${Math.round(preferences.totalBudget / Math.max(1, preferences.durationDays))}{t('profile.daySuffix')}
               </Text>
             </View>
           </View>
@@ -200,7 +202,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }
               <SparklesIcon size={20} color={colors.textSecondary} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>
-                  Retune Preferences & Plan
+                  {t('profile.retune')}
                 </Text>
                 <Text style={[styles.menuItemSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                   Variant {activePlanVariant} · {preferences.selectedCities.join(', ')} ({preferences.durationDays} days)
@@ -241,7 +243,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }
                 <SunIcon size={20} color={colors.textSecondary} />
               )}
               <View style={{ flex: 1 }}>
-                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>Appearance Theme</Text>
+                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>{t('profile.appearance')}</Text>
                 <Text style={[styles.menuItemSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                   {isNight ? 'Oy (Moon / Night Silk)' : 'Kun (Sun / Warm Ivory)'}
                 </Text>
@@ -265,7 +267,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }
             <View style={styles.menuItemLeft}>
               <GlobeIcon size={20} color={colors.textSecondary} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>App Language</Text>
+                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>{t('profile.appLanguage')}</Text>
                 <Text style={[styles.menuItemSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
                   {preferences.language || 'English (US)'}
                 </Text>
@@ -298,9 +300,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }
             <View style={styles.menuItemLeft}>
               <DownloadIcon size={20} color={colors.textSecondary} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>Offline GPS Audio Stories</Text>
+                <Text style={[styles.menuItemLabel, { color: colors.textPrimary, fontFamily: Typography.bodySemiBold }]}>{t('profile.offlineStories')}</Text>
                 <Text style={[styles.menuItemSub, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                  {offlineAudioEnabled ? 'Offline audio preference on' : 'Offline audio preference off'}
+                  {offlineAudioEnabled ? t('profile.offlineOn') : t('profile.offlineOff')}
                 </Text>
               </View>
             </View>
@@ -323,7 +325,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onDone, onRetune }
           activeScale={0.96}
           style={styles.doneButton}
         >
-          <Text style={styles.doneLabel}>Done</Text>
+          <Text style={styles.doneLabel}>{t('common.done')}</Text>
         </AnimatedPressable>
       </View>
     </View>

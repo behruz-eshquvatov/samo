@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   wheelWrapper: {
-    width: Math.min(SCREEN_WIDTH - 32, 420),
+    width: Platform.OS === 'web' ? '100%' : Math.min(SCREEN_WIDTH - 32, 420),
     height: DRUM_HEIGHT,
     position: 'relative',
     alignItems: 'center',

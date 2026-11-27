@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { useTranslation } from '../../i18n/translations';
 import { Typography } from '../../theme/typography';
 import { AnimatedPressable } from '../common/AnimatedPressable';
 import { LocationDetailsModal } from '../landmarks/LocationDetailsModal';
@@ -67,6 +68,7 @@ export const YourRoutesPlanningView: React.FC<YourRoutesPlanningViewProps> = ({
   initialVariant = 'A',
 }) => {
   const { colors } = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [activeVariant, setActiveVariant] = useState<'A' | 'B' | 'C'>(initialVariant);
   const [selectedLandmarkId, setSelectedLandmarkId] = useState<string | null>(null);
@@ -86,10 +88,10 @@ export const YourRoutesPlanningView: React.FC<YourRoutesPlanningViewProps> = ({
         {/* Header */}
         <View style={styles.headerBlock}>
           <Text style={[styles.pageTitle, { color: colors.textPrimary, fontFamily: Typography.bodyBold }]}>
-            Your routes
+            {t('routes.yourRoutes')}
           </Text>
           <Text style={[styles.pageSubtitle, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-            Select a 5-day plan to start
+            {t('routes.selectPlan')}
           </Text>
         </View>
 

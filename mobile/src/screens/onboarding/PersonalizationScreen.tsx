@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
+import { useTranslation } from '../../i18n/translations';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = (Math.min(width, 480) - 48 - 10) / 2;
@@ -129,6 +130,7 @@ export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
   initialSelected,
   onContinue,
 }) => {
+  const { t } = useTranslation();
   const [selectedCategories, setSelectedCategories] = useState<string[]>(
     initialSelected?.categories ?? []
   );
@@ -239,28 +241,28 @@ export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
             <Text style={[styles.brandText, { fontFamily: syneFont }]}>Samo</Text>
             <View style={styles.divider} />
             <Text style={[styles.title, { fontFamily: syneFont }]}>
-              Personalize Your Trip
+              {t('pers.title')}
             </Text>
             <Text style={styles.subtitle}>
-              Pick your favorite themes, places, and cities across Uzbekistan so Samo can craft a route tailored just for you.
+              {t('pers.subtitle')}
             </Text>
           </Animated.View>
 
           {/* Section 1: Categories */}
           <Text style={[styles.sectionTitle, { fontFamily: syneFont }]}>
-            Categories for you
+            {t('pers.categories')}
           </Text>
           {renderGrid(CATEGORIES, selectedCategories, setSelectedCategories)}
 
           {/* Section 2: Places to Add */}
           <Text style={[styles.sectionTitle, { fontFamily: syneFont }]}>
-            Places to visit
+            {t('pers.places')}
           </Text>
           {renderGrid(PLACES, selectedPlaces, setSelectedPlaces)}
 
           {/* Section 3: Cities to Include */}
           <Text style={[styles.sectionTitle, { fontFamily: syneFont }]}>
-            Cities to include
+            {t('pers.cities')}
           </Text>
           {renderGrid(CITIES, selectedCities, setSelectedCities)}
 
@@ -281,7 +283,7 @@ export const PersonalizationScreen: React.FC<PersonalizationScreenProps> = ({
               style={[styles.continueBtn, !canContinue && { opacity: 0.45 }]}
             >
               <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
-                Continue
+                {t('common.continue')}
               </Text>
             </AnimatedPressable>
           </View>

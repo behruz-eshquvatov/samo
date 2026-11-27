@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../context/ThemeContext';
+import { useTranslation } from '../i18n/translations';
 import { ProfileIcon } from '../components/common/SvgIcons';
 import { PricesCarousel, PricesNoResults } from '../components/prices/PricesDiscovery';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -44,6 +45,7 @@ interface PricesScreenProps {
 
 export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
   const { colors, isNight } = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
   const [mode, setMode] = useState<PriceMode>('home');
@@ -282,7 +284,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
               },
             ]}
           >
-            Prices
+            {t('prices.title')}
           </Text>
         </View>
         {onOpenProfile && (
@@ -303,7 +305,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
         )}
         {mode !== 'home' && (
           <TouchableOpacity onPress={resetToHome} style={[styles.backBtn, { backgroundColor: subtleBg }]}>
-            <Text style={[styles.backBtnText, { color: colors.onSurface }]}>Back</Text>
+            <Text style={[styles.backBtnText, { color: colors.onSurface }]}>{t('prices.back')}</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -372,7 +374,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
               if (mode !== 'search') setMode('search');
             }}
             onFocus={() => setMode('search')}
-            placeholder="Search bread, coffee, adras fabric, apples..."
+            placeholder={t('prices.searchPlaceholder')}
             placeholderTextColor={colors.onSurfaceVariant}
             style={[
               styles.searchInput,
@@ -629,7 +631,7 @@ export function PricesScreen({ onOpenProfile, onAskSamo }: PricesScreenProps) {
                 style={[styles.modalSubmitBtn, { backgroundColor: colors.primary }]}
               >
                 <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>
-                  {submittingReport ? 'Saving...' : 'Submit'}
+                  {submittingReport ? t('common.saving') : t('common.submit')}
                 </Text>
               </TouchableOpacity>
             </View>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, SafeAreaView, StatusBar, Platform, StyleSheet, Image } from 'react-native';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 import { FadeTransition } from '../../components/common/FadeTransition';
+import { useTranslation } from '../../i18n/translations';
 
 interface InstructionScreenProps {
   onStartTalking: (wokenByVoice?: boolean) => void;
@@ -12,6 +13,7 @@ export const InstructionScreen: React.FC<InstructionScreenProps> = ({
   onStartTalking,
   onContinueToApp,
 }) => {
+  const { t } = useTranslation();
   const syneFont = Platform.select({
     web: "'Syne', 'Inter', system-ui, sans-serif",
     default: 'Syne_800ExtraBold',
@@ -111,7 +113,7 @@ export const InstructionScreen: React.FC<InstructionScreenProps> = ({
                 adjustsFontSizeToFit
                 style={[styles.title, { fontFamily: syneFont }]}
               >
-                Quick Instructions
+                {t('inst.title')}
               </Text>
             </View>
 
@@ -127,12 +129,12 @@ export const InstructionScreen: React.FC<InstructionScreenProps> = ({
             {/* Bottom: Text + OR divider + Start Talking Button */}
             <View style={{ alignItems: 'center', width: '100%' }}>
               <Text style={[styles.subtitle, { marginBottom: 24 }]}>
-                Say “Samo” anytime to wake your virtual guide up—even in noisy bazaars or while your phone is in your pocket.
+                {t('inst.subtitle')}
               </Text>
 
               <View style={styles.orRow}>
                 <View style={styles.orLine} />
-                <Text style={styles.orText}>or</Text>
+                <Text style={styles.orText}>{t('inst.or')}</Text>
                 <View style={styles.orLine} />
               </View>
 
@@ -142,11 +144,11 @@ export const InstructionScreen: React.FC<InstructionScreenProps> = ({
                 style={styles.continueBtn}
               >
                 <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
-                  Start Talking
+                  {t('inst.startTalking')}
                 </Text>
               </AnimatedPressable>
               <AnimatedPressable onPress={onContinueToApp} activeScale={0.96}>
-                <Text style={[styles.skipText, { fontFamily: syneFont }]}>Maybe later</Text>
+                <Text style={[styles.skipText, { fontFamily: syneFont }]}>{t('common.maybeLater')}</Text>
               </AnimatedPressable>
             </View>
           </View>

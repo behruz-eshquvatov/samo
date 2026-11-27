@@ -1,36 +1,39 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
+import { useTranslation } from '../../i18n/translations';
 import { Typography } from '../../theme/typography';
 
 const SLIDES = [
   {
     image: require('../../assets/agent/agent_prices_basket.png'),
-    title: 'Find fair prices',
-    description: 'Search for bread, fruit, and everyday goods to see what you can expect to pay.',
+    titleKey: 'prices.slide1Title' as const,
+    descKey: 'prices.slide1Desc' as const,
   },
   {
     image: require('../../assets/agent/agent_prices_sneakers.png'),
-    title: 'Compare before you buy',
-    description: 'Use local averages and prices reported by other travelers to put a seller’s quote in context.',
+    titleKey: 'prices.slide2Title' as const,
+    descKey: 'prices.slide2Desc' as const,
   },
   {
     image: require('../../assets/agent/agent_prices_wear.png'),
-    title: 'Price a traditional find',
-    description: 'Curious about adras fabric or an Uzbek chapan? Ask Samo AI what a fair price might be.',
+    titleKey: 'prices.slide3Title' as const,
+    descKey: 'prices.slide3Desc' as const,
   },
 ];
 
 function AskSamoButton({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.askButton}>
-      <Text style={styles.askLabel}>Ask Samo AI</Text>
+      <Text style={styles.askLabel}>{t('prices.askSamoAi')}</Text>
     </Pressable>
   );
 }
 
 export function PricesCarousel({ onAskSamo }: { onAskSamo: () => void }) {
   const { colors, isNight } = useTheme();
+  const { t } = useTranslation();
   const pages = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState(0);
@@ -70,7 +73,7 @@ export function PricesCarousel({ onAskSamo }: { onAskSamo: () => void }) {
         >
           {SLIDES.map((slide, index) => (
             <View
-              key={slide.title}
+              key={slide.titleKey}
               style={[styles.slide, { width }]}
               aria-hidden={index !== active}
               accessibilityElementsHidden={index !== active}
@@ -78,9 +81,9 @@ export function PricesCarousel({ onAskSamo }: { onAskSamo: () => void }) {
             >
               <Image accessible={false} source={slide.image} style={styles.illustration} resizeMode="contain" />
               <Text accessibilityRole="header" style={[styles.title, { color: colors.onSurface }]}>
-                {slide.title}
+                {t(slide.titleKey)}
               </Text>
-              <Text style={[styles.description, { color: colors.textSecondary }]}>{slide.description}</Text>
+              <Text style={[styles.description, { color: colors.textSecondary }]}>{t(slide.descKey)}</Text>
             </View>
           ))}
         </ScrollView>
@@ -88,9 +91,9 @@ export function PricesCarousel({ onAskSamo }: { onAskSamo: () => void }) {
       <View style={styles.controls}>
         {SLIDES.map((slide, index) => (
           <Pressable
-            key={slide.title}
+            key={slide.titleKey}
             accessibilityRole="button"
-            accessibilityLabel={slide.title}
+            accessibilityLabel={t(slide.titleKey)}
             aria-pressed={index === active}
             onPress={() => pages.current?.scrollTo({ x: index * width, animated: true })}
             style={styles.dotButton}
@@ -111,6 +114,7 @@ export function PricesCarousel({ onAskSamo }: { onAskSamo: () => void }) {
 
 export function PricesNoResults({ onAskSamo }: { onAskSamo: () => void }) {
   const { colors } = useTheme();
+  const { t } = useTranslation();
 
   return (
     <View style={styles.slide}>
@@ -121,10 +125,10 @@ export function PricesNoResults({ onAskSamo }: { onAskSamo: () => void }) {
         resizeMode="contain"
       />
       <Text accessibilityRole="header" style={[styles.title, { color: colors.onSurface }]}>
-        Oops, no matches
+        {t('prices.noMatchesTitle')}
       </Text>
       <Text style={[styles.description, { color: colors.textSecondary }]}>
-        Try another search or ask Samo AI for a price estimate.
+        {t('prices.noMatchesDesc')}
       </Text>
       <AskSamoButton onPress={onAskSamo} />
     </View>

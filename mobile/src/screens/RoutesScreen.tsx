@@ -18,6 +18,7 @@ import { Colors } from '../theme/colors';
 import { Typography } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
 import { useTripPlan } from '../context/TripPlanContext';
+import { useTranslation } from '../i18n/translations';
 import { formatCurrencyAmount } from '../services/tripPlanner';
 import { YourRoutesPlanningView } from '../components/routes/YourRoutesPlanningView';
 import {
@@ -58,6 +59,7 @@ interface RoutesScreenProps {
 
 export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpdateTrip, onStartRouteOnMap }) => {
   const { isNight, colors } = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const mascotSize = Math.min(168, Math.round((width - 32) * 0.44));
@@ -190,7 +192,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
                 },
               ]}
             >
-              My Plan
+              {t('routes.title')}
             </Text>
           </View>
           {onOpenProfile && (
@@ -244,17 +246,17 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
             style={[styles.variantBannerMascot, { width: mascotSize, height: mascotSize }]}
           />
           <Text accessibilityRole="header" selectable style={styles.variantBannerTitle}>
-            Plans changed?
+            {t('routes.bannerTitle')}
           </Text>
           <Text selectable style={[styles.variantBannerSub, { marginRight: mascotClearance }]}>
-            Find another route that fits your trip.
+            {t('routes.bannerSub')}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => (onUpdateTrip ? onUpdateTrip() : setShowVariants(true))}
             style={({ pressed }) => [styles.switchVariantBtn, { marginRight: mascotClearance }, pressed && styles.switchVariantBtnPressed]}
           >
-            <Text style={[styles.switchVariantBtnText, { color: '#FFFFFF' }]}>Update trip</Text>
+            <Text style={[styles.switchVariantBtnText, { color: '#FFFFFF' }]}>{t('routes.updateTrip')}</Text>
           </Pressable>
         </View>
 
@@ -400,7 +402,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
                                 color: isOpen ? '#D4AF37' : colors.textPrimary,
                               }}
                             >
-                              Day {d.dayNumber}
+                              {t('routes.day')} {d.dayNumber}
                             </Text>
                             {d.dayNumber === 1 && (
                               <View
@@ -485,7 +487,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
                                   </Text>
                                   <View style={styles.metaRow}>
                                     <Text style={[styles.metaText, { color: colors.textSecondary, fontFamily: Typography.body }]}>
-                                      Est. {stop.costUzs} ({stop.costUsd})
+                                      {t('routes.est')} {stop.costUzs} ({stop.costUsd})
                                     </Text>
                                   </View>
                                 </View>
@@ -529,7 +531,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
                                       color: visitedStopIds[stop.id] ? '#22C55E' : colors.textSecondary,
                                     }}
                                   >
-                                    {visitedStopIds[stop.id] ? '✓ Visited' : 'Visited'}
+                                    {visitedStopIds[stop.id] ? `✓ ${t('routes.visited')}` : t('routes.visited')}
                                   </Text>
                                 </AnimatedPressable>
                                 <AnimatedPressable
@@ -544,7 +546,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
                                   }}
                                 >
                                   <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textSecondary }}>
-                                    Skip
+                                    {t('routes.skip')}
                                   </Text>
                                 </AnimatedPressable>
                                 <Text style={[styles.tapDetailsHintText, { color: colors.textSecondary }]}>
@@ -566,7 +568,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
                               }}
                             >
                               <Text style={{ fontSize: 13, color: colors.textSecondary }}>
-                                All stops skipped for Day {d.dayNumber}.
+                                {t('routes.allSkipped')} {d.dayNumber}.
                               </Text>
                               <AnimatedPressable
                                 onPress={() => {
@@ -586,7 +588,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
                                 }}
                               >
                                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#D4AF37' }}>
-                                  Restore stops
+                                  {t('routes.restoreStops')}
                                 </Text>
                               </AnimatedPressable>
                             </View>
@@ -779,7 +781,7 @@ export const RoutesScreen: React.FC<RoutesScreenProps> = ({ onOpenProfile, onUpd
                       color: colors.textPrimary,
                     }}
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </Text>
                 </AnimatedPressable>
                 <AnimatedPressable

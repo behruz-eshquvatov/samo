@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
+import { useTranslation } from '../i18n/translations';
 import { SamoApi, PlaceSummary, CategoryItem } from '../api/samoApi';
 import { LocationDetailsModal } from '../components/landmarks/LocationDetailsModal';
 
@@ -32,6 +33,7 @@ interface PopularExploreScreenProps {
 
 export function PopularExploreScreen({ onGoToLocation }: PopularExploreScreenProps) {
   const { colors, isNight } = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -184,9 +186,9 @@ export function PopularExploreScreen({ onGoToLocation }: PopularExploreScreenPro
           ]}
         >
           {[
-            { code: 'all', label: 'All' },
+            { code: 'all', label: t('explore.all') },
             ...categories.map((cat) => ({ code: cat.code, label: cat.names.en || cat.code })),
-            { code: 'accommodation', label: 'Accommodations' },
+            { code: 'accommodation', label: t('explore.accommodation') },
           ].map((cat) => {
             const active = selectedCategory === cat.code;
             const imgUri = CATEGORY_IMAGES[cat.code] || CATEGORY_IMAGES.all;

@@ -28,6 +28,7 @@ import { VoiceRibbonWave } from '../components/audio/VoiceRibbonWave';
 import { askGemma, ChatMessage } from '../services/openrouter';
 import { fetchElevenLabsAudio } from '../services/elevenlabs';
 import { useTheme } from '../context/ThemeContext';
+import { useTranslation } from '../i18n/translations';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const COLLAPSED_HEIGHT = Math.round(SCREEN_HEIGHT * 0.48);
@@ -46,6 +47,7 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
   initialInput = '',
 }) => {
   const { isNight, colors } = useTheme();
+  const { t } = useTranslation();
   const [isRecording, setIsRecording] = useState(false);
   const [persona, setPersona] = useState<'kun' | 'oy'>('kun');
   const [inputText, setInputText] = useState(initialInput);
@@ -427,7 +429,7 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
             {messages.length === 0 && (
               <View style={styles.emptyWrap}>
                 <Text style={styles.emptyText}>
-                  Tap the mic to speak, or type a message below to chat with Samo.
+                  {t('voice.empty')}
                 </Text>
               </View>
             )}
@@ -457,7 +459,7 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
             {isLoading && (
               <View style={styles.loadingRow}>
                 <ActivityIndicator size="small" color="#0F172A" />
-                <Text style={styles.loadingText}>Samo is thinking…</Text>
+                <Text style={styles.loadingText}>{t('voice.thinking')}</Text>
               </View>
             )}
 
@@ -484,7 +486,7 @@ export const VoiceProfilingScreen: React.FC<VoiceProfilingScreenProps> = ({
               value={inputText}
               onChangeText={setInputText}
               onSubmitEditing={handleSend}
-              placeholder={isRecording ? 'Listening…' : 'Ask Samo anything...'}
+              placeholder={isRecording ? t('voice.listening') : t('voice.askAnything')}
               placeholderTextColor="#94A3B8"
               style={styles.textInput}
             />

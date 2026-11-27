@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import { useTheme } from '../../context/ThemeContext';
+import { useTranslation } from '../../i18n/translations';
 import { Typography } from '../../theme/typography';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 import { ProfileIcon } from '../../components/common/SvgIcons';
@@ -151,6 +152,7 @@ interface HotelsScreenProps {
 
 export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onOpenProfile, onShowOnMap }) => {
   const { colors, isNight } = useTheme();
+  const { t } = useTranslation();
   const [selectedRegion, setSelectedRegion] = useState<'Tashkent' | 'Samarkand'>('Tashkent');
   const [isRegionFilterOpen, setIsRegionFilterOpen] = useState(false);
   const [selectedHotels, setSelectedHotels] = useState<string[]>(['lotte-tashkent', 'registan-plaza']);
@@ -287,7 +289,7 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onOpenProfile, onSho
                   letterSpacing: -0.3,
                 }}
               >
-                Hotels
+                {t('hotels.title')}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <AnimatedPressable
@@ -426,7 +428,7 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onOpenProfile, onSho
                     </Text>
                     <View style={[styles.regionMetaBadge, { backgroundColor: colors.bgSubtle }]}>
                       <Text style={[styles.regionMetaText, { color: colors.textSecondary }]}>
-                        {hotelsInRegion.length} stays available
+                        {hotelsInRegion.length} {t('hotels.staysAvailable')}
                       </Text>
                     </View>
                   </View>
@@ -524,7 +526,7 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onOpenProfile, onSho
                               ]}
                             >
                               <Text style={[styles.exploreBtnText, { color: '#0F172A', fontFamily: Typography.bodySemiBold }]}>
-                                Explore ↗
+                                {t('hotels.explore')}
                               </Text>
                             </AnimatedPressable>
                           </View>
@@ -547,7 +549,7 @@ export const HotelsScreen: React.FC<HotelsScreenProps> = ({ onOpenProfile, onSho
                       }}
                     >
                       <Text style={{ fontSize: 13, fontWeight: '800', color: '#D4AF37', fontFamily: syneFont }}>
-                        Load more ({hotelsInRegion.length - visibleCount} left)
+                        {t('hotels.loadMore')} ({hotelsInRegion.length - visibleCount} {t('hotels.left')})
                       </Text>
                     </AnimatedPressable>
                   )}

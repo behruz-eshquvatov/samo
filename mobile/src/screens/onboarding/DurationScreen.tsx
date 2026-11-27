@@ -13,6 +13,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 import { FadeTransition } from '../../components/common/FadeTransition';
+import { useTranslation } from '../../i18n/translations';
 
 interface WheelColumnProps {
   items: string[];
@@ -187,6 +188,8 @@ interface DurationScreenProps {
 }
 
 export const DurationScreen: React.FC<DurationScreenProps> = ({ initialDays = 5, onContinue }) => {
+  const { t } = useTranslation();
+  const translatedUnits = [t('duration.day'), t('duration.week'), t('duration.month')];
   const [numIdx, setNumIdx] = useState(Math.max(0, Math.min(29, initialDays - 1)));
   const [unitIdx, setUnitIdx] = useState(0); // default Day
 
@@ -217,10 +220,10 @@ export const DurationScreen: React.FC<DurationScreenProps> = ({ initialDays = 5,
                 adjustsFontSizeToFit
                 style={[styles.title, { fontFamily: syneFont }]}
               >
-                Trip Duration
+                {t('duration.title')}
               </Text>
               <Text style={styles.subtitle}>
-                How long will you be exploring Uzbekistan?
+                {t('duration.subtitle')}
               </Text>
             </View>
 
@@ -234,7 +237,7 @@ export const DurationScreen: React.FC<DurationScreenProps> = ({ initialDays = 5,
                 syneFont={syneFont}
               />
               <WheelColumn
-                items={UNITS}
+                items={translatedUnits}
                 selectedIndex={unitIdx}
                 onSelectIndex={setUnitIdx}
                 width={150}
@@ -250,7 +253,7 @@ export const DurationScreen: React.FC<DurationScreenProps> = ({ initialDays = 5,
                 style={styles.continueBtn}
               >
                 <Text style={[styles.continueBtnText, { fontFamily: syneFont }]}>
-                  Continue
+                  {t('common.continue')}
                 </Text>
               </AnimatedPressable>
             </View>

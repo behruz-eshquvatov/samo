@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useTripPlan, TripPlanDay } from '../../context/TripPlanContext';
+import { useTranslation } from '../../i18n/translations';
 import { formatCurrencyAmount } from '../../services/tripPlanner';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 import { FadeTransition } from '../../components/common/FadeTransition';
@@ -155,6 +156,7 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
   onEditPreferences,
 }) => {
   const { variants, variantsLoading, variantsError, preferences } = useTripPlan();
+  const { t } = useTranslation();
   const [detailItem, setDetailItem] = useState<{
     type: 'place' | 'hotel' | 'transfer';
     name: string;
@@ -204,11 +206,11 @@ export const VariantsScreen: React.FC<VariantsScreenProps> = ({
           >
             <View style={styles.header}>
               <Text style={[styles.title, { fontFamily: syneFont }]}>
-                Choose trip you liked
+                {t('variants.title')}
               </Text>
               <Text style={{ fontSize: 13, color: '#64748B', marginTop: 4 }}>
-                {preferences.durationDays} days · {preferences.selectedCities.join(' & ')} ·{' '}
-                {formatCurrencyAmount(preferences.budgetUsd, preferences.budgetCurrency)} budget
+                {preferences.durationDays} {t('variants.days')} · {preferences.selectedCities.join(' & ')} ·{' '}
+                {formatCurrencyAmount(preferences.budgetUsd, preferences.budgetCurrency)} {t('variants.budgetLabel')}
               </Text>
             </View>
 

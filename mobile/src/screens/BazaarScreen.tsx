@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '../theme/colors';
 import { Typography } from '../theme/typography';
 import { useTheme } from '../context/ThemeContext';
+import { useTranslation } from '../i18n/translations';
 import {
   MicIcon,
   SpeakerIcon,
@@ -24,6 +25,7 @@ import { AnimatedPressable } from '../components/common/AnimatedPressable';
 
 export const BazaarScreen: React.FC = () => {
   const { isNight, colors } = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [activeMic, setActiveMic] = useState<'tourist' | 'vendor' | null>(null);
 
@@ -39,7 +41,7 @@ export const BazaarScreen: React.FC = () => {
         <View style={styles.headerLeft}>
           <SamoMascotAvatar persona={isNight ? 'oy' : 'kun'} size={44} outfit="merchant" emotion="happy" />
           <View>
-            <Text style={[styles.headerTitle, { color: colors.onSurface, fontFamily: Typography.display }]}>Bazaar Mode</Text>
+            <Text style={[styles.headerTitle, { color: colors.onSurface, fontFamily: Typography.display }]}>{t('bazaar.title')}</Text>
             <Text style={[styles.headerSubtitle, { color: colors.onSurfaceVariant, fontFamily: Typography.body }]}>English ⇄ O'zbekcha • Samo speaks</Text>
           </View>
         </View>
@@ -64,7 +66,7 @@ export const BazaarScreen: React.FC = () => {
             <View style={[styles.langBadge, { backgroundColor: colors.secondary }]}>
               <Text style={[styles.langBadgeText, { color: colors.onSecondary, fontFamily: Typography.bodyBold }]}>EN</Text>
             </View>
-            <Text style={[styles.cardRoleText, { color: colors.onSurfaceVariant, fontFamily: Typography.bodyBold }]}>YOU SAID</Text>
+            <Text style={[styles.cardRoleText, { color: colors.onSurfaceVariant, fontFamily: Typography.bodyBold }]}>{t('bazaar.youSaid')}</Text>
           </View>
 
           <Text style={[styles.quoteText, { color: colors.onSurface, fontFamily: Typography.bodyMedium }]}>
@@ -77,7 +79,7 @@ export const BazaarScreen: React.FC = () => {
             <View style={[styles.langBadge, { backgroundColor: colors.primary }]}>
               <Text style={[styles.langBadgeText, { color: colors.onPrimary, fontFamily: Typography.bodyBold }]}>UZ</Text>
             </View>
-            <Text style={[styles.cardRoleText, { color: colors.primary, fontFamily: Typography.bodyBold }]}>SAMO SAYS ALOUD</Text>
+            <Text style={[styles.cardRoleText, { color: colors.primary, fontFamily: Typography.bodyBold }]}>{t('bazaar.samoSays')}</Text>
             <Pressable style={styles.speakerBtn}>
               <SpeakerIcon size={18} color={colors.primary} />
             </Pressable>
@@ -103,7 +105,7 @@ export const BazaarScreen: React.FC = () => {
             <View style={[styles.langBadge, { backgroundColor: colors.surfaceContainerHigh }]}>
               <Text style={[styles.langBadgeText, { color: colors.onSurface, fontFamily: Typography.bodyBold }]}>UZ</Text>
             </View>
-            <Text style={[styles.cardRoleText, { color: colors.onSurfaceVariant, fontFamily: Typography.bodyBold }]}>SELLER SAID</Text>
+            <Text style={[styles.cardRoleText, { color: colors.onSurfaceVariant, fontFamily: Typography.bodyBold }]}>{t('bazaar.sellerSaid')}</Text>
           </View>
 
           <Text style={[styles.vendorQuoteText, { color: colors.onSurface, fontFamily: Typography.body }]}>
@@ -116,7 +118,7 @@ export const BazaarScreen: React.FC = () => {
             <View style={[styles.langBadge, { backgroundColor: colors.secondary }]}>
               <Text style={[styles.langBadgeText, { color: colors.onSecondary, fontFamily: Typography.bodyBold }]}>EN</Text>
             </View>
-            <Text style={[styles.cardRoleText, { color: colors.secondary, fontFamily: Typography.bodyBold }]}>FOR YOU</Text>
+            <Text style={[styles.cardRoleText, { color: colors.secondary, fontFamily: Typography.bodyBold }]}>{t('bazaar.forYou')}</Text>
           </View>
 
           <Text style={[styles.englishSummaryText, { color: colors.onSurface, fontFamily: Typography.bodyMedium }]}>

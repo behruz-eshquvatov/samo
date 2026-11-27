@@ -1,0 +1,13 @@
+body {
+  margin: 0;
+  background-color: #262626;
+}
+
+/* React Native Web renders Modal content in a portal outside the Expo root. */
+#root,
+body > div [aria-modal="true"] {
+  width: 100%;
+  max-width: 420px;
+  margin-inline: auto;
+  overflow: hidden;
+}

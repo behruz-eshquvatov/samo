@@ -3,6 +3,7 @@ import { View, Text, SafeAreaView, StatusBar, Platform, StyleSheet } from 'react
 import { MicIcon, MapPinIcon, BellIcon } from '../../components/common/SvgIcons';
 import { AnimatedPressable } from '../../components/common/AnimatedPressable';
 import { FadeTransition } from '../../components/common/FadeTransition';
+import { useTranslation } from '../../i18n/translations';
 
 interface PermissionsScreenProps {
   micAllowed: boolean;
@@ -25,6 +26,7 @@ export const PermissionsScreen: React.FC<PermissionsScreenProps> = ({
   continueText,
   onContinue,
 }) => {
+  const { t } = useTranslation();
   const syneFont = Platform.select({
     web: "'Syne', 'Inter', system-ui, sans-serif",
     default: 'Syne_800ExtraBold',
@@ -35,24 +37,24 @@ export const PermissionsScreen: React.FC<PermissionsScreenProps> = ({
   const permItems = [
     {
       key: 'mic',
-      title: 'Microphone',
-      desc: 'So you can talk to me and so vendors can answer in Uzbek. Audio leaves your phone only after you say “Samo” or tap the mic.',
+      title: t('perm.micTitle'),
+      desc: t('perm.micDesc'),
       allowed: micAllowed,
       onToggle: onRequestMic,
       icon: <MicIcon size={20} color={micAllowed ? '#0F172A' : '#64748B'} />,
     },
     {
       key: 'location',
-      title: 'Location · always',
-      desc: '“Always” lets me whisper “look to your left, that dome is…” while your phone is in your pocket. I never store where you have been.',
+      title: t('perm.locTitle'),
+      desc: t('perm.locDesc'),
       allowed: locationAllowed,
       onToggle: onRequestLocation,
       icon: <MapPinIcon size={20} color={locationAllowed ? '#0F172A' : '#64748B'} />,
     },
     {
       key: 'notifications',
-      title: 'Notifications',
-      desc: 'One morning briefing a day with your route, budget and weather, plus a nudge when a story or a partner deal is right next to you.',
+      title: t('perm.notifTitle'),
+      desc: t('perm.notifDesc'),
       allowed: notificationsAllowed,
       onToggle: onRequestNotifications,
       icon: <BellIcon size={20} color={notificationsAllowed ? '#0F172A' : '#64748B'} />,
@@ -74,10 +76,10 @@ export const PermissionsScreen: React.FC<PermissionsScreenProps> = ({
                 adjustsFontSizeToFit
                 style={[styles.title, { fontFamily: syneFont }]}
               >
-                Permissions
+                {t('perm.title')}
               </Text>
               <Text style={styles.subtitle}>
-                Enable these so Samo can guide you. You can change each one later in Settings.
+                {t('perm.subtitle')}
               </Text>
             </View>
 
@@ -138,7 +140,7 @@ export const PermissionsScreen: React.FC<PermissionsScreenProps> = ({
                 </Text>
               </AnimatedPressable>
               <AnimatedPressable onPress={onContinue} activeScale={0.96}>
-                <Text style={[styles.skipText, { fontFamily: syneFont }]}>Maybe later</Text>
+                <Text style={[styles.skipText, { fontFamily: syneFont }]}>{t('common.maybeLater')}</Text>
               </AnimatedPressable>
             </View>
           </View>
