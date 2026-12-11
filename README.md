@@ -1,8 +1,27 @@
-# 🧭 Samo — Silk Road Travel Companion & Operations Platform
+# Samo
 
-An AI-native travel ecosystem for exploring the historic Silk Road across Uzbekistan (Tashkent, Samarkand, Bukhara, Khiva).
+Samo is a travel companion for exploring Uzbekistan's Silk Road cities. Travellers can discover landmarks on a map, plan routes across several days, and ask Humo, the app's AI voice guide, about places they visit.
 
----
+[Live site](https://samo-system32.up.railway.app/)
+
+## Purpose
+
+Samo brings trip planning and local storytelling into one app. It helps travellers decide where to go and learn about a place while they're there.
+
+## My contribution
+
+I worked on the FastAPI backend that supplies landmark and transit data for route planning. My role focused on the backend services that the travel app uses to retrieve places and plan trips.
+
+## How the AI voice guide works
+
+When a traveller asks Humo a question, the voice service transcribes the audio into text. It retrieves relevant material from a curated collection of Uzbek landmarks, history, and cultural notes, then uses that context to generate an answer. Text-to-speech turns the answer into audio and streams it back to the app.
+
+## Tech stack
+
+- **Backend:** Python, FastAPI, SQLAlchemy, PostGIS
+- **Mobile:** React Native, Expo, TypeScript
+- **Admin and partner portals:** React, TypeScript, Vite
+- **Voice guide:** Speech-to-text, retrieval-augmented generation, streaming text-to-speech
 
 ## 📁 Monorepo Structure
 
